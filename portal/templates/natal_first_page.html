@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<title>Mapa natal · Mandala colorida</title>
+%%FONT%%
+<style>
+  @page { size: A4; margin: 12mm 15mm; }
+  * { box-sizing: border-box; }
+  html { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  body { margin: 0; color: #172e2b; font: 10pt/1.32 Arial, sans-serif; }
+  h1, h2, h3, dl, dd, ul, p { margin: 0; }
+  header { border-bottom: 1px solid #c4d0c8; padding-bottom: 2.8mm; }
+  h1 { margin: 0 0 1.5mm; font: 30pt/1.01 Georgia, serif; letter-spacing: -.025em; overflow-wrap: anywhere; }
+  header p { color: #465e58; }
+  .settings { margin-top: .6mm; font-size: 9pt; }
+  .wheel { display: block; width: 142mm; height: 142mm; margin: 1.3mm auto .9mm; }
+  .wheel svg { display: block; width: 100%; height: 100%; }
+  h2 { font: 16pt/1.15 Georgia, serif; }
+  .elements-intro { display: flex; justify-content: space-between; align-items: baseline; gap: 5mm; margin-bottom: 2mm; }
+  .elements-intro p { font-size: 9pt; color: #465e58; }
+  .elements { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2.7mm; }
+  .element { background: color-mix(in srgb, var(--tint) 29%, white); border-top: 2.1pt solid var(--ink); padding: 1mm 2.2mm 1.25mm; }
+  .element h3 { color: var(--ink); font-size: 9.8pt; display: flex; align-items: baseline; justify-content: space-between; gap: 2mm; }
+  .element h3 span { font-size: 8.1pt; font-weight: 400; }
+  ul { padding: 0; list-style: none; }
+  li { display: flex; align-items: center; gap: 1.1mm; font-size: 9pt; min-height: 4.6mm; }
+  .symbol { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 5mm; font-family: %%FAMILY%%; font-size: 13pt; line-height: 1; }
+  .element .symbol { color: var(--ink); font-size: 11pt; }
+  .key { margin-top: 4mm; border-top: 1px solid #c4d0c8; padding-top: 2.5mm; }
+  .key h2 { margin-bottom: 1.35mm; }
+  .key dl { display: grid; grid-auto-flow: column; grid-template: repeat(7, auto) / repeat(2, minmax(0, 1fr)); column-gap: 5mm; }
+  .entry { display: flex; align-items: center; justify-content: space-between; gap: 2mm; min-height: 5mm; border-bottom: 1px solid #e4e9e5; }
+  .entry dt { display: flex; align-items: center; gap: 1.1mm; font-weight: 600; }
+  .entry dd { font-size: 9pt; color: #465e58; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .axis { display: inline-block; text-align: center; flex: 0 0 5mm; font-size: 8pt; }
+  footer { display: flex; justify-content: space-between; margin-top: 2mm; gap: 5mm; font-size: 8.5pt; color: #465e58; }
+</style>
+<header>
+  <h1>Mapa natal de %%NAME%%</h1>
+  <p>%%BIRTH%% · %%LOCATION%%</p>
+  <p class="settings">Zodíaco tropical · Casas Placidus · Nodo Norte verdadeiro</p>
+</header>
+<main>
+  <div class="wheel">%%SVG%%</div>
+  <section aria-labelledby="elementos">
+    <div class="elements-intro"><h2 id="elementos">Signos e cores dos elementos</h2><p>%%TOTAL%%</p></div>
+    <div class="elements">%%ELEMENTS%%</div>
+  </section>
+  <section class="key" aria-labelledby="simbolos">
+    <h2 id="simbolos">Símbolos e posições no mapa</h2>
+    <dl>%%LEGEND%%</dl>
+  </section>
+</main>
+<footer><span>℞ indica movimento retrógrado.</span><span><strong>Tikun</strong> · %%TIKUN%% <span>(Nodo Norte / Sul)</span></span></footer>
+</html>

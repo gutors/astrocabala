@@ -1,0 +1,34 @@
+import os
+import unittest
+from datetime import datetime, timezone
+from xml.etree import ElementTree as ET
+
+from portal.natal import calculate_instant
+from portal.wheel import wheel_svg
+
+
+class WheelTests(unittest.TestCase):
+    def test_twelve_element_colored_sectors_from_calculated_map(self):
+        path = os.environ.get('SWISS_EPHEMERIS_PATH')
+        if not path:
+            self.skipTest('arquivos Swiss não configurados')
+        chart = calculate_instant(datetime(1990, 7, 15, 13, 30, tzinfo=timezone.utc), -9.665, -35.735, path)
+        root = ET.fromstring(wheel_svg(chart))
+        ns = {'s': 'http://www.w3.org/2000/svg'}
+        band = next(item for item in root.findall('s:g', ns) if item.get('aria-label') == 'Signos do zodíaco')
+        self.assertEqual(len(band), 12)
+        fills = {item.find('s:path', ns).get('fill') for item in band}
+        self.assertEqual(fills, {'#f2b0a8', '#c2e3cc', '#f9de80', '#c2ddf4'})
+
+    def test_planet_near_sign_boundary_keeps_original_sign(self):
+        path = os.environ.get('SWISS_EPHEMERIS_PATH')
+        if not path:
+            self.skipTest('arquivos Swiss não configurados')
+        chart = calculate_instant(datetime(1990, 7, 15, 13, 30, tzinfo=timezone.utc), -9.665, -35.735, path)
+        chart['points']['sun']['longitude'] = 29.9999
+        root = ET.fromstring(wheel_svg(chart))
+        ns = {'s': 'http://www.w3.org/2000/svg'}
+        sun_sign = [node.find('s:title', ns).tail for node in root.findall('s:text', ns)
+                    if 'signn' in node.get('class', '').split() and node.find('s:title', ns) is not None
+                    and node.find('s:title', ns).text.startswith('Sun in Aries')]
+        self.assertEqual(sun_sign, ['♈︎'])

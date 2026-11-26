@@ -1,0 +1,89 @@
+"""Adapta o mapa próprio à mandala ephemvis aprovada."""
+
+import json
+import math
+from pathlib import Path
+from xml.etree import ElementTree as ET
+
+from ephemvis import render_svg
+from ephemvis.wheel import SIGN_GLYPHS, SYM_FAMILY, body_label
+
+POINT_NAMES = {'sun': 'Sun', 'moon': 'Moon', 'mercury': 'Mercury', 'venus': 'Venus',
+               'mars': 'Mars', 'jupiter': 'Jupiter', 'saturn': 'Saturn', 'uranus': 'Uranus',
+               'neptune': 'Neptune', 'pluto': 'Pluto', 'north_node': 'TrueNode', 'south_node': 'SouthNode'}
+PALETTE = {'Fogo': ('#ae352d', '#f2b0a8'), 'Terra': ('#1b6644', '#c2e3cc'),
+           'Ar': ('#725204', '#f9de80'), 'Água': ('#205c96', '#c2ddf4')}
+
+
+def wheel_svg(chart):
+    points = chart['points']
+    if not chart.get('houses') or not points.get('ascendant') or not points.get('midheaven'):
+        raise ValueError('A mandala de hora incerta ainda não está implementada')
+    bodies = {draw_name: {'lon': points[name]['longitude'], 'retro': points[name]['retrograde']}
+              for name, draw_name in POINT_NAMES.items() if points.get(name)}
+    aspects = [{'a': POINT_NAMES[a['first']], 'b': POINT_NAMES[a['second']],
+                'aspect': a['type'], 'orb': a['orb']} for a in chart['aspects']
+               if a['first'] in POINT_NAMES and a['second'] in POINT_NAMES]
+    angles = {'asc': points['ascendant']['longitude'], 'mc': points['midheaven']['longitude']}
+    svg = render_svg({'angles': angles, 'cusps': chart['houses'], 'bodies': bodies, 'aspects': aspects},
+                     theme='light', show_warnings=False, show_profection=False)
+    ns = 'http://www.w3.org/2000/svg'
+    ET.register_namespace('', ns)
+    root = ET.fromstring(svg)
+    root.attrib.update(viewBox='-31 -31 822 822', width='822', height='822')
+    root.set('aria-label', 'Mandala do mapa natal com os signos coloridos por elemento')
+    signs = json.loads((Path(__file__).resolve().parent.parent / 'signs_dictionary.json').read_text(encoding='utf-8'))['signs']
+    colors = {glyph: PALETTE[sign['zodiac_element'].split()[0]][0] for glyph, sign in zip(SIGN_GLYPHS, signs)}
+    # A biblioteca arredonda antes de escolher o glifo; preservar o signo real perto da virada.
+    near_boundary = {}
+    for name, body in bodies.items():
+        lon = body['lon'] % 360
+        if int(round(lon * 60)) % 21600 // 1800 != int(lon // 30):
+            near_boundary[body_label(name, body)] = (int(lon // 30), body['retro'])
+
+    def coord(radius, longitude):
+        angle = math.radians(180 + longitude - chart['houses'][0])
+        return 380 + radius * math.cos(angle), 380 - radius * math.sin(angle)
+
+    def xy(point):
+        return f'{point[0]:.2f},{point[1]:.2f}'
+
+    band = ET.SubElement(root, f'{{{ns}}}g', {'aria-label': 'Signos do zodíaco'})
+    for index, (glyph, sign) in enumerate(zip(SIGN_GLYPHS, signs)):
+        start, end = index * 30, (index + 1) * 30
+        inner, outer = 345, 376
+        path = (f'M {xy(coord(outer, start))} A {outer},{outer} 0 0 0 {xy(coord(outer, end))} '
+                f'L {xy(coord(inner, end))} A {inner},{inner} 0 0 1 {xy(coord(inner, start))} Z')
+        element = sign['zodiac_element'].split()[0]
+        ink, fill = PALETTE[element]
+        sector = ET.SubElement(band, f'{{{ns}}}g')
+        ET.SubElement(sector, f'{{{ns}}}title').text = f"{sign['sign_name_pt']} · {element}"
+        ET.SubElement(sector, f'{{{ns}}}path', d=path, fill=fill, stroke='#fff', **{'stroke-width': '1.4'})
+        x, y = coord((outer + inner) / 2, start + 15)
+        label = ET.SubElement(sector, f'{{{ns}}}text', x=str(x), y=str(y), fill=ink,
+                              **{'font-family': SYM_FAMILY, 'font-size': '26', 'dominant-baseline': 'central', 'text-anchor': 'middle'})
+        label.text = glyph + '\ufe0e'
+    for label in root.findall(f'{{{ns}}}text'):
+        classes = label.get('class', '').split()
+        title = label.find(f'{{{ns}}}title')
+        boundary = near_boundary.get(title.text) if title is not None else None
+        if boundary and title.tail:
+            if 'signn' in classes:
+                title.tail = SIGN_GLYPHS[boundary[0]] + '\ufe0e'
+            elif 'deg' in classes and '°' in title.tail:
+                title.tail = '29°' + ('℞' if boundary[1] else '')
+            elif 'deg' in classes and '′' in title.tail:
+                title.tail = '59′'
+        if 'anglelab' in classes:
+            title = label.find(f'{{{ns}}}title')
+            key = 'asc' if title is not None and title.tail == 'A' else 'mc'
+            x, y = coord(395, angles[key])
+            label.set('x', str(x))
+            label.set('y', str(y + 6))
+        if {'sign', 'sign-icept'} & set(classes):
+            title = label.find(f'{{{ns}}}title')
+            if title is not None and title.tail and title.tail[0] in colors:
+                label.set('style', f'fill:{colors[title.tail[0]]}')
+        if {'deg', 'cuspdeg', 'cuspmin', 'cuspsec'} & set(classes) and 'deg-rx' not in classes:
+            label.set('style', 'fill:#465454')
+    return ET.tostring(root, encoding='unicode')
