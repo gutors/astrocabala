@@ -1,0 +1,85 @@
+"""Persistência local de atendimentos, mapas, revisões e PDFs imutáveis."""
+
+import json
+import sqlite3
+from contextlib import contextmanager
+from pathlib import Path
+
+
+class RevisionConflict(Exception):
+    pass
+
+
+class Storage:
+    def __init__(self, path):
+        self.path = Path(path)
+        with self._connect() as db:
+            db.executescript("""
+                CREATE TABLE IF NOT EXISTS appointments (
+                    id INTEGER PRIMARY KEY, data TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS charts (
+                    id INTEGER PRIMARY KEY, appointment_id INTEGER NOT NULL REFERENCES appointments(id),
+                    data TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS revisions (
+                    id INTEGER PRIMARY KEY, chart_id INTEGER NOT NULL REFERENCES charts(id),
+                    number INTEGER NOT NULL, data TEXT NOT NULL, UNIQUE(chart_id, number)
+                );
+                CREATE TABLE IF NOT EXISTS exports (
+                    id INTEGER PRIMARY KEY, revision_id INTEGER NOT NULL REFERENCES revisions(id),
+                    template_version TEXT NOT NULL, pdf BLOB NOT NULL
+                );
+            """)
+
+    @contextmanager
+    def _connect(self):
+        db = sqlite3.connect(self.path, timeout=10)
+        try:
+            db.execute("PRAGMA foreign_keys = ON")
+            with db:
+                yield db
+        finally:
+            db.close()
+
+    @staticmethod
+    def _json(data):
+        return json.dumps(data, ensure_ascii=False, allow_nan=False, sort_keys=True)
+
+    def create_appointment(self, data):
+        with self._connect() as db:
+            return db.execute("INSERT INTO appointments(data) VALUES (?)", (self._json(data),)).lastrowid
+
+    def save_chart(self, appointment_id, chart):
+        with self._connect() as db:
+            return db.execute("INSERT INTO charts(appointment_id, data) VALUES (?, ?)", (appointment_id, self._json(chart))).lastrowid
+
+    def save_revision(self, chart_id, data, expected_number):
+        payload = self._json(data)
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            current = db.execute("SELECT COALESCE(MAX(number), 0) FROM revisions WHERE chart_id = ?", (chart_id,)).fetchone()[0]
+            if current != expected_number:
+                raise RevisionConflict(f"Revisão esperada {expected_number}; atual {current}")
+            cursor = db.execute("INSERT INTO revisions(chart_id, number, data) VALUES (?, ?, ?)", (chart_id, current + 1, payload))
+            return cursor.lastrowid, current + 1
+
+    def get_revision(self, revision_id):
+        with self._connect() as db:
+            row = db.execute("SELECT chart_id, number, data FROM revisions WHERE id = ?", (revision_id,)).fetchone()
+        if row is None:
+            raise KeyError(revision_id)
+        return {"id": revision_id, "chart_id": row[0], "number": row[1], "data": json.loads(row[2])}
+
+    def save_export(self, revision_id, template_version, pdf):
+        if not template_version or not isinstance(pdf, bytes) or not pdf.startswith(b"%PDF-"):
+            raise ValueError("PDF e versão do modelo são obrigatórios")
+        with self._connect() as db:
+            return db.execute("INSERT INTO exports(revision_id, template_version, pdf) VALUES (?, ?, ?)", (revision_id, template_version, pdf)).lastrowid
+
+    def get_export(self, export_id):
+        with self._connect() as db:
+            row = db.execute("SELECT revision_id, template_version, pdf FROM exports WHERE id = ?", (export_id,)).fetchone()
+        if row is None:
+            raise KeyError(export_id)
+        return {"id": export_id, "revision_id": row[0], "template_version": row[1], "pdf": row[2]}
