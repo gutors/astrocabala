@@ -119,6 +119,6 @@ Proof: `python3 -m unittest discover -s tests -p "test_acceptance.py" -k test_sa
 
 - **Settled mid-build:** none
 - **Dispatched:** none
-- **Boundary:** C1-C28 pendentes; regras de domínio já iniciadas em `2d16915`.
-- **Abandoned:** none
+- **Boundary:** C1-C28 pendentes. Regras de domínio em `2d16915`; cálculo de instante em `e9f6a3d`; persistência de revisões e PDFs em `944de59`. Os testes de aceitação ainda não existem; os testes unitários não encerram os critérios de interface ou do fluxo completo.
+- **Abandoned:** none. Os testes do motor usam arquivos Swiss temporários em `/private/tmp/mapa-motores.lrf24b/ephe`; falta prover e versionar a instalação dos dados para uso offline.
 - **Walked:** none
