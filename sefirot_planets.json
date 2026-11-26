@@ -1,0 +1,403 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "version": "1.0",
+  "description": "Mapeamento das Sefirot, Colunas da Árvore da Vida e Regências Planetárias na Astrologia Cabalística",
+  "tree_columns": {
+    "right_column": {
+      "name_hebrew": "Kav Yamin (קו ימין)",
+      "name_pt": "Coluna da Direita / Misericórdia (Hesed)",
+      "spiritual_vector": "Compartilhar incondicional, expansão, revelação da Luz, elemento Água.",
+      "cosmic_nature": "A força que dá sem restrições, o desejo primordial de doar (*Hitpashtut*).",
+      "sefirot_included": ["chokhmah", "chesed", "netzach"],
+      "reactive_distortion": "Falta total de limites, indulgência cega, dispersão energética e desperdício por incapacidade de conter."
+    },
+    "left_column": {
+      "name_hebrew": "Kav Smol (קו שמאל)",
+      "name_pt": "Coluna da Esquerda / Julgamento (Gevurah)",
+      "spiritual_vector": "Restrição (Tzimtzum), contração, estrutura, limites invioláveis, elemento Fogo.",
+      "cosmic_nature": "A criação do vaso (*Kli*), o desejo de receber, a força de contenção e definição de formas.",
+      "sefirot_included": ["binah", "gevurah", "hod"],
+      "reactive_distortion": "Julgamento impiedoso, egoísmo, frieza analítica, raiva e fechamento para o fluxo da vida."
+    },
+    "central_column": {
+      "name_hebrew": "Kav Emtzai (קו אמצעי)",
+      "name_pt": "Coluna Central / Equilíbrio (Rachamim / Compaixão)",
+      "spiritual_vector": "Restrição consciente para compartilhar, síntese, harmonia, elemento Ar / Terra na base.",
+      "cosmic_nature": "A integração dialética entre expansão e contração; o único canal por onde a Luz Infinita descende até o mundo físico.",
+      "sefirot_included": ["keter", "daat", "tiferet", "yesod", "malkuth"],
+      "reactive_distortion": "Paralisia por excesso de mediação ou falsa neutralidade covarde quando a ação firme é exigida."
+    }
+  },
+  "sefirot": [
+    {
+      "id": "keter",
+      "hebrew_name": "כֶּתֶר",
+      "transliteration": "Keter",
+      "meaning_pt": "Coroa",
+      "tree_column": "central_column",
+      "world_level": "Mundo de Atziluth (Emanação Suprema / Vontade Primordial)",
+      "triad_classification": "Mochin (Mente Cósmica Superior)",
+      "astrological_rulership": {
+        "classical_assignment": "O Primeiro Redemoinho / Primum Mobile (Reshit HaGalgalim)",
+        "modern_synthesis": "Netuno (na sua oitava superior: dissolução no Absoluto / Ein Sof)",
+        "hebrew_letter_sefer_yetzirah": null,
+        "classification": "Transcendência Absoluta"
+      },
+      "light_expression": {
+        "title": "A Vontade Suprema Desprovida de Ego",
+        "attributes": [
+          "Humildade ontológica absoluta (consciência de ser apenas um condutor)",
+          "Conexão direta com a Fonte Infinita da Vida (*Ein Sof*)",
+          "Propósito espiritual que transcende a existência individual temporária"
+        ],
+        "in_chart_manifestation": "Indica onde o indivíduo é chamado a servir sem esperar nenhuma compensação física ou psicológica."
+      },
+      "klipa_shadow": {
+        "title": "O Vazio Niilista / A Soberba Desencarnada",
+        "mechanisms": "Fuga da responsabilidade humana sob pretexto de que 'nada no mundo físico importa'; arrogância de quem se julga além do carma.",
+        "danger": "Autoilusão mística e recusa em encarnar a espiritualidade na prática social concreta."
+      },
+      "balancing_correction": {
+        "action": "Aterrar as aspirações espirituais em atos simples de serviço anônimo.",
+        "meditation_focus": "Reconhecer que o Infinito habita a menor ação física executada com intenção pura."
+      }
+    },
+    {
+      "id": "chokhmah",
+      "hebrew_name": "חָכְמָה",
+      "transliteration": "Chokhmah",
+      "meaning_pt": "Sabedoria / Centelha Primordial",
+      "tree_column": "right_column",
+      "world_level": "Mundo de Atziluth (O Pai Cósmico / Abba)",
+      "triad_classification": "Mochin (Mente Cósmica Superior)",
+      "astrological_rulership": {
+        "classical_assignment": "A Esfera do Zodíaco / As Estrelas Fixas (Galgal HaMazalot)",
+        "modern_synthesis": "Urano (O raio da intuição súbita, descontinuidade quântica, iluminação)",
+        "hebrew_letter_sefer_yetzirah": null,
+        "classification": "Transpessoal / Revelação Súbita"
+      },
+      "light_expression": {
+        "title": "A Centelha Intuitiva Pura",
+        "attributes": [
+          "Intuição instantânea antes da formatação em pensamentos verbais",
+          "Genialidade profética e visão de soluções fora de padrões conhecidos",
+          "Inspiração criativa primordial (*Koach Mah* - O poder do 'O que é')"
+        ],
+        "in_chart_manifestation": "Revela como o indivíduo capta insights originais e sua capacidade de quebrar moldes arcaicos da sociedade."
+      },
+      "klipa_shadow": {
+        "title": "A Rebeldia Caótica / O Raio Destrutivo",
+        "mechanisms": "Inovação compulsiva pela vaidade do choque; rebeldia destrutiva sem plano de construção duradouro.",
+        "danger": "Queimar os circuitos mentais e relacionais com ideias desconectadas da realidade material."
+      },
+      "balancing_correction": {
+        "action": "Submeter os lampejos intuitivos à disciplina estruturante de Binah antes de colocá-los em prática.",
+        "meditation_focus": "Compreender que uma ideia só tem valor divino quando é capaz de gerar frutos úteis para a comunidade."
+      }
+    },
+    {
+      "id": "binah",
+      "hebrew_name": "בִּינָה",
+      "transliteration": "Binah",
+      "meaning_pt": "Entendimento / O Útero Cósmico",
+      "tree_column": "left_column",
+      "world_level": "Mundo de Beriah (Criação / A Mãe Cósmica / Imma)",
+      "triad_classification": "Mochin (Mente Cósmica Superior)",
+      "astrological_rulership": {
+        "classical_assignment": "Saturno",
+        "planet_hebrew_name": "Shabbatai (שַׁבְּתַאי)",
+        "modern_synthesis": "Saturno (Tempo, Estrutura, Karma, Limites)",
+        "hebrew_letter_sefer_yetzirah": "ב (Beit)",
+        "classification": "Sete Planetas Clássicos (Letra Dupla)"
+      },
+      "light_expression": {
+        "title": "A Matriz da Forma e do Tempo",
+        "attributes": [
+          "Capacidade de gestar ideias abstratas e dar-lhes forma lógica sustentável",
+          "Paciência monumental, respeito à lei de causa e efeito e valorização do tempo",
+          "Compreensão das leis estruturantes do universo (*Teshuvá* / Retorno à Fonte)"
+        ],
+        "in_chart_manifestation": "Indica a estrutura do dever, as fronteiras éticas invioláveis e a capacidade de suportar o esforço de longo prazo."
+      },
+      "klipa_shadow": {
+        "title": "A Rigidez Asfixiante / A Melancolia de Saturno",
+        "mechanisms": "Pessimismo crônico, julgamento impiedoso da própria alma e dos outros, medo obsessivo da escassez.",
+        "danger": "Petrificar a vida em regras burocráticas mortas e sucumbir à depressão existencial."
+      },
+      "balancing_correction": {
+        "action": "Injetar voluntariamente a alegria descontraída de Hesed sobre estruturas austeras.",
+        "meditation_focus": "Enxergar a restrição não como um castigo, mas como o útero amoroso que protege o crescimento do ser."
+      }
+    },
+    {
+      "id": "daat",
+      "hebrew_name": "דַּעַת",
+      "transliteration": "Da'at",
+      "meaning_pt": "Conhecimento Aplicado / A Sefirá Invisível",
+      "tree_column": "central_column",
+      "world_level": "O Portal Abissal entre Atziluth e Beriah/Yetzirah",
+      "triad_classification": "Ponte entre Mochin (Intelecto) e Middot (Emoções)",
+      "astrological_rulership": {
+        "classical_assignment": "O Abismo (*Tehom*) / Ponto Invisível de União",
+        "modern_synthesis": "Plutão (Morte iniciática, regeneração profunda, o inconsciente subterrâneo)",
+        "hebrew_letter_sefer_yetzirah": null,
+        "classification": "Transpessoal / Alquimia das Sombras"
+      },
+      "light_expression": {
+        "title": "A Transformação da Teoria em Consciência Viva",
+        "attributes": [
+          "União íntima entre saber teórico e prática encarnada",
+          "Capacidade de morrer psicologicamente para velhos eus e renascer em níveis superiores",
+          "Poder curativo de encarar as feridas mais profundas da alma sem desviar o olhar"
+        ],
+        "in_chart_manifestation": "Localiza o abismo iniciático pessoal onde ocorrem as crises que forçam a transmutação irreversível do ego."
+      },
+      "klipa_shadow": {
+        "title": "A Manipulação Oculta / O Fascínio pela Destruição",
+        "mechanisms": "Jogos secretos de poder, controle psicológico sobre fraquezas alheias, tabus destrutivos e cinismo visceral.",
+        "danger": "Mergulhar nas sombras interiores e sucumbir ao ódio, à autodestruição ou à obsessão tirânica."
+      },
+      "balancing_correction": {
+        "action": "Trazer segredos e culpas ocultas à tona através de confissão honesta e reparação concreta.",
+        "meditation_focus": "Compreender que o poder só é sagrado quando colocado inteiramente a serviço da redenção da alma."
+      }
+    },
+    {
+      "id": "chesed",
+      "hebrew_name": "חֶסֶד",
+      "transliteration": "Hesed",
+      "meaning_pt": "Misericórdia / Amor Incondicional / Expansão",
+      "tree_column": "right_column",
+      "world_level": "Mundo de Yetzirah (Formação / O Topo das Emoções de Zeir Anpin)",
+      "triad_classification": "Middot (Traços Emocionais da Alma)",
+      "astrological_rulership": {
+        "classical_assignment": "Júpiter",
+        "planet_hebrew_name": "Tzedek (צֶדֶק)",
+        "modern_synthesis": "Júpiter (Expansão, Justiça Divina, Abundância, Filosofia)",
+        "hebrew_letter_sefer_yetzirah": "ג (Gimel)",
+        "classification": "Sete Planetas Clássicos (Letra Dupla)"
+      },
+      "light_expression": {
+        "title": "O Fluxo Infinito da Doação",
+        "attributes": [
+          "Desejo incondicional de compartilhar e aliviar a necessidade do outro",
+          "Generosidade calorosa, hospitalidade e capacidade de ver o potencial luminoso em todos",
+          "Otimismo sustentado pela certeza inabalável na Providência Divina (*Emunah*)"
+        ],
+        "in_chart_manifestation": "Indica os canais de bênção, onde a pessoa atrai prosperidade e onde sua generosidade gera milagres materiais."
+      },
+      "klipa_shadow": {
+        "title": "A Indulgência Cegante / O Desperdício Irresponsável",
+        "mechanisms": "Dar tanto que infantiliza quem recebe; promessas grandiosas sem base na realidade; desperdício de recursos vitais.",
+        "danger": "Incapacidade de dizer 'não', permitindo que predadores emocionais drenem suas forças sagradas."
+      },
+      "balancing_correction": {
+        "action": "Aplicar a restrição de Gevurah: doar apenas aquilo que o receptor tem capacidade de reter e transformar em mérito próprio.",
+        "meditation_focus": "O verdadeiro amor às vezes exige conter a ajuda externa para que a outra pessoa desenvolva seus próprios músculos espirituais."
+      }
+    },
+    {
+      "id": "gevurah",
+      "hebrew_name": "גְּבוּרָה",
+      "transliteration": "Gevurah",
+      "meaning_pt": "Julgamento / Força / Restrição / Temor Divino",
+      "tree_column": "left_column",
+      "world_level": "Mundo de Yetzirah (Formação / O Braço Esquerdo de Zeir Anpin)",
+      "triad_classification": "Middot (Traços Emocionais da Alma)",
+      "astrological_rulership": {
+        "classical_assignment": "Marte",
+        "planet_hebrew_name": "Ma'adim (מַאְדִּים)",
+        "modern_synthesis": "Marte (Ação incisiva, coragem de confronto, cortes cirúrgicos)",
+        "hebrew_letter_sefer_yetzirah": "ד (Dalet)",
+        "classification": "Sete Planetas Clássicos (Letra Dupla)"
+      },
+      "light_expression": {
+        "title": "A Espada da Disciplina e do Tzimtzum",
+        "attributes": [
+          "Coragem destemida para defender causas justas contra tiranias materiais",
+          "Autodomínio sobre os apetites reativos da matéria física",
+          "Capacidade de estabelecer limites saudáveis e podar ramificações tóxicas da vida"
+        ],
+        "in_chart_manifestation": "Localiza os pontos de teste moral, onde a alma precisa demonstrar firmeza de caráter e assertividade sem crueldade."
+      },
+      "klipa_shadow": {
+        "title": "A Ira Destrutiva / O Julgamento Tirânico",
+        "mechanisms": "Agressividade verbal ou física instantânea quando contrariado; intolerância com imperfeições; espírito vingativo implacável.",
+        "danger": "Destruir relacionamentos e queimar os próprios canais de bênção através de explosões de raiva reativa."
+      },
+      "balancing_correction": {
+        "action": "Pausar o impulso de ataque imediato e temperar a crítica com a doçura e misericórdia de Hesed.",
+        "meditation_focus": "A maior vitória do guerreiro cabalístico não é subjugar o inimigo externo, mas vencer o próprio ego reativo."
+      }
+    },
+    {
+      "id": "tiferet",
+      "hebrew_name": "תִּפְאֶרֶת",
+      "transliteration": "Tiferet",
+      "meaning_pt": "Beleza / Harmonia / O Sol Central da Verdade",
+      "tree_column": "central_column",
+      "world_level": "Mundo de Yetzirah (O Coração e Centro de Gravidade de Zeir Anpin)",
+      "triad_classification": "Middot (Traços Emocionais da Alma)",
+      "astrological_rulership": {
+        "classical_assignment": "Sol",
+        "planet_hebrew_name": "Chamah (חַמָּה) / Shemesh (שֶׁמֶשׁ)",
+        "modern_synthesis": "Sol (Identidade Luminosa, Centro de Consciência, Nobreza de Alma)",
+        "hebrew_letter_sefer_yetzirah": "כ (Khaf)",
+        "classification": "Sete Planetas Clássicos (Letra Dupla)"
+      },
+      "light_expression": {
+        "title": "A Compaixão Equilibrada (Rachamim)",
+        "attributes": [
+          "Harmonização perfeita entre a expansão de Hesed e a firmeza de Gevurah",
+          "Integridade moral irrefutável e fidelidade aos compromissos da alma com a Luz",
+          "Capacidade de irradiar dignidade, calor humano e liderança natural sem esforço opressivo"
+        ],
+        "in_chart_manifestation": "O Sol no mapa: a identidade essencial consciente e o caminho através do qual o indivíduo projeta sua Luz no mundo."
+      },
+      "klipa_shadow": {
+        "title": "O Narcisismo Cego / A Vaidade Solar",
+        "mechanisms": "Exigir adoração e reconhecimento constante; considerar-se o centro gravitacional ao redor do qual os outros devem orbitar.",
+        "danger": "Acreditar que a Luz que você irradia é de propriedade pessoal do seu ego, esquecendo a Fonte Primordial."
+      },
+      "balancing_correction": {
+        "action": "Reconhecer e honrar publicamente a contribuição das pessoas que trabalham nos bastidores dos seus sucessos.",
+        "meditation_focus": "O Sol não brilha para ser aplaudido pelos planetas, mas para sustentar com calor a vida que o Criador concebeu."
+      }
+    },
+    {
+      "id": "netzach",
+      "hebrew_name": "נֵצַח",
+      "transliteration": "Netzach",
+      "meaning_pt": "Vitória / Eternidade / Persistência Ativa",
+      "tree_column": "right_column",
+      "world_level": "Mundo de Yetzirah (A Perna Direita de Zeir Anpin / Plano Operacional)",
+      "triad_classification": "Kelim Praticos (Veículos de Execução da Alma)",
+      "astrological_rulership": {
+        "classical_assignment": "Vênus",
+        "planet_hebrew_name": "Nogah (נוֹגַהּ)",
+        "modern_synthesis": "Vênus (Desejo de conexão, magnetismo estético, paixão, resiliência)",
+        "hebrew_letter_sefer_yetzirah": "פ (Pei)",
+        "classification": "Sete Planetas Clássicos (Letra Dupla)"
+      },
+      "light_expression": {
+        "title": "A Força da Persistência Amorosa",
+        "attributes": [
+          "Resiliência incansável para superar obstáculos materiais em nome de um ideal elevado",
+          "Magnetismo relacional saudável que une pessoas em torno da beleza e harmonia",
+          "Capacidade de expressar a Luz através da arte inspirada, afeto genuíno e perseverança"
+        ],
+        "in_chart_manifestation": "Indica como a pessoa seduz a realidade, cria laços afetivos e mantém a continuidade dos seus compromissos no tempo."
+      },
+      "klipa_shadow": {
+        "title": "A Obsessão Possessiva / A Vaidade Hedonista",
+        "mechanisms": "Fascínio cego por formas e aparências; apego ciumento a parceiros; incapacidade de aceitar derrotas ou encerramentos de ciclos.",
+        "danger": "Drenar a energia da alma em prazeres passageiros que deixam uma sensação crescente de vazio existencial."
+      },
+      "balancing_correction": {
+        "action": "Desviar o foco estético superficial para a contemplação da beleza moral e da lealdade interna.",
+        "meditation_focus": "A verdadeira beleza eterna não reside nas formas passageiras da matéria, mas na bondade que resiste ao teste do tempo."
+      }
+    },
+    {
+      "id": "hod",
+      "hebrew_name": "הוֹד",
+      "transliteration": "Hod",
+      "meaning_pt": "Glória / Esplendor / Reverência Humilde",
+      "tree_column": "left_column",
+      "world_level": "Mundo de Yetzirah (A Perna Esquerda de Zeir Anpin / Plano Operacional)",
+      "triad_classification": "Kelim Praticos (Veículos de Execução da Alma)",
+      "astrological_rulership": {
+        "classical_assignment": "Mercúrio",
+        "planet_hebrew_name": "Kochav (כּוֹכָב)",
+        "modern_synthesis": "Mercúrio (Comunicação, intelecto tático, linguagem, adaptabilidade)",
+        "hebrew_letter_sefer_yetzirah": "ר (Resh)",
+        "classification": "Sete Planetas Clássicos (Letra Dupla)"
+      },
+      "light_expression": {
+        "title": "A Humildade Intelectual e a Precisão da Verdade",
+        "attributes": [
+          "Capacidade de articular a Verdade com modéstia, precisão lógica e sem arrogância",
+          "Agradecimento contínuo (*Hoda'ah*) e reverência sincera perante a grandeza divina",
+          "Flexibilidade estratégica para navegar negociações e transmitir ensinamentos complexos de forma acessível"
+        ],
+        "in_chart_manifestation": "Mapeia a faculdade de comunicação, a velocidade de raciocínio prático e a destreza no tratamento de dados e trocas sociais."
+      },
+      "klipa_shadow": {
+        "title": "A Racionalização Cínica / O Engano Intelectual",
+        "mechanisms": "Usar a inteligência para manipular fatos; mentiras justificadas por conveniência; disseminação de fofocas e futilidades verbais.",
+        "danger": "Tornar-se um sofisticador de justificativas para os próprios erros, bloqueando a capacidade de arrependimento autêntico."
+      },
+      "balancing_correction": {
+        "action": "Silenciar argumentos puramente teóricos e admitir publicamente erros factuais sem justificar-se com rodeios.",
+        "meditation_focus": "As palavras são canais sagrados de criação; cada frase proferida deve construir vasos de paz ou calar-se no pudor do silêncio."
+      }
+    },
+    {
+      "id": "yesod",
+      "hebrew_name": "יְסוֹד",
+      "transliteration": "Yesod",
+      "meaning_pt": "Fundação / O Funil Cósmico da Aliança (*Brit*)",
+      "tree_column": "central_column",
+      "world_level": "Mundo de Yetzirah (A Base Reprodutiva de Zeir Anpin)",
+      "triad_classification": "Canal de Transmissão Direta para a Matéria",
+      "astrological_rulership": {
+        "classical_assignment": "Lua",
+        "planet_hebrew_name": "Levanah (לְבָנָה)",
+        "modern_synthesis": "Lua (Psiquismo subconsciente, memórias akáshicas, receptáculo de energias)",
+        "hebrew_letter_sefer_yetzirah": "ת (Tav)",
+        "classification": "Sete Planetas Clássicos (Letra Dupla)"
+      },
+      "light_expression": {
+        "title": "A Fidelidade da Aliança Sagrada",
+        "attributes": [
+          "Concentração e afunilamento de todas as emanações superiores para fecundar a matéria física",
+          "Pureza na canalização da energia criativa/sexual (*Shmirat HaBrit*)",
+          "Conexão intuitiva refinada com os ritmos emocionais e com as necessidades íntimas dos semelhantes"
+        ],
+        "in_chart_manifestation": "Indica o universo emocional profundo, as raízes psíquicas inconscientes e a capacidade de sustentar promessas íntimas."
+      },
+      "klipa_shadow": {
+        "title": "A Ilusão da Fantasia / A Dissipação Vital",
+        "mechanisms": "Vício em devaneios emocionais irreais; promiscuidade que dispersa a centelha vital sagrada; instabilidade de humor infantil.",
+        "danger": "Perverter o canal de aliança, transformando o vaso sagrado em um reservatório de carências que nunca se saciam."
+      },
+      "balancing_correction": {
+        "action": "Preservar a santidade da palavra dada e purificar as motivações que guiam as conexões íntimas e sexuais.",
+        "meditation_focus": "A energia vital sexual é a força mais concentrada da criação; guardá-la com integridade atrai a revelação do Justo (*Tzadik*)."
+      }
+    },
+    {
+      "id": "malkuth",
+      "hebrew_name": "מַלְכוּת",
+      "transliteration": "Malkuth",
+      "meaning_pt": "O Reino / A Manifestação Física / A Presença Divina (*Shechinah*)",
+      "tree_column": "central_column",
+      "world_level": "Mundo de Assiah (Ação / O Universo Físico Concreto)",
+      "triad_classification": "O Vaso Receptor Universal (*Kli*)",
+      "astrological_rulership": {
+        "classical_assignment": "O Planeta Terra / A Esfera dos Elementos Materiais",
+        "modern_synthesis": "O Ascendente e o Fundo do Céu (A encarnação no corpo e as coordenadas geográficas)",
+        "hebrew_letter_sefer_yetzirah": null,
+        "classification": "Ponto de Chegada da Criação"
+      },
+      "light_expression": {
+        "title": "A Santificação do Mundo Material",
+        "attributes": [
+          "Capacidade de concretizar metas espirituais em ações físicas mensuráveis",
+          "Reconhecimento da Presença Divina oculta nas tarefas cotidianas mais simples",
+          "Responsabilidade cidadã, cuidado com a saúde do corpo e administração prudente dos bens materiais"
+        ],
+        "in_chart_manifestation": "O Ascendente e a Casa 1: a interface tangível do indivíduo com o mundo, o corpo físico e a presença na matéria."
+      },
+      "klipa_shadow": {
+        "title": "O Materialismo Rude / A Sensação de Desterro",
+        "mechanisms": "Acreditar exclusivamente no que pode ser visto, pesado ou tocado; apatia espiritual; sensação de abandono e desespero perante a morte física.",
+        "danger": "Trancar a alma na prisão das aparências materiais, tornando-se escravo das oscilações da economia e da vaidade mundana."
+      },
+      "balancing_correction": {
+        "action": "Elevar a matéria mediante bênçãos de intenção (*Kavaná*) antes de comer, beber, trabalhar ou tocar o próximo.",
+        "meditation_focus": "Malkuth não possui luz própria; sua dignidade real consiste em ser o espelho límpido que reflete a santidade dos mundos superiores na Terra."
+      }
+    }
+  ]
+}

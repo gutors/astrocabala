@@ -1,0 +1,463 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "version": "1.0",
+  "description": "Matriz dos 12 Eixos de Tikun (Nodos Lunares) na Astrologia Cabalística",
+  "tikunim": [
+    {
+      "id": "north_node_aries_south_node_libra",
+      "tikun_name_pt": "Tikun em Áries (Correção de Libra)",
+      "nodes": {
+        "north_node": {
+          "sign": "aries",
+          "hebrew_sign": "Taleh",
+          "element": "Fogo",
+          "hebrew_letter": "ה (Hei)"
+        },
+        "south_node": {
+          "sign": "libra",
+          "hebrew_sign": "Moznayim",
+          "element": "Ar",
+          "hebrew_letter": "ל (Lamed)"
+        }
+      },
+      "karmic_past": {
+        "soul_history": "Em encarnações anteriores, a alma viveu em função exclusiva da aceitação alheia. Sacrificou convicções, individualidade e projetos para sustentar casamentos e alianças de fachada, confundindo submissão com virtude pacífica.",
+        "comfort_zone": "Evitar o atrito a qualquer custo, adiar decisões difíceis e delegar a condução da própria vida a parceiros ou figuras de autoridade.",
+        "reactive_debt": "Covardia moral disfarçada de diplomacia; incapacidade histórica de dizer 'não' por medo da rejeição."
+      },
+      "present_illusion": {
+        "opponent_voice": "'Se você expressar o que realmente pensa, todos vão abandonar você. Mantenha as pessoas felizes primeiro.'",
+        "subconscious_fear": "Ficar isolado, ser visto como agressivo ou ter que assumir sozinho as consequências de um erro.",
+        "behavioral_trap": "Dependência afetiva crônica e hábito de pedir conselhos repetidos antes de agir para diluir a responsabilidade."
+      },
+      "tikun_correction": {
+        "spiritual_mission": "Descobrir a coragem do pioneiro espiritual. Desenvolver identidade própria, iniciativa destemida e capacidade de liderar sem esperar autorização externa.",
+        "practical_actions": [
+          "Tomar decisões autônomas e executá-las imediatamente sem consultar terceiros para obter aprovação prévia.",
+          "Sustentar posicionamentos éticos firmes mesmo quando gerarem discordância ou desconforto momentâneo.",
+          "Aprender a apreciar a própria companhia e transformar a solidão em solitude criativa."
+        ],
+        "danger_to_avoid": "Cair no extremo oposto sombrio de Áries: tornar-se agressivo, tirânico, impaciente ou indiferente às necessidades legítimas do próximo.",
+        "healing_concept": "A verdadeira paz cósmica não nasce da concessão covarde da verdade, mas da coragem de manifestar a Luz singular que só você pode revelar."
+      }
+    },
+    {
+      "id": "north_node_taurus_south_node_scorpio",
+      "tikun_name_pt": "Tikun em Touro (Correção de Escorpião)",
+      "nodes": {
+        "north_node": {
+          "sign": "taurus",
+          "hebrew_sign": "Shor",
+          "element": "Terra",
+          "hebrew_letter": "ו (Vav)"
+        },
+        "south_node": {
+          "sign": "scorpio",
+          "hebrew_sign": "Akrav",
+          "element": "Água",
+          "hebrew_letter": "נ (Nun)"
+        }
+      },
+      "karmic_past": {
+        "soul_history": "A alma esteve imersa em intrigas de poder, crises emocionais extremas, manipulações sexuais e traições. Desenvolveu um estado de alerta constante, acreditando que a vida é um campo de batalha psicológico implacável.",
+        "comfort_zone": "O drama emocional, a investigação obsessiva dos motivos ocultos dos outros e a criação inconsciente de crises para se sentir viva.",
+        "reactive_debt": "Vingança, ressentimento acumulado, crueldade psicológica e recusa em perdoar fraquezas humanas."
+      },
+      "present_illusion": {
+        "opponent_voice": "'Não confie em ninguém. Todos têm segundas intenções. Destrua ou controle antes que passem por cima de você.'",
+        "subconscious_fear": "Ser desarmado, expor vulnerabilidades reais ou ser traído de surpresa.",
+        "behavioral_trap": "Paranoia cotidiana, ciúme doentio, manipulação velada e incapacidade de desfrutar momentos de serenidade sem antecipar uma catástrofe."
+      },
+      "tikun_correction": {
+        "spiritual_mission": "Aprender a viver na simplicidade, na paz e na construção tangível. Edificar estabilidade física e emocional sustentada pela certeza (*Emunah*) na Providência Divina.",
+        "practical_actions": [
+          "Recusar alimentar fofocas, teorias da conspiração pessoais e jogos mentais em relacionamentos.",
+          "Dedicar energia a trabalhos manuais, contato com a natureza e cultivo de rotinas saudáveis e previsíveis.",
+          "Praticar o perdão radical imediato: soltar o controle e não gastar energia mental tramando retaliações."
+        ],
+        "danger_to_avoid": "Estagnar na zona de inércia materialista de Touro, tornando-se teimoso, avarento e resistente a transformações interiores necessárias.",
+        "healing_concept": "A cura da alma reside na quietude do presente; a Luz não habita a tempestade da paranoia, mas a serenidade do coração puro."
+      }
+    },
+    {
+      "id": "north_node_gemini_south_node_sagittarius",
+      "tikun_name_pt": "Tikun em Gêmeos (Correção de Sagitário)",
+      "nodes": {
+        "north_node": {
+          "sign": "gemini",
+          "hebrew_sign": "Teomim",
+          "element": "Ar",
+          "hebrew_letter": "ז (Zayin)"
+        },
+        "south_node": {
+          "sign": "sagittarius",
+          "hebrew_sign": "Kashat",
+          "element": "Fogo",
+          "hebrew_letter": "ס (Samech)"
+        }
+      },
+      "karmic_past": {
+        "soul_history": "A alma viveu como filósofo nômade, líder dogmático ou pregador que julgava os outros a partir de teorias abstratas. Fugia dos compromissos cotidianos em busca de horizontes distantes, acreditando ser a dona da verdade absoluta.",
+        "comfort_zone": "Discursar do alto de uma superioridade moral presumida, generalizar fatos sem verificar detalhes e fugir da rotina comunitária imediata.",
+        "reactive_debt": "Arrogância intelecto-religiosa, fanatismo, promessas grandiosas não cumpridas e desdém pela realidade prática das pessoas simples."
+      },
+      "present_illusion": {
+        "opponent_voice": "'Eu já sei o que o outro vai dizer. Minha visão cósmica é ampla demais para perder tempo com minúcias e conversas triviais.'",
+        "subconscious_fear": "Ser enquadrado em compromissos locais, admitir ignorância sobre temas práticos ou perder a liberdade de ir e vir.",
+        "behavioral_trap": "Monologar em vez de dialogar, abandonar cursos e projetos antes de consolidar os fundamentos básicos e agir com condescendência pedagógica."
+      },
+      "tikun_correction": {
+        "spiritual_mission": "Aprender a escutar com humildade autêntica. Traduzir sabedorias elevadas em pontes práticas de comunicação e conectar-se com o entorno imediato.",
+        "practical_actions": [
+          "Fazer perguntas genuínas às pessoas sem antecipar mentalmente as respostas delas.",
+          "Ater-se aos fatos verificáveis antes de emitir julgamentos generalistas ou pregações filosóficas.",
+          "Servir ativamente na sua comunidade de bairro, família ou trabalho local em vez de sonhar apenas com causas universais distantes."
+        ],
+        "danger_to_avoid": "Dispersão superficial de Gêmeos: acumular informações desconexas sem compromisso com a verdade ou cair na futilidade e no *Lashon Hará* (fofoca).",
+        "healing_concept": "O sábio cabalístico não é aquele que discursa para multidões do topo da montanha, mas o que aprende algo valioso com todo ser humano que cruza seu caminho."
+      }
+    },
+    {
+      "id": "north_node_cancer_south_node_capricorn",
+      "tikun_name_pt": "Tikun em Câncer (Correção de Capricórnio)",
+      "nodes": {
+        "north_node": {
+          "sign": "cancer",
+          "hebrew_sign": "Sartan",
+          "element": "Água",
+          "hebrew_letter": "ח (Chet)"
+        },
+        "south_node": {
+          "sign": "capricorn",
+          "hebrew_sign": "Gedi",
+          "element": "Terra",
+          "hebrew_letter": "ע (Ayin)"
+        }
+      },
+      "karmic_past": {
+        "soul_history": "A alma ocupou posições de autoridade severa, gestão de impérios ou patriarcado rígido. Reprimiu sistematicamente sentimentos, ternura e vida íntima em nome do dever, status social, prestígio e cumprimento frio das leis materiais.",
+        "comfort_zone": "Armadura emocional impenetrável, hiperfoco em trabalho e métricas de sucesso, e tendência a tratar pessoas como recursos produtivos.",
+        "reactive_debt": "Frieza relacional, negligência com a família nuclear, autoritarismo e julgamento impiedoso da fraqueza ou sensibilidade alheia."
+      },
+      "present_illusion": {
+        "opponent_voice": "'Demonstrar emoção é fraqueza. Ninguém respeita quem chora ou hesita. Mantenha o controle e construa fortificações.'",
+        "subconscious_fear": "Perder o controle sobre as circunstâncias, ser visto como vulnerável ou depender emocionalmente de alguém.",
+        "behavioral_trap": "Workaholic compulsivo, incapacidade de abraçar e elogiar espontaneamente, e uso de bens materiais como substituto do afeto genuíno."
+      },
+      "tikun_correction": {
+        "spiritual_mission": "Abrir o centro do peito. Descobrir a santidade da vulnerabilidade, do acolhimento materno e da criação de raízes emocionais profundas no lar e na alma.",
+        "practical_actions": [
+          "Expressar sentimentos verbalmente com frequência ('eu te amo', 'sinto sua falta', 'preciso de você').",
+          "Priorizar momentos de intimidade doméstica e descanso em família acima de metas corporativas dispensáveis.",
+          "Aprender a receber cuidado e amparo sem se sentir humilhado por não estar no comando absoluto."
+        ],
+        "danger_to_avoid": "Regredir para a casca infantil de Câncer: chantagem emocional, melancolia paralisante, carência sufocante e vitimismo manipulador.",
+        "healing_concept": "A verdadeira força espiritual não reside na muralha que bloqueia o impacto, mas no coração que tem a coragem de ser tocado pelo sofrimento e pela beleza do mundo."
+      }
+    },
+    {
+      "id": "north_node_leo_south_node_aquarius",
+      "tikun_name_pt": "Tikun em Leão (Correção de Aquário)",
+      "nodes": {
+        "north_node": {
+          "sign": "leo",
+          "hebrew_sign": "Aryeh",
+          "element": "Fogo",
+          "hebrew_letter": "ט (Tet)"
+        },
+        "south_node": {
+          "sign": "aquarius",
+          "hebrew_sign": "Dli",
+          "element": "Ar",
+          "hebrew_letter": "צ (Tzadik)"
+        }
+      },
+      "karmic_past": {
+        "soul_history": "A alma esteve dissolvida em coletivos, seitas, grupos ideológicos ou círculos intelectuais onde o indivíduo não se comprometia pessoalmente. Defendia causas humanitárias com distanciamento afetivo, evitando o calor do amor um a um.",
+        "comfort_zone": "Camuflar-se na massa, esconder-se atrás de estatísticas ou causas universais e manter relacionamentos estritamente cerebrais e não invasivos.",
+        "reactive_debt": "Desprezo elitista pelas emoções humanas comuns, rebeldia vazia sem propósito de construção e recusa em assumir protagonismo ético direto."
+      },
+      "present_illusion": {
+        "opponent_voice": "'Não se destaque pessoalmente, isso é vaidade vulgar. Continue sendo o observador neutro e desapegado que analisa o mundo de fora.'",
+        "subconscious_fear": "Subir ao palco, ser alvo de julgamento direto pelo próprio coração ou envolver-se emocionalmente a ponto de perder a frieza analítica.",
+        "behavioral_trap": "Frieza em relacionamentos amorosos, amizades superficiais numerosas sem lealdade profunda e medo de colocar a própria assinatura em obras autorais."
+      },
+      "tikun_correction": {
+        "spiritual_mission": "Assumir a coroa da responsabilidade pessoal. Liderar com calor humano, irradiar nobreza, generosidade direta e usar a própria presença para inspirar indivíduos concretos.",
+        "practical_actions": [
+          "Colocar a própria autoria e rosto em projetos criativos, assumindo a responsabilidade total pelo impacto.",
+          "Demonstrar generosidade calorosa e individualizada: olhar nos olhos das pessoas e fazer com que se sintam especiais e valorizadas.",
+          "Assumir papéis de liderança ativa em vez de ficar como conselheiro cínico na plateia dos acontecimentos."
+        ],
+        "danger_to_avoid": "Cair no ego inflado de Leão: autoritarismo, exigência de bajulação contínua, orgulho ferido e necessidade de ser o centro das atenções.",
+        "healing_concept": "A Luz não precisa de ideologias abstratas para transformar o mundo; ela precisa de corações individuais que aceitem arder e iluminar a escuridão circundante."
+      }
+    },
+    {
+      "id": "north_node_virgo_south_node_pisces",
+      "tikun_name_pt": "Tikun em Virgem (Correção de Peixes)",
+      "nodes": {
+        "north_node": {
+          "sign": "virgo",
+          "hebrew_sign": "Betulah",
+          "element": "Terra",
+          "hebrew_letter": "י (Yud)"
+        },
+        "south_node": {
+          "sign": "pisces",
+          "hebrew_sign": "Dagim",
+          "element": "Água",
+          "hebrew_letter": "ק (Kuf)"
+        }
+      },
+      "karmic_past": {
+        "soul_history": "A alma viveu em mosteiros, hospitais ou estados de fuga alucinada da matéria. Cultivou um vitimismo complacente, buscou dissolução em substâncias ou ilusões místicas e recusou-se a enfrentar os limites e as exigências do mundo físico.",
+        "comfort_zone": "O caos desorganizado, o papel de mártir incompreendido, a procrastinação crônica e a espera passiva de que um milagre resolva suas dívidas materiais.",
+        "reactive_debt": "Preguiça operacional, desonestidade prática disfarçada de espiritualidade, abuso da piedade alheia e negligência com o corpo e compromissos firmados."
+      },
+      "present_illusion": {
+        "opponent_voice": "'O mundo material é sujo e doloroso. Deixe o tempo passar, a espiritualidade vai consertar tudo sem que você precise se esforçar.'",
+        "subconscious_fear": "Encarar a disciplina diária, ter suas falhas expostas pela precisão dos números ou ser cobrado por resultados tangíveis.",
+        "behavioral_trap": "Viver em devaneios constantes, desordem financeira e doméstica sistemática, e mania de começar tarefas sem concluir os processos fundamentais."
+      },
+      "tikun_correction": {
+        "spiritual_mission": "Santificar a matéria através da ordem, do discernimento lúcido e do trabalho paciente. Descer do mundo das fantasias para ser uma ferramenta útil e metódica nas mãos da Luz.",
+        "practical_actions": [
+          "Organizar minuciosamente rotinas, finanças, prazos e espaços físicos de trabalho e moradia.",
+          "Prestar serviços práticos e concretos que aliviem dores imediatas do próximo, sem pregações etéreas.",
+          "Assumir 100% de responsabilidade por suas contas, saúde física e obrigações cívicas sem apelar para desculpas emocionais."
+        ],
+        "danger_to_avoid": "Perder-se na armadilha da hipercrítica de Virgem: tornar-se um censor implacável, paralisado pelo perfeccionismo ou incapaz de perdoar deslizes menores.",
+        "healing_concept": "A santidade suprema da Cabala não consiste em fugir da Terra para alcançar o Céu, mas em trazer o Céu para dentro da precisão de cada detalhe da vida diária."
+      }
+    },
+    {
+      "id": "north_node_libra_south_node_aries",
+      "tikun_name_pt": "Tikun em Libra (Correção de Áries)",
+      "nodes": {
+        "north_node": {
+          "sign": "libra",
+          "hebrew_sign": "Moznayim",
+          "element": "Ar",
+          "hebrew_letter": "ל (Lamed)"
+        },
+        "south_node": {
+          "sign": "aries",
+          "hebrew_sign": "Taleh",
+          "element": "Fogo",
+          "hebrew_letter": "ה (Hei)"
+        }
+      },
+      "karmic_past": {
+        "soul_history": "A alma foi um guerreiro solitário, mercenário ou conquistador implacável que atropelou vontades alheias. Operou sob a lei do 'eu primeiro', encarando qualquer concessão ou cooperação como um sinal intolerável de fraqueza.",
+        "comfort_zone": "Agir sozinho sem consultar ninguém, competir compulsivamente em qualquer interação humana e impor vontades pela força bruta ou intimidação.",
+        "reactive_debt": "Violência verbal ou física, rompimento injustificado de relacionamentos, impaciência destrutiva e egocentrismo cego às dores alheias."
+      },
+      "present_illusion": {
+        "opponent_voice": "'Se você abrir espaço para outra pessoa, ela vai atrasar seu passo ou roubar sua liberdade. Faça tudo sozinho para garantir o resultado.'",
+        "subconscious_fear": "Perder a autonomia de ação, ser subjugado por um parceiro ou ter que esperar o ritmo de terceiros.",
+        "behavioral_trap": "Interromper quem está falando, monopolizar decisões em projetos conjuntos e abandonar sociedades ao menor sinal de atrito ou discordância."
+      },
+      "tikun_correction": {
+        "spiritual_mission": "Aprender a arte cabalística do compartilhamento (*Hashpa'ah*) em parceria. Enxergar o outro como um reflexo sagrado da Luz e construir harmonia a dois com paciência e moderação.",
+        "practical_actions": [
+          "Consultar e integrar ativamente as ideias de sócios e cônjuges antes de tomar rumos que afetem a vida compartilhada.",
+          "Fazer acordos sinceros onde você ceda voluntariamente parte do seu território ou conveniência em prol do bem comum.",
+          "Aprender a ouvir sem preparar a tréplica mental enquanto o interlocutor ainda está expressando sua visão."
+        ],
+        "danger_to_avoid": "Cair na fraqueza do falso equilíbrio de Libra: anular-se por completo, mentir para evitar confrontos ou tornar-se dependente da opinião do outro.",
+        "healing_concept": "A alma só atinge sua estatura divina quando descobre que duas forças unificadas com amor geram uma revelação de Luz infinitamente superior à soma dos indivíduos isolados."
+      }
+    },
+    {
+      "id": "north_node_scorpio_south_node_taurus",
+      "tikun_name_pt": "Tikun em Escorpião (Correção de Touro)",
+      "nodes": {
+        "north_node": {
+          "sign": "scorpio",
+          "hebrew_sign": "Akrav",
+          "element": "Água",
+          "hebrew_letter": "נ (Nun)"
+        },
+        "south_node": {
+          "sign": "taurus",
+          "hebrew_sign": "Shor",
+          "element": "Terra",
+          "hebrew_letter": "ו (Vav)"
+        }
+      },
+      "karmic_past": {
+        "soul_history": "A alma foi um grande proprietário de terras, acumulador de riquezas ou burguês apegado obsessivamente à segurança do mundo material. Evitou qualquer transformação espiritual profunda por medo de perder posses, comodidade e status quo.",
+        "comfort_zone": "A rotina imutável, o acúmulo material sem circulação, a mesa farta e a recusa teimosa em aceitar mudanças de ciclo ou desapegos necessários.",
+        "reactive_debt": "Avareza material e espiritual, gula, idolatria do dinheiro e das formas visíveis, e indiferença perante a dor dos desfavorecidos."
+      },
+      "present_illusion": {
+        "opponent_voice": "'Mantenha o que é seguro. Não arrisque sua estabilidade por ideais invisíveis. O que você não pode tocar ou trancar no cofre não tem valor real.'",
+        "subconscious_fear": "Pobreza súbita, perda de patrimônio acumulado ou ter que mergulhar em suas próprias sombras emocionais desconhecidas.",
+        "behavioral_trap": "Reter bens e recursos além do razoável, empacar em relacionamentos falidos por conveniência patrimonial e resistir a terapias ou reformas íntimas."
+      },
+      "tikun_correction": {
+        "spiritual_mission": "Viver a grande alquimia da alma. Ter a coragem de desapegar do que apodreceu, mergulhar nas águas profundas da regeneração e entender que a verdadeira riqueza é a Luz interior indestrutível.",
+        "practical_actions": [
+          "Doar quantias significativas de recursos, tempo e bens materiais para causas nobres sem apego possessivo.",
+          "Abraçar mudanças de carreira, cidade ou padrões emocionais quando a Luz indicar o fim de um ciclo de estagnação.",
+          "Encarar de frente suas próprias dores, traumas e sombras psicológicas através do estudo profundo da Cabala e da autoanálise impiedosa."
+        ],
+        "danger_to_avoid": "Mergulhar nas trevas escorpiônicas: autodestruição, obsessões sombrias, sadismo emocional ou jogos de poder manipulatórios.",
+        "healing_concept": "Tudo aquilo que você tenta reter pela força do ego acaba por aprisionar você; somente aquilo que você entrega com fé para a circulação da Luz torna-se eterno."
+      }
+    },
+    {
+      "id": "north_node_sagittarius_south_node_gemini",
+      "tikun_name_pt": "Tikun em Sagitário (Correção de Gêmeos)",
+      "nodes": {
+        "north_node": {
+          "sign": "sagittarius",
+          "hebrew_sign": "Kashat",
+          "element": "Fogo",
+          "hebrew_letter": "ס (Samech)"
+        },
+        "south_node": {
+          "sign": "gemini",
+          "hebrew_sign": "Teomim",
+          "element": "Ar",
+          "hebrew_letter": "ז (Zayin)"
+        }
+      },
+      "karmic_past": {
+        "soul_history": "A alma foi um comerciante ardiloso, polemista frívolo ou propagador de intrigas que usava o intelecto para manipular fatos. Nunca assumiu um compromisso espiritual profundo, pulando de teoria em teoria para não ter que viver a verdade que proclamava.",
+        "comfort_zone": "Espalhar novidades e boatos sem checagem, rir de convicções sagradas com cinismo intelectual e manter-se em cima do muro em momentos de definição ética.",
+        "reactive_debt": "Mentira disfarçada de sagacidade, fofoca destrutiva (*Lashon Hará*), duplicidade moral e dispersão patológica da energia vital."
+      },
+      "present_illusion": {
+        "opponent_voice": "'Por que se prender a um caminho único se você pode experimentar tudo sem compromisso? Continue buscando novidades estimulantes e não se aprofunde.'",
+        "subconscious_fear": "Perder opções, comprometer-se com uma verdade exigente que cobre coerência ou ser taxado de ingênuo por acreditar em algo sagrado.",
+        "behavioral_trap": "Ler dezenas de livros sem aplicar uma única página na prática, mudar de direção a cada dificuldade e falar mal de terceiros para parecer bem informado."
+      },
+      "tikun_correction": {
+        "spiritual_mission": "Descobrir a fé viva (*Emunah*) e a retidão (*Tzedek*). Elevar a mente em direção ao Absoluto, encontrar uma grande causa de vida e comprometer-se com a busca incondicional da Verdade Divina.",
+        "practical_actions": [
+          "Eliminar absolutamente o veneno do *Lashon Hará* do seu vocabulário cotidiano.",
+          "Comprometer-se a longo prazo com uma linhagem de estudo espiritual e seguir sua disciplina até colher frutos maduros.",
+          "Viver e defender a verdade nua e crua com dignidade, mesmo quando mentiras diplomáticas forem mais convenientes no curto prazo."
+        ],
+        "danger_to_avoid": "Fanatismo dogmático de Sagitário: arrogância profética, intolerância contra quem pensa diferente e pregações agressivas sem amor ao próximo.",
+        "healing_concept": "A mente humana não foi concebida pelo Criador para ser um arquivo estéril de curiosidades curiosas, mas uma flecha focada disparada no coração da Sabedoria Eterna."
+      }
+    },
+    {
+      "id": "north_node_capricorn_south_node_cancer",
+      "tikun_name_pt": "Tikun em Capricórnio (Correção de Câncer)",
+      "nodes": {
+        "north_node": {
+          "sign": "capricorn",
+          "hebrew_sign": "Gedi",
+          "element": "Terra",
+          "hebrew_letter": "ע (Ayin)"
+        },
+        "south_node": {
+          "sign": "cancer",
+          "hebrew_sign": "Sartan",
+          "element": "Água",
+          "hebrew_letter": "ח (Chet)"
+        }
+      },
+      "karmic_past": {
+        "soul_history": "A alma permaneceu enclausurada em uma infância perpétua ou em laços familiares asfixiantes. Recusou-se a crescer e assumir seu lugar no mundo público, exigindo que pais, parceiros ou o clã cuidassem de suas necessidades básicas e emocionais.",
+        "comfort_zone": "O choro manipulador, a dependência doméstica de terceiros, o medo crônico da vida exterior e o refúgio seguro dentro de quatro paredes.",
+        "reactive_debt": "Imaturidade emocional persistente, cobrança asfixiante de carinho, ciúme possessivo de parentes e fuga de responsabilidades cívicas e profissionais."
+      },
+      "present_illusion": {
+        "opponent_voice": "'Você é frágil demais para enfrentar a selva do mundo lá fora. Fique em casa, protegido por quem cuida de você, e chore até que alguém resolva o problema.'",
+        "subconscious_fear": "Envelhecer, assumir a autoria total do próprio destino financeiro e profissional ou ser cortado da proteção familiar protetora.",
+        "behavioral_trap": "Trancar-se no quarto ao primeiro sinal de frustração no trabalho, esperar resgates financeiros miraculosos e usar queixas físicas para reter atenção."
+      },
+      "tikun_correction": {
+        "spiritual_mission": "Conquistar a maturidade sóbria e a soberania espiritual. Erguer-se sobre as próprias pernas, assumir liderança no mundo concreto e tornar-se uma coluna de sustentação protetora para os outros.",
+        "practical_actions": [
+          "Construir independência material e profissional sólida pelo esforço contínuo e disciplinado.",
+          "Cortar cordões umbilicais de dependência com a família de origem, assumindo a liderança do próprio destino.",
+          "Manter a palavra e os compromissos assumidos mesmo sob tempestades emocionais passageiras."
+        ],
+        "danger_to_avoid": "Transformar-se no tirano amargo de Capricórnio: coração endurecido, desprezo pela sensibilidade alheia e ambição desenfreada desprovida de compaixão.",
+        "healing_concept": "Ninguém pode se aproximar da Luz Divina enquanto insistir em se comportar como uma criança dengosa; a maturidade responsável é a base de todo vaso de revelação."
+      }
+    },
+    {
+      "id": "north_node_aquarius_south_node_leo",
+      "tikun_name_pt": "Tikun em Aquário (Correção de Leão)",
+      "nodes": {
+        "north_node": {
+          "sign": "aquarius",
+          "hebrew_sign": "Dli",
+          "element": "Ar",
+          "hebrew_letter": "צ (Tzadik)"
+        },
+        "south_node": {
+          "sign": "leo",
+          "hebrew_sign": "Aryeh",
+          "element": "Fogo",
+          "hebrew_letter": "ט (Tet)"
+        }
+      },
+      "karmic_past": {
+        "soul_history": "A alma foi um nobre feudal, rei, artista aclamado ou figura de destaque absolutista que considerava as outras pessoas meros súditos colocados no mundo para servi-la e aplaudi-la. Acreditava ser dona de uma centelha divina superior à do restante dos mortais.",
+        "comfort_zone": "Exigir tratamento vip e privilégios exclusivos, fazer dramas grandiosos quando ignorada e comprar lealdades através de falsas benevolências faustosas.",
+        "reactive_debt": "Orgulho imperial, vaidade desmedida, humilhação de subordinados e apropriação indevida dos méritos do trabalho coletivo."
+      },
+      "present_illusion": {
+        "opponent_voice": "'Você nasceu para brilhar acima dessa mediocridade. Não se misture com qualquer um; exija o respeito e o palco que a sua grandeza merece.'",
+        "subconscious_fear": "Ser apenas mais um na multidão, perder o destaque de prestígio ou ter seu valor medido em igualdade de condições com os demais.",
+        "behavioral_trap": "Ofender-se quando seu nome não é citado em primeiro lugar, gastar dinheiro desnecessário para sustentar status visível e desprezar tarefas de apoio silencioso."
+      },
+      "tikun_correction": {
+        "spiritual_mission": "Consagrar a consciência de fraternidade universal. Descobrir que todo ser humano carrega uma centelha sagrada igual e usar suas capacidades para servir o coletivo como um igual entre irmãos.",
+        "practical_actions": [
+          "Trabalhar em equipes horizontais onde não haja hierarquia de prestígio e onde os louros sejam divididos igualmente.",
+          "Engajar-se em causas comunitárias ou humanitárias de forma discreta, limpando o chão ou atuando nos bastidores sem assinar o nome.",
+          "Aprender a escutar genuinamente as ideias de pessoas simples com o mesmo respeito dispensado a personalidades de renome."
+        ],
+        "danger_to_avoid": "Cair no cinismo utópico de Aquário: defender a humanidade em discursos teóricos belos enquanto é frio, distante e intratável com os seres humanos ao redor.",
+        "healing_concept": "O verdadeiro Justo (*Tzadik*) na Cabala oculta sua própria grandeza no meio do povo, pois sabe que a maior honra é ser um condutor humilde da água viva da sabedoria para todos."
+      }
+    },
+    {
+      "id": "north_node_pisces_south_node_virgo",
+      "tikun_name_pt": "Tikun em Peixes (Correção de Virgem)",
+      "nodes": {
+        "north_node": {
+          "sign": "pisces",
+          "hebrew_sign": "Dagim",
+          "element": "Água",
+          "hebrew_letter": "ק (Kuf)"
+        },
+        "south_node": {
+          "sign": "virgo",
+          "hebrew_sign": "Betulah",
+          "element": "Terra",
+          "hebrew_letter": "י (Yud)"
+        }
+      },
+      "karmic_past": {
+        "soul_history": "A alma foi um contador meticuloso, médico mecanicista ou inquisidor metódico obcecado por regras, bactérias, imperfeições e detalhes burocráticos. Destruiu relacionamentos com críticas implacáveis e recusou-se a crer em qualquer coisa que não pudesse ser dissecada pela frieza do intelecto analítico.",
+        "comfort_zone": "O controle neurótico de variáveis, a elaboração de listas infindáveis, a hipocondria física e a inspeção constante dos defeitos do parceiro.",
+        "reactive_debt": "Julgamento impiedoso de erros alheios, destruição da fé do próximo com cinismo metodológico e falta de caridade com as falhas humanas naturais."
+      },
+      "present_illusion": {
+        "opponent_voice": "'Se você não conferir e controlar tudo dez vezes, o desastre acontecerá. Tudo está cheio de falhas; aponte o erro imediatamente para consertar.'",
+        "subconscious_fear": "O desconhecido imprevisto, o caos aparente, perder a capacidade de medir o futuro e confiar no que a mente racional não compreende.",
+        "behavioral_trap": "Ansiedade patológica por detalhes insignificantes, somatização de tensões no trato digestivo e mania de corrigir publicamente pequenas falhas de fala ou postura dos outros."
+      },
+      "tikun_correction": {
+        "spiritual_mission": "Desenvolver a compaixão sem limites (*Chesed*) e a entrega confiante ao Criador. Aprender a perdoar imperfeições, soltar a obsessão pelo controle milimétrico e fluir com o oceano do Amor Divino.",
+        "practical_actions": [
+          "Praticar a meditação de entrega silenciosa: orar e entregar os problemas insolúveis à Luz sem ficar revirando a mente em busca de controle humano.",
+          "Fazer 'vistas grossas' voluntariamente aos pequenos erros e deslizes operacionais cometidos pelas pessoas que convivem com você.",
+          "Mergulhar na mística pura, na oração espontânea do coração e na arte sem ficar dissecando as técnicas com frieza analítica."
+        ],
+        "danger_to_avoid": "Perder-se no nevoeiro de Peixes: fugir da realidade com vícios e devaneios, tornar-se conivente com abusos ou abandonar os cuidados básicos com a saúde e as finanças.",
+        "healing_concept": "O universo não se sustenta pela rigidez impecável das tuas pequenas métricas humanas, mas pela misericórdia infinita do Criador que abraça com amor o pó da criação."
+      }
+    }
+  ]
+}

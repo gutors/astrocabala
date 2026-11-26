@@ -1,0 +1,451 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "version": "1.0",
+  "description": "Matriz dos 12 Signos e Meses Hebraicos conforme a Astrologia Cabalística Luriânica e o Sefer Yetzirah",
+  "signs": [
+    {
+      "id": "aries",
+      "sign_name_pt": "Áries",
+      "hebrew_sign_name": "Taleh (טָלֶה - Cordeiro)",
+      "hebrew_month": "Nisan (נִיסָן)",
+      "zodiac_element": "Fogo (Emanação / Força Primordial)",
+      "hebrew_letter_sign": {
+        "letter": "ה",
+        "name": "Hei",
+        "significance": "A letra do sopro divino e da fala. Criou o signo de Áries e a faculdade da expressão."
+      },
+      "ruling_planet": {
+        "name": "Marte",
+        "hebrew_name": "Ma'adim (מַאְדִּים)",
+        "letter": "ד",
+        "letter_name": "Dalet",
+        "significance": "A letra da porta (Dálet) e da consciência de humildade ou julgamento."
+      },
+      "tetragrammaton_permutation": {
+        "letters": "י-ה-ו-ה",
+        "order": "Y-H-V-H",
+        "biblical_verse_anchor": "Yismechu HaShamayim VeTagel HaAretz (Sl 96:11)",
+        "frequency": "Canal direto da Misericórdia pura (Hesed). Início do fluxo de Luz sem restrição prévia."
+      },
+      "tribe_of_israel": "Yehuda (Judá) - A linhagem dos reis e da liderança espiritual",
+      "body_and_faculty": {
+        "organ": "Cabeça e Cérebro",
+        "faculty": "A Fala (Poder de articular a realidade através das palavras)"
+      },
+      "positive_essence": "Capacidade inata de romper inércias, coragem de enfrentar o desconhecido, pioneirismo e prontidão absoluta para servir à Luz sem hesitação mental.",
+      "opponent_klipa": {
+        "archetype": "O Guerreiro Cego / O Ego Impetuoso",
+        "mechanism": "Raiva instantânea quando contrariado, intolerância com a lentidão alheia, tendência a agir por impulso e abandonar projetos no meio.",
+        "blind_spot": "A ilusão de que sua força física ou mental é a causa dos resultados, esquecendo-se da Fonte da Luz."
+      },
+      "daily_restriction": "Pausar conscientemente 3 segundos antes de responder a qualquer provocação ou decisão impulsiva, transferindo o comando do fígado (reação) para o cérebro (restrição)."
+    },
+    {
+      "id": "taurus",
+      "sign_name_pt": "Touro",
+      "hebrew_sign_name": "Shor (שׁוֹר - Touro)",
+      "hebrew_month": "Iyar (אִיָּר)",
+      "zodiac_element": "Terra (Fixação / Materialização)",
+      "hebrew_letter_sign": {
+        "letter": "ו",
+        "name": "Vav",
+        "significance": "A letra da conexão e do canal (o gancho cósmico). Une os mundos superiores ao plano da matéria."
+      },
+      "ruling_planet": {
+        "name": "Vênus",
+        "hebrew_name": "Nogah (נוֹגַהּ)",
+        "letter": "פ",
+        "letter_name": "Pei",
+        "significance": "A letra da boca (Pê). Representa a força da beleza, do desejo de prazer e da fala interior."
+      },
+      "tetragrammaton_permutation": {
+        "letters": "י-ה-ה-ו",
+        "order": "Y-H-H-V",
+        "biblical_verse_anchor": "Yit-halel HaMithalel Haskel Veyadoa (Jr 9:23)",
+        "frequency": "Cura e sustentação. O mês de Iyar é o acrônimo de 'Ani Hashem Rofecha' (Eu sou o Eterno que te cura)."
+      },
+      "tribe_of_israel": "Yissachar (Issacar) - Os mestres da sabedoria e do estudo paciente da Torá",
+      "body_and_faculty": {
+        "organ": "Pescoço e Rins",
+        "faculty": "O Pensamento (Capacidade de reflexão profunda e ponderada)"
+      },
+      "positive_essence": "Lealdade inabalável, serenidade, paciência para construir estruturas sólidas e profunda conexão com a cura através da estabilidade da alma.",
+      "opponent_klipa": {
+        "archetype": "O Prisioneiro do Conforto",
+        "mechanism": "Teimosia inflexível, apego paralisante a posses materiais e rotinas, resistência agressiva a qualquer mudança necessária.",
+        "blind_spot": "Confundir estabilidade com estagnação espiritual, preferindo sofrer em uma situação conhecida a arriscar o crescimento na incerteza."
+      },
+      "daily_restriction": "Quebrar voluntariamente uma zona de conforto diária (fazer algo diferente da rotina fixa ou abrir mão de algo material em prol de outra pessoa sem pedir reconhecimento)."
+    },
+    {
+      "id": "gemini",
+      "sign_name_pt": "Gêmeos",
+      "hebrew_sign_name": "Teomim (תְּאוֹמִים - Gêmeos)",
+      "hebrew_month": "Sivan (סִיוָן)",
+      "zodiac_element": "Ar (Transmissão / Intelecto)",
+      "hebrew_letter_sign": {
+        "letter": "ז",
+        "name": "Zayin",
+        "significance": "A letra do cetro ou espada coroada. Representa a agilidade de movimento e a circulação de mensagens."
+      },
+      "ruling_planet": {
+        "name": "Mercúrio",
+        "hebrew_name": "Kochav (כּוֹכָב)",
+        "letter": "ר",
+        "letter_name": "Resh",
+        "significance": "A letra da cabeça (Rosh) ou pobreza mental quando desconectada da Luz (Rash)."
+      },
+      "tetragrammaton_permutation": {
+        "letters": "י-ו-ה-ה",
+        "order": "Y-V-H-H",
+        "biblical_verse_anchor": "Yadu Veloh Goy HaAretz",
+        "frequency": "Canal da revelação. O mês da entrega da Torá no Monte Sinai (Zavag / Unificação)."
+      },
+      "tribe_of_israel": "Zevulun (Zebulom) - Os mercadores e navegadores que financiavam a sabedoria espiritual",
+      "body_and_faculty": {
+        "organ": "Braços, Mãos e Pulmões",
+        "faculty": "O Movimento e a Comunicação rápida"
+      },
+      "positive_essence": "Curiosidade infinita, destreza intelectual, versatilidade e habilidade de conectar pessoas e ideias aparentemente opostas.",
+      "opponent_klipa": {
+        "archetype": "O Dispersor Superficial",
+        "mechanism": "Saber um pouco de tudo e nada em profundidade, fofoca (*Lashon Hará*), incoerência entre o que prega e o que vive, tédio imediato.",
+        "blind_spot": "Acreditar que entender intelectualmente um conceito equivale a tê-lo transformado em consciência real."
+      },
+      "daily_restriction": "Escolher uma única tarefa ou estudo importante e ir até o fim sem trocar de janela, aplicativo ou foco durante o processo."
+    },
+    {
+      "id": "cancer",
+      "sign_name_pt": "Câncer",
+      "hebrew_sign_name": "Sartan (סַרְטָן - Caranguejo)",
+      "hebrew_month": "Tamuz (תַּמּוּז)",
+      "zodiac_element": "Água (Emoção / Absorção / Julgamento Oculto)",
+      "hebrew_letter_sign": {
+        "letter": "ח",
+        "name": "Chet",
+        "significance": "A letra da vida (*Chai*) ou do pecado (*Chet*). Forma uma cerca fechada, representando a armadura do caranguejo."
+      },
+      "ruling_planet": {
+        "name": "Lua",
+        "hebrew_name": "Levanah (לְבָנָה)",
+        "letter": "ת",
+        "letter_name": "Tav",
+        "significance": "A última letra do alfabeto. Representa o selo da verdade ou o reflexo estático da matéria."
+      },
+      "tetragrammaton_permutation": {
+        "letters": "ה-ו-ה-י",
+        "order": "H-V-H-Y",
+        "biblical_verse_anchor": "Hinei Vatikra HaIsha Yehudit",
+        "frequency": "Julgamento severo velado. Inversão do Nome; exige máxima proteção espiritual contra quedas emocionais."
+      },
+      "tribe_of_israel": "Reuven (Rúben) - A primogenitura instável como as águas",
+      "body_and_faculty": {
+        "organ": "Peito, Seios e Estômago",
+        "faculty": "A Visão Espiritual / O Olhar interno"
+      },
+      "positive_essence": "Empatia curativa extraordinária, devoção protetora aos seus amados, intuição profunda e capacidade de criar refúgios de amor.",
+      "opponent_klipa": {
+        "archetype": "A Vítima Melancólica",
+        "mechanism": "Chantagem emocional velada, retenção de ressentimentos do passado, mudanças bruscas de humor conforme as fases da Lua e medo obsessivo de escassez.",
+        "blind_spot": "Achar que amar significa tornar os outros dependentes da sua presença ou controle emocional."
+      },
+      "daily_restriction": "Não usar culpas passadas ou frases dramáticas para convencer alguém; expressar carinho sem cobrar reciprocidade ou gratidão."
+    },
+    {
+      "id": "leo",
+      "sign_name_pt": "Leão",
+      "hebrew_sign_name": "Aryeh (אַרְיֵה - Leão)",
+      "hebrew_month": "Av (אָב)",
+      "zodiac_element": "Fogo (Centralização / Poder Radiante)",
+      "hebrew_letter_sign": {
+        "letter": "ט",
+        "name": "Tet",
+        "significance": "A letra da bondade oculta (*Tov*). Sua forma parece inclinada para dentro, guardando a semente da redenção."
+      },
+      "ruling_planet": {
+        "name": "Sol",
+        "hebrew_name": "Chamah (חַמָּה)",
+        "letter": "כ",
+        "letter_name": "Khaf",
+        "significance": "A letra da palma da mão ou da coroa (*Keter*). Fonte de calor generoso ou queimadura por soberba."
+      },
+      "tetragrammaton_permutation": {
+        "letters": "ה-ו-י-ה",
+        "order": "H-V-Y-H",
+        "biblical_verse_anchor": "Har'eh Veyoshev Yisrael Hashem",
+        "frequency": "Poder e colapso potencial. O mês em que os dois Templos de Jerusalém foram destruídos devido ao ódio gratuito (*Sinat Chinam*)."
+      },
+      "tribe_of_israel": "Shimon (Simeão) - O zelo ardente e a força destemida",
+      "body_and_faculty": {
+        "organ": "Coração e Sistema Circulatório",
+        "faculty": "A Audição (A capacidade de ouvir a verdade e silenciar o ego)"
+      },
+      "positive_essence": "Nobreza de espírito, magnetismo natural, generosidade calorosa, capacidade de inspirar multidões e liderança pelo exemplo.",
+      "opponent_klipa": {
+        "archetype": "O Monarca Narcisista",
+        "mechanism": "Necessidade patológica de aplauso e atenção, arrogância, desdém por opiniões contrárias e raiva quando ignorado.",
+        "blind_spot": "Esquecer que o Sol brilha porque reflete a Luz do Criador, não porque é a fonte em si mesmo."
+      },
+      "daily_restriction": "Realizar uma boa ação ou projeto de grande valor totalmente nos bastidores, sem contar para ninguém e sem assinar seu nome."
+    },
+    {
+      "id": "virgo",
+      "sign_name_pt": "Virgem",
+      "hebrew_sign_name": "Betulah (בְּתוּלָה - Donzela/Virgem)",
+      "hebrew_month": "Elul (אֱלוּל)",
+      "zodiac_element": "Terra (Análise / Discernimento Prático)",
+      "hebrew_letter_sign": {
+        "letter": "י",
+        "name": "Yud",
+        "significance": "O ponto primordial da criação. A menor letra hebraica, simbolizando humildade e capacidade de foco microscópico."
+      },
+      "ruling_planet": {
+        "name": "Mercúrio",
+        "hebrew_name": "Kochav (כּוֹכָב)",
+        "letter": "ר",
+        "letter_name": "Resh",
+        "significance": "A mente lógica e a capacidade de mapear detalhes operacionais."
+      },
+      "tetragrammaton_permutation": {
+        "letters": "ה-ה-ו-י",
+        "order": "H-H-V-Y",
+        "biblical_verse_anchor": "Ani LeDodi VeDodi Li (Ct 6:3 - Eu sou do meu amado e o meu amado é meu)",
+        "frequency": "O mês da *Teshuvá* (retorno à Luz). A energia de perdão, auditoria interna e reparação de erros passados."
+      },
+      "tribe_of_israel": "Gad - O guerreiro leal que vai à frente na batalha com disciplina metódica",
+      "body_and_faculty": {
+        "organ": "Intestinos e Abdômen",
+        "faculty": "A Ação e o Discernimento (Separar o joio do trigo)"
+      },
+      "positive_essence": "Precisão analítica, espírito de serviço abnegado, busca por excelência, capacidade de consertar processos quebrados e modéstia.",
+      "opponent_klipa": {
+        "archetype": "O Inquisidor Perfeccionista",
+        "mechanism": "Hipercrítica autodestrutiva e para com os outros, obsessão com falhas minúsculas, preocupação paralisante e julgamento frio.",
+        "blind_spot": "Focar tanto na sujeira do azulejo que perde de vista o templo inteiro; julgar a si e aos outros pelo que falta e não pelo que é."
+      },
+      "daily_restriction": "Passar um dia inteiro sem criticar nada e ninguém (nem em voz alta, nem em pensamento); sempre que notar uma falha, abençoar a pessoa."
+    },
+    {
+      "id": "libra",
+      "sign_name_pt": "Libra",
+      "hebrew_sign_name": "Moznayim (מֹאזְנַיִם - Balança)",
+      "hebrew_month": "Tishrei (תִּשְׁרֵי)",
+      "zodiac_element": "Ar (Julgamento Social / Equilíbrio)",
+      "hebrew_letter_sign": {
+        "letter": "ל",
+        "name": "Lamed",
+        "significance": "A letra mais alta do alfabeto hebraico. Representa o ato de aprender (*Lilmod*) e a busca pela justiça celestial."
+      },
+      "ruling_planet": {
+        "name": "Vênus",
+        "hebrew_name": "Nogah (נוֹגַהּ)",
+        "letter": "פ",
+        "letter_name": "Pei",
+        "significance": "O desejo de harmonia estética e conexão afetiva."
+      },
+      "tetragrammaton_permutation": {
+        "letters": "ו-ה-י-ה",
+        "order": "V-H-Y-H",
+        "biblical_verse_anchor": "Vehinei Hashem Nitzav Alav (Gn 28:13)",
+        "frequency": "O mês do julgamento cósmico universal (Rosh Hashaná e Yom Kippur). A balança da justiça que decide a vida."
+      },
+      "tribe_of_israel": "Efraim (Efraim) - O filho fértil e portador de equilíbrio diplomático",
+      "body_and_faculty": {
+        "organ": "Rins e Glândulas Suprarrenais",
+        "faculty": "O Toque / O Tato e a Deliberação"
+      },
+      "positive_essence": "Visão diplomática impecável, compromisso com a paz, sensibilidade estética, justiça social e facilidade para mediar conflitos alheios.",
+      "opponent_klipa": {
+        "archetype": "O Indeciso Manipulador de Aparências",
+        "mechanism": "Incapacidade de tomar decisões por medo de desagradar, duplicidade moral para manter aprovação social, fuga sistemática de confrontos necessários.",
+        "blind_spot": "Achar que paz é a ausência de atrito; sacrificar a verdade profunda para manter uma harmonia meramente superficial."
+      },
+      "daily_restriction": "Tomar uma decisão firme e definitiva em menos de 60 segundos, sem pedir a opinião de ninguém para validar sua escolha."
+    },
+    {
+      "id": "scorpio",
+      "sign_name_pt": "Escorpião",
+      "hebrew_sign_name": "Akrav (עַקְרָב - Escorpião)",
+      "hebrew_month": "Cheshvan (חֶשְׁוָן - também chamado Mar-Cheshvan / Amargo Cheshvan)",
+      "zodiac_element": "Água (Intensidade / Abismo / Regeneração)",
+      "hebrew_letter_sign": {
+        "letter": "נ",
+        "name": "Nun",
+        "significance": "A letra da queda (*Nefilá*) ou da redenção da alma (*Neshamá*). Tem o valor numérico 50 (os 50 Portões de Entendimento)."
+      },
+      "ruling_planet": {
+        "name": "Marte (e regência profunda de Plutão)",
+        "hebrew_name": "Ma'adim (מַאְדִּים)",
+        "letter": "ד",
+        "letter_name": "Dalet",
+        "significance": "A força vulcânica subterrânea do julgamento e da transmutação radical."
+      },
+      "tetragrammaton_permutation": {
+        "letters": "ו-ה-ה-י",
+        "order": "V-H-H-Y",
+        "biblical_verse_anchor": "Umar Marah Velo Yachlu (Ex 15:23)",
+        "frequency": "O único mês do ano hebraico sem nenhum feriado ou festa. Canal de energia bruta que exige transformação espiritual pelo esforço humano."
+      },
+      "tribe_of_israel": "Menashe (Manassés) - A habilidade de esquecer as amarguras e renascer das cinzas",
+      "body_and_faculty": {
+        "organ": "Órgãos Reprodutores e Excretores",
+        "faculty": "O Olfato (O único sentido que não foi corrompido no pecado original segundo a Cabala)"
+      },
+      "positive_essence": "Resiliência psicológica imbatível, coragem para encarar a escuridão interior, lealdade profunda e poder de transformar dor em Luz curativa.",
+      "opponent_klipa": {
+        "archetype": "O Vingador Ciumento",
+        "mechanism": "Rancor que dura anos, desconfiança crônica, paranoia, necessidade de controlar o outro e desejo subconsciente de destruir para se defender.",
+        "blind_spot": "Achar que a vulnerabilidade é uma fraqueza que será explorada por inimigos imaginários."
+      },
+      "daily_restriction": "Perdoar verdadeiramente alguém que causou dano (deixar o veneno escorrer sem planejar troco ou ficar repassando a cena mentalmente)."
+    },
+    {
+      "id": "sagittarius",
+      "sign_name_pt": "Sagitário",
+      "hebrew_sign_name": "Kashat (קַשָּׁת - Arqueiro/Arco)",
+      "hebrew_month": "Kislev (כִּסְלֵו)",
+      "zodiac_element": "Fogo (Expansão / Filosofia / Otimismo)",
+      "hebrew_letter_sign": {
+        "letter": "ס",
+        "name": "Samech",
+        "significance": "A letra do círculo fechado e do suporte divino (*Somech Noflim* - sustenta os que caem). O escudo protetor de milagres."
+      },
+      "ruling_planet": {
+        "name": "Júpiter",
+        "hebrew_name": "Tzedek (צֶדֶק)",
+        "letter": "ג",
+        "letter_name": "Gimel",
+        "significance": "A letra da caridade (*Gomil Dalim* - generosidade para com os necessitados). Força de expansão e abundância."
+      },
+      "tetragrammaton_permutation": {
+        "letters": "ו-י-ה-ה",
+        "order": "V-Y-H-H",
+        "biblical_verse_anchor": "Vayar Hashem Ki Ravah Ra'at (Gn 6:5)",
+        "frequency": "Mês dos Milagres (Chanucá). A Luz que rompe a escuridão contra todas as probabilidades da matéria física."
+      },
+      "tribe_of_israel": "Binyamin (Benjamim) - A terra onde o Santo dos Santos foi erguido",
+      "body_and_faculty": {
+        "organ": "Fígado e Coxas",
+        "faculty": "O Sono e os Sonhos Proféticos"
+      },
+      "positive_essence": "Fé inabalável na Providência Divina, entusiasmo contagiante, generosidade expansiva e paixão por sabedoria cósmica elevada.",
+      "opponent_klipa": {
+        "archetype": "O Jogador Irresponsável / O Fanático Dogmático",
+        "mechanism": "Otimismo ingênuo que ignora os perigos da matéria, excessos com apostas ou riscos desnecessários, arrogância moral ('eu tenho a verdade').",
+        "blind_spot": "Acreditar que a fé cega substitui o trabalho árduo e a responsabilidade pelas consequências dos próprios atos."
+      },
+      "daily_restriction": "Cumprir um compromisso mundano chato ou burocrático no prazo exato, sem delegar e sem fugir para devaneios conceituais."
+    },
+    {
+      "id": "capricorn",
+      "sign_name_pt": "Capricórnio",
+      "hebrew_sign_name": "Gedi (גְּדִי - Cabrito)",
+      "hebrew_month": "Tevet (טֵבֵת)",
+      "zodiac_element": "Terra (Estrutura / Realidade / Limites)",
+      "hebrew_letter_sign": {
+        "letter": "ע",
+        "name": "Ayin",
+        "significance": "A letra do olho (*Ayin*). Revela a capacidade de enxergar o mundo material ou a armadilha do mau-olhado (*Ayin Hará*)."
+      },
+      "ruling_planet": {
+        "name": "Saturno",
+        "hebrew_name": "Shabbatai (שַׁבְּתַאי)",
+        "letter": "ב",
+        "letter_name": "Beit",
+        "significance": "A letra da bênção (*Berachá*) e da casa (*Bayit*). Representa a lei de causa e efeito, o tempo e os limites invioláveis."
+      },
+      "tetragrammaton_permutation": {
+        "letters": "ה-י-ה-ו",
+        "order": "H-Y-H-V",
+        "biblical_verse_anchor": "Hachodesh Hazeh Lachem Rosh Chodashim (Ex 12:2)",
+        "frequency": "Julgamento severo visível. Mês em que começou o cerco de Jerusalém por Nabucodonosor."
+      },
+      "tribe_of_israel": "Dan (Dã) - A capacidade de julgar com austeridade e retidão",
+      "body_and_faculty": {
+        "organ": "Ossos, Dentes, Pele e Joelhos",
+        "faculty": "A Raiva santa / A Indignação construtiva"
+      },
+      "positive_essence": "Capacidade de trabalho incansável, senso de dever impecável, sabedoria para lidar com o mundo material e habilidade para construir impérios duradouros.",
+      "opponent_klipa": {
+        "archetype": "O Ditador Frio e Materialista",
+        "mechanism": "Pessimismo crônico, julgamento severo das fraquezas alheias, avareza emocional e medo constante de perder status ou sustento.",
+        "blind_spot": "Achar que apenas o que é tangível, mensurável ou lucrativo tem valor real no universo."
+      },
+      "daily_restriction": "Demonstrar afeto abertamente a alguém (um abraço, um elogio sincero sem teor prático) e permitir-se sorrir diante de um erro involuntário."
+    },
+    {
+      "id": "aquarius",
+      "sign_name_pt": "Aquário",
+      "hebrew_sign_name": "Dli (דְּלִי - Balde/Ânfora)",
+      "hebrew_month": "Shevat (שְׁבָט)",
+      "zodiac_element": "Ar (Coletivo / Inovação Cósmica)",
+      "hebrew_letter_sign": {
+        "letter": "צ",
+        "name": "Tzadik",
+        "significance": "A letra do Justo (*Tzadik*). Representa a canalização de água viva da sabedoria para saciar a sede da humanidade."
+      },
+      "ruling_planet": {
+        "name": "Saturno (e regência revolucionária de Urano)",
+        "hebrew_name": "Shabbatai (שַׁבְּתַאי)",
+        "letter": "ב",
+        "letter_name": "Beit",
+        "significance": "A fusão entre a estrutura duradoura de Saturno e a centelha profética de Urano."
+      },
+      "tetragrammaton_permutation": {
+        "letters": "ה-י-ו-ה",
+        "order": "H-Y-V-H",
+        "biblical_verse_anchor": "Hameir LaAretz Veladarim Aleha",
+        "frequency": "Mês do Ano Novo das Árvores (Tu Bishvat). A seiva primordial que começa a subir invisível pelo tronco antes da primavera."
+      },
+      "tribe_of_israel": "Asher (Aser) - A fartura de azeite e a capacidade de nutrir a sociedade",
+      "body_and_faculty": {
+        "organ": "Tornozelos e Sistema Nervoso Central",
+        "faculty": "O Paladar e a Nutrição espiritual"
+      },
+      "positive_essence": "Visão de futuro sem preconceitos, amor universal pela humanidade, capacidade de romper paradigmas arcaicos e genialidade inovadora.",
+      "opponent_klipa": {
+        "archetype": "O Rebelde Rebelde / O Intelectual Desconectado",
+        "mechanism": "Amar a humanidade em abstrato mas ser incapaz de tolerar o indivíduo de carne e osso ao seu lado; rebeldia sem causa e orgulho intelectivo elitista.",
+        "blind_spot": "Confundir ser diferente com ser superior; achar que regras morais básicas se aplicam a todos, menos a ele."
+      },
+      "daily_restriction": "Ouvir com genuína empatia os problemas pessoais e simples de uma pessoa próxima, sem tentar dar lições de sociologia ou soluções teóricas."
+    },
+    {
+      "id": "pisces",
+      "sign_name_pt": "Peixes",
+      "hebrew_sign_name": "Dagim (דָּגִים - Peixes)",
+      "hebrew_month": "Adar (אֲדָר)",
+      "zodiac_element": "Água (Dissolução / Compaixão Ilimitada / Ocultamento)",
+      "hebrew_letter_sign": {
+        "letter": "ק",
+        "name": "Kuf",
+        "significance": "A letra que desce abaixo da linha de base (*Kadosh* - Sagrado, ou casca do engano). O mergulho nas trevas para resgatar centelhas de Luz."
+      },
+      "ruling_planet": {
+        "name": "Júpiter (e regência mística de Netuno)",
+        "hebrew_name": "Tzedek (צֶדֶק)",
+        "letter": "ג",
+        "letter_name": "Gimel",
+        "significance": "A generosidade que flui das profundezas do mar e a bênção oculta dos peixes contra o mau-olhado."
+      },
+      "tetragrammaton_permutation": {
+        "letters": "ה-ה-י-ו",
+        "order": "H-H-Y-V",
+        "biblical_verse_anchor": "Hamir Yemirenu Vehayah Hu (Lv 27:33)",
+        "frequency": "Mês de Purim (*Mishenichnas Adar Marbim BeSimcha* - Quando entra Adar, a alegria se multiplica). A Luz oculta que vence a ilusão do mundo físico (*Meguilá* = revelar o oculto)."
+      },
+      "tribe_of_israel": "Naftali (Naftali) - A gazela veloz que traz boas notícias com palavras doces",
+      "body_and_faculty": {
+        "organ": "Pés e Baço",
+        "faculty": "O Riso sagrado e a Alegria transformadora"
+      },
+      "positive_essence": "Compaixão universal, mediunidade pura, capacidade de se sacrificar pelo bem comum, sensibilidade artística e conexão direta com o Mundo Sem Fim (*Ein Sof*).",
+      "opponent_klipa": {
+        "archetype": "O Mártir Evasivo / O Iludido",
+        "mechanism": "Fuga da realidade através de vícios ou fantasias, autoilusão, vitimismo passivo para evitar responsabilidade prática e medo paralisante de tomar posição.",
+        "blind_spot": "Acreditar que sofrer silenciosamente é uma virtude espiritual, tornando-se cúmplice do próprio caos."
+      },
+      "daily_restriction": "Enfrentar de frente uma verdade dura da vida prática que você vem fingindo que não existe, assumindo 100% de responsabilidade por ela."
+    }
+  ]
+}

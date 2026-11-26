@@ -1,0 +1,730 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "version": "1.0",
+  "description": "Matriz dos 72 Nomes de Deus (Shem HaMephorash) e Correspondência dos 360 Graus do Zodíaco",
+  "total_names": 72,
+  "degrees_per_segment": 5.0,
+  "biblical_source": "Êxodo 14:19-21 (Três versículos de 72 letras hebraicas cada)",
+  "names": [
+    {
+      "name_number": 1,
+      "hebrew_letters": "והו",
+      "transliteration": "Vav-Hei-Vav (Vehaviah)",
+      "zodiac_sign": "aries",
+      "degree_range_in_sign": "0°00' - 4°59'",
+      "absolute_degrees": { "start": 0.0, "end": 5.0 },
+      "spiritual_frequency": "Viagem no tempo / Retorno à semente",
+      "kabalistic_application": "Purificar a intenção na raiz. Permite retornar espiritualmente ao momento exato em que uma reação do ego foi plantada, desarmando o carma antes que ele se manifeste."
+    },
+    {
+      "name_number": 2,
+      "hebrew_letters": "ילי",
+      "transliteration": "Yud-Lamed-Yud (Yeliel)",
+      "zodiac_sign": "aries",
+      "degree_range_in_sign": "5°00' - 9°59'",
+      "absolute_degrees": { "start": 5.0, "end": 10.0 },
+      "spiritual_frequency": "Resgate de centelhas de Luz / Paz interior",
+      "kabalistic_application": "Recuperar a energia vital dispersa em conflitos do passado e restaurar a harmonia e o calor nos relacionamentos afetivos."
+    },
+    {
+      "name_number": 3,
+      "hebrew_letters": "סיט",
+      "transliteration": "Samech-Yud-Tet (Seitiel)",
+      "zodiac_sign": "aries",
+      "degree_range_in_sign": "10°00' - 14°59'",
+      "absolute_degrees": { "start": 10.0, "end": 15.0 },
+      "spiritual_frequency": "Criação de milagres / Dissolução do desespero",
+      "kabalistic_application": "Acessar a dimensão onde a causa natural é suspensa. Ativa a intervenção direta da Luz em situações aparentemente sem saída material."
+    },
+    {
+      "name_number": 4,
+      "hebrew_letters": "עלם",
+      "transliteration": "Ayin-Lamed-Mem (Alamiah)",
+      "zodiac_sign": "aries",
+      "degree_range_in_sign": "15°00' - 19°59'",
+      "absolute_degrees": { "start": 15.0, "end": 20.0 },
+      "spiritual_frequency": "Eliminação de pensamentos negativos e obsessivos",
+      "kabalistic_application": "Desativar o ruído mental incessante gerado pelo Oponente, silenciando dúvidas, autocrítica corrosiva e medos infundados."
+    },
+    {
+      "name_number": 5,
+      "hebrew_letters": "מהש",
+      "transliteration": "Mem-Hei-Shin (Mahashiah)",
+      "zodiac_sign": "aries",
+      "degree_range_in_sign": "20°00' - 24°59'",
+      "absolute_degrees": { "start": 20.0, "end": 25.0 },
+      "spiritual_frequency": "Cura física e espiritual (Refuá Shlemah)",
+      "kabalistic_application": "Canalizar a força curadora primordial do Criador para reestruturar o sistema imunológico físico, psíquico e emocional."
+    },
+    {
+      "name_number": 6,
+      "hebrew_letters": "ללה",
+      "transliteration": "Lamed-Lamed-Hei (Lelahiah)",
+      "zodiac_sign": "aries",
+      "degree_range_in_sign": "25°00' - 29°59'",
+      "absolute_degrees": { "start": 25.0, "end": 30.0 },
+      "spiritual_frequency": "Estado de sonho / Clareza profética noturna",
+      "kabalistic_application": "Elevar a alma durante o sono, neutralizando pesadelos e recebendo instruções claras do plano superior sobre rumos de vida."
+    },
+    {
+      "name_number": 7,
+      "hebrew_letters": "אכא",
+      "transliteration": "Alef-Khaf-Alef (Achaiah)",
+      "zodiac_sign": "taurus",
+      "degree_range_in_sign": "0°00' - 4°59'",
+      "absolute_degrees": { "start": 30.0, "end": 35.0 },
+      "spiritual_frequency": "Reconstrução do DNA espiritual / Paciência cósmica",
+      "kabalistic_application": "Reprogramar padrões genéticos e comportamentais herdados que geram estagnação, desenvolvendo perseverança serena."
+    },
+    {
+      "name_number": 8,
+      "hebrew_letters": "כהת",
+      "transliteration": "Kaf-Hei-Tav (Kahatiah)",
+      "zodiac_sign": "taurus",
+      "degree_range_in_sign": "5°00' - 9°59'",
+      "absolute_degrees": { "start": 35.0, "end": 40.0 },
+      "spiritual_frequency": "Desativação de negatividade e purificação de ambientes",
+      "kabalistic_application": "Limpar a carga residual de ira, desavenças e inveja retida em residências ou ambientes de trabalho corporativos."
+    },
+    {
+      "name_number": 9,
+      "hebrew_letters": "הזי",
+      "transliteration": "Hei-Zayin-Yud (Heziel)",
+      "zodiac_sign": "taurus",
+      "degree_range_in_sign": "10°00' - 14°59'",
+      "absolute_degrees": { "start": 40.0, "end": 45.0 },
+      "spiritual_frequency": "Comunicação angélica / A arte da escuta pura",
+      "kabalistic_application": "Abrir os canais de intuição para ouvir os sinais sutis da Providência e manter alianças baseadas na lealdade incondicional."
+    },
+    {
+      "name_number": 10,
+      "hebrew_letters": "אלד",
+      "transliteration": "Alef-Lamed-Dalet (Aladiah)",
+      "zodiac_sign": "taurus",
+      "degree_range_in_sign": "15°00' - 19°59'",
+      "absolute_degrees": { "start": 45.0, "end": 50.0 },
+      "spiritual_frequency": "Proteção contra o mau-olhado (Ayin Hará)",
+      "kabalistic_application": "Criar um escudo invisível contra projeções de inveja, cobiça alheia e julgamentos negativos de terceiros."
+    },
+    {
+      "name_number": 11,
+      "hebrew_letters": "לאו",
+      "transliteration": "Lamed-Alef-Vav (Laviah)",
+      "zodiac_sign": "taurus",
+      "degree_range_in_sign": "20°00' - 24°59'",
+      "absolute_degrees": { "start": 50.0, "end": 55.0 },
+      "spiritual_frequency": "Banimento de forças densas / Purificação do espaço",
+      "kabalistic_application": "Expulsar entidades energéticas parasitas e desobstruir caminhos materiais que foram bloqueados por pessimismo."
+    },
+    {
+      "name_number": 12,
+      "hebrew_letters": "ההע",
+      "transliteration": "Hei-Hei-Ayin (Hahahiah)",
+      "zodiac_sign": "taurus",
+      "degree_range_in_sign": "25°00' - 29°59'",
+      "absolute_degrees": { "start": 55.0, "end": 60.0 },
+      "spiritual_frequency": "Amor incondicional (Ahavat Chinam)",
+      "kabalistic_application": "Despertar compaixão pura por aqueles que nos ofenderam, eliminando a cobrança por reciprocidade e o rancor acumulado."
+    },
+    {
+      "name_number": 13,
+      "hebrew_letters": "יזל",
+      "transliteration": "Yud-Zayin-Lamed (Yezalel)",
+      "zodiac_sign": "gemini",
+      "degree_range_in_sign": "0°00' - 4°59'",
+      "absolute_degrees": { "start": 60.0, "end": 65.0 },
+      "spiritual_frequency": "Conexão de almas afins / Harmonia no céu e na terra",
+      "kabalistic_application": "Unificar facções opostas em litígios e restabelecer a comunicação sincera em casamentos e sociedades profissionais."
+    },
+    {
+      "name_number": 14,
+      "hebrew_letters": "מבה",
+      "transliteration": "Mem-Beit-Hei (Mebahel)",
+      "zodiac_sign": "gemini",
+      "degree_range_in_sign": "5°00' - 9°59'",
+      "absolute_degrees": { "start": 65.0, "end": 70.0 },
+      "spiritual_frequency": "Adeus às armas / Resolução pacífica de litígios",
+      "kabalistic_application": "Neutralizar conflitos jurídicos e desarmar a violência verbal, restabelecendo a justiça e a verdade dos fatos."
+    },
+    {
+      "name_number": 15,
+      "hebrew_letters": "הרי",
+      "transliteration": "Hei-Resh-Yud (Hariel)",
+      "zodiac_sign": "gemini",
+      "degree_range_in_sign": "10°00' - 14°59'",
+      "absolute_degrees": { "start": 70.0, "end": 75.0 },
+      "spiritual_frequency": "Visão de longo alcance / Discernimento de consequências",
+      "kabalistic_application": "Enxergar com antecedência os desdobramentos de uma escolha presente, evitando atalhos tentadores que levariam ao caos."
+    },
+    {
+      "name_number": 16,
+      "hebrew_letters": "הקם",
+      "transliteration": "Hei-Kuf-Mem (Hakamiah)",
+      "zodiac_sign": "gemini",
+      "degree_range_in_sign": "15°00' - 19°59'",
+      "absolute_degrees": { "start": 75.0, "end": 80.0 },
+      "spiritual_frequency": "Superação da depressão e da estagnação mental",
+      "kabalistic_application": "Erguer a alma do abatimento psicológico profundo, devolvendo vitalidade, clareza e entusiasmo para recomeçar."
+    },
+    {
+      "name_number": 17,
+      "hebrew_letters": "לאו",
+      "transliteration": "Lamed-Alef-Vav (Laviah II)",
+      "zodiac_sign": "gemini",
+      "degree_range_in_sign": "20°00' - 24°59'",
+      "absolute_degrees": { "start": 80.0, "end": 85.0 },
+      "spiritual_frequency": "A grande libertação / Rompimento de prisões mentais",
+      "kabalistic_application": "Quebrar prisões psicológicas e padrões limitantes de pensamento que impedem o espírito de evoluir com liberdade."
+    },
+    {
+      "name_number": 18,
+      "hebrew_letters": "כלי",
+      "transliteration": "Kaf-Lamed-Yud (Keliel)",
+      "zodiac_sign": "gemini",
+      "degree_range_in_sign": "25°00' - 29°59'",
+      "absolute_degrees": { "start": 85.0, "end": 90.0 },
+      "spiritual_frequency": "Construção de vasos espirituais (Fertilidade)",
+      "kabalistic_application": "Expandir a capacidade da mente e do coração de receber a Luz e viabilizar a fertilidade biológica e a criação intelectual."
+    },
+    {
+      "name_number": 19,
+      "hebrew_letters": "לוו",
+      "transliteration": "Lamed-Vav-Vav (Levoviah)",
+      "zodiac_sign": "cancer",
+      "degree_range_in_sign": "0°00' - 4°59'",
+      "absolute_degrees": { "start": 90.0, "end": 95.0 },
+      "spiritual_frequency": "Conexão direta com o Criador / Redenção das preces",
+      "kabalistic_application": "Remover filtros que barram as orações, conectando a súplica sincera do coração diretamente ao Trono de Misericórdia."
+    },
+    {
+      "name_number": 20,
+      "hebrew_letters": "פהל",
+      "transliteration": "Pei-Hei-Lamed (Pahalel)",
+      "zodiac_sign": "cancer",
+      "degree_range_in_sign": "5°00' - 9°59'",
+      "absolute_degrees": { "start": 95.0, "end": 100.0 },
+      "spiritual_frequency": "Vitória sobre vícios e compulsões emocionais",
+      "kabalistic_application": "Fortalecer a vontade contra comportamentos aditivos (álcool, gula, pornografia, dependência emocional), devolvendo o autodomínio."
+    },
+    {
+      "name_number": 21,
+      "hebrew_letters": "נלך",
+      "transliteration": "Nun-Lamed-Khaf (Nelachiel)",
+      "zodiac_sign": "cancer",
+      "degree_range_in_sign": "10°00' - 14°59'",
+      "absolute_degrees": { "start": 100.0, "end": 105.0 },
+      "spiritual_frequency": "Erradicação de pragas e negatividades contagiosas",
+      "kabalistic_application": "Extinguir a contaminação psíquica coletiva do medo, protegendo a integridade da família contra desordens externas."
+    },
+    {
+      "name_number": 22,
+      "hebrew_letters": "ייי",
+      "transliteration": "Yud-Yud-Yud (Yeyayiel)",
+      "zodiac_sign": "cancer",
+      "degree_range_in_sign": "15°00' - 19°59'",
+      "absolute_degrees": { "start": 105.0, "end": 110.0 },
+      "spiritual_frequency": "Cessação de atrativos fatais / Limpeza espiritual",
+      "kabalistic_application": "Romper laços com pessoas predatórias ou situações tóxicas que exercem um fascínio magnético destrutivo sobre a alma."
+    },
+    {
+      "name_number": 23,
+      "hebrew_letters": "מלה",
+      "transliteration": "Mem-Lamed-Hei (Melahiel)",
+      "zodiac_sign": "cancer",
+      "degree_range_in_sign": "20°00' - 24°59'",
+      "absolute_degrees": { "start": 110.0, "end": 115.0 },
+      "spiritual_frequency": "Compartilhar a chama / Sabedoria sacerdotal",
+      "kabalistic_application": "Capacidade de ensinar e transmitir verdades espirituais profundas com humildade, inspirando outros a acenderem suas próprias Luzes."
+    },
+    {
+      "name_number": 24,
+      "hebrew_letters": "חהו",
+      "transliteration": "Chet-Hei-Vav (Chahoel)",
+      "zodiac_sign": "cancer",
+      "degree_range_in_sign": "25°00' - 29°59'",
+      "absolute_degrees": { "start": 115.0, "end": 120.0 },
+      "spiritual_frequency": "Extirpação do ciúme e da inveja interior",
+      "kabalistic_application": "Eliminar o sentimento venenoso de cobiça pelo sucesso alheio, reconhecendo que o Criador provê a cada vaso sua bênção exclusiva."
+    },
+    {
+      "name_number": 25,
+      "hebrew_letters": "נתה",
+      "transliteration": "Nun-Tav-Hei (Netahiah)",
+      "zodiac_sign": "leo",
+      "degree_range_in_sign": "0°00' - 4°59'",
+      "absolute_degrees": { "start": 120.0, "end": 125.0 },
+      "spiritual_frequency": "Coragem para proclamar a verdade sem arrogância",
+      "kabalistic_application": "Sustentar a verdade ética em público mesmo diante de pressões hostis, mantendo a serenidade e a dignidade de espírito."
+    },
+    {
+      "name_number": 26,
+      "hebrew_letters": "האא",
+      "transliteration": "Hei-Alef-Alef (Haaiah)",
+      "zodiac_sign": "leo",
+      "degree_range_in_sign": "5°00' - 9°59'",
+      "absolute_degrees": { "start": 125.0, "end": 130.0 },
+      "spiritual_frequency": "Ordem a partir do caos",
+      "kabalistic_application": "Restabelecer o equilíbrio e a ordem em empreendimentos ou crises familiares onde a liderança colapsou sob o peso do ego."
+    },
+    {
+      "name_number": 27,
+      "hebrew_letters": "ירת",
+      "transliteration": "Yud-Resh-Tav (Yeratiel)",
+      "zodiac_sign": "leo",
+      "degree_range_in_sign": "10°00' - 14°59'",
+      "absolute_degrees": { "start": 130.0, "end": 135.0 },
+      "spiritual_frequency": "O parceiro silencioso / Luz nos negócios",
+      "kabalistic_application": "Fazer da Luz o sócio oculto dos negócios através do dízimo (*Ma'aser*), garantindo integridade e proteção financeira de longo prazo."
+    },
+    {
+      "name_number": 28,
+      "hebrew_letters": "שאה",
+      "transliteration": "Shin-Alef-Hei (Shaahiah)",
+      "zodiac_sign": "leo",
+      "degree_range_in_sign": "15°00' - 19°59'",
+      "absolute_degrees": { "start": 135.0, "end": 140.0 },
+      "spiritual_frequency": "União de almas gêmeas (Zivug Kadosh)",
+      "kabalistic_application": "Atrair a contraparte espiritual genuína da alma, purificando a intenção afetiva de carências egocêntricas de validação."
+    },
+    {
+      "name_number": 29,
+      "hebrew_letters": "ריי",
+      "transliteration": "Resh-Yud-Yud (Riyiel)",
+      "zodiac_sign": "leo",
+      "degree_range_in_sign": "20°00' - 24°59'",
+      "absolute_degrees": { "start": 140.0, "end": 145.0 },
+      "spiritual_frequency": "Remoção do ódio gratuito e do ressentimento",
+      "kabalistic_application": "Extirpar o veneno do rancor que destrói o coração, restaurando a nobreza de alma que perdoa e segue em frente sem amargura."
+    },
+    {
+      "name_number": 30,
+      "hebrew_letters": "אום",
+      "transliteration": "Alef-Vav-Mem (Avamiah)",
+      "zodiac_sign": "leo",
+      "degree_range_in_sign": "25°00' - 29°59'",
+      "absolute_degrees": { "start": 145.0, "end": 150.0 },
+      "spiritual_frequency": "Construção de pontes e conexão de mundos",
+      "kabalistic_application": "Reconectar indivíduos desunidos por brigas de orgulho, estabelecendo canais diplomáticos de paz sincera."
+    },
+    {
+      "name_number": 31,
+      "hebrew_letters": "לכב",
+      "transliteration": "Lamed-Khaf-Beit (Lechavel)",
+      "zodiac_sign": "virgo",
+      "degree_range_in_sign": "0°00' - 4°59'",
+      "absolute_degrees": { "start": 150.0, "end": 155.0 },
+      "spiritual_frequency": "Concluir o que foi começado (Persistência)",
+      "kabalistic_application": "Superar a fadiga do detalhe e a procrastinação metódica, garantindo o fechamento impecável de ciclos e projetos iniciados."
+    },
+    {
+      "name_number": 32,
+      "hebrew_letters": "ושר",
+      "transliteration": "Vav-Shin-Resh (Vashariah)",
+      "zodiac_sign": "virgo",
+      "degree_range_in_sign": "5°00' - 9°59'",
+      "absolute_degrees": { "start": 155.0, "end": 160.0 },
+      "spiritual_frequency": "Purificação de memórias cármicas limitantes",
+      "kabalistic_application": "Libertar a psique de registros traumáticos do passado que continuam aprisionando o comportamento em ciclos de autoflagelo."
+    },
+    {
+      "name_number": 33,
+      "hebrew_letters": "יחו",
+      "transliteration": "Yud-Chet-Vav (Yechoel)",
+      "zodiac_sign": "virgo",
+      "degree_range_in_sign": "10°00' - 14°59'",
+      "absolute_degrees": { "start": 160.0, "end": 165.0 },
+      "spiritual_frequency": "Revelação do lado sombrio / Autocrítica construtiva",
+      "kabalistic_application": "Reconhecer as próprias faltas e egoísmos sem autoengano, transformando a autocrítica doentia em compromisso de aprimoramento."
+    },
+    {
+      "name_number": 34,
+      "hebrew_letters": "להח",
+      "transliteration": "Lamed-Hei-Chet (Lehachiah)",
+      "zodiac_sign": "virgo",
+      "degree_range_in_sign": "15°00' - 19°59'",
+      "absolute_degrees": { "start": 165.0, "end": 170.0 },
+      "spiritual_frequency": "Esquecer a si mesmo / Quebra da teimosia",
+      "kabalistic_application": "Abrir mão da necessidade neurótica de controle e estar certo em discussões irrelevantes, abraçando a modéstia."
+    },
+    {
+      "name_number": 35,
+      "hebrew_letters": "כוק",
+      "transliteration": "Kaf-Vav-Kuf (Kavakiah)",
+      "zodiac_sign": "virgo",
+      "degree_range_in_sign": "20°00' - 24°59'",
+      "absolute_degrees": { "start": 170.0, "end": 175.0 },
+      "spiritual_frequency": "Humildade autêntica e reparação de erros (Teshuvá)",
+      "kabalistic_application": "Pedir perdão de forma direta e sem desculpas evasivas àqueles que foram feridos por nossas palavras críticas."
+    },
+    {
+      "name_number": 36,
+      "hebrew_letters": "מנד",
+      "transliteration": "Mem-Nun-Dalet (Menadel)",
+      "zodiac_sign": "virgo",
+      "degree_range_in_sign": "25°00' - 29°59'",
+      "absolute_degrees": { "start": 175.0, "end": 180.0 },
+      "spiritual_frequency": "Superação do medo e da hipocondria",
+      "kabalistic_application": "Eliminar o pavor irracional da escassez, de doenças e de imperfeições externas, fortalecendo a confiança plena na Luz."
+    },
+    {
+      "name_number": 37,
+      "hebrew_letters": "אני",
+      "transliteration": "Alef-Nun-Yud (Aniel)",
+      "zodiac_sign": "libra",
+      "degree_range_in_sign": "0°00' - 4°59'",
+      "absolute_degrees": { "start": 180.0, "end": 185.0 },
+      "spiritual_frequency": "Visão da totalidade cósmica / Julgamento imparcial",
+      "kabalistic_application": "Enxergar os dois lados de qualquer questão com neutralidade e justiça, superando a tendência à indecisão evasiva."
+    },
+    {
+      "name_number": 38,
+      "hebrew_letters": "חעם",
+      "transliteration": "Chet-Ayin-Mem (Chaamiah)",
+      "zodiac_sign": "libra",
+      "degree_range_in_sign": "5°00' - 9°59'",
+      "absolute_degrees": { "start": 185.0, "end": 190.0 },
+      "spiritual_frequency": "Circuito de compartilhamento de energia",
+      "kabalistic_application": "Superar a postura passiva de espectador e comprometer-se ativamente com o bem-estar prático do parceiro."
+    },
+    {
+      "name_number": 39,
+      "hebrew_letters": "רהע",
+      "transliteration": "Resh-Hei-Ayin (Rehael)",
+      "zodiac_sign": "libra",
+      "degree_range_in_sign": "10°00' - 14°59'",
+      "absolute_degrees": { "start": 190.0, "end": 195.0 },
+      "spiritual_frequency": "Diamante em estado bruto / Transmutação do ego",
+      "kabalistic_application": "Reconhecer que os atritos e desacordos no casamento ou nas sociedades são os lapidadores sagrados da alma."
+    },
+    {
+      "name_number": 40,
+      "hebrew_letters": "ייז",
+      "transliteration": "Yud-Yud-Zayin (Yeyazel)",
+      "zodiac_sign": "libra",
+      "degree_range_in_sign": "15°00' - 19°59'",
+      "absolute_degrees": { "start": 195.0, "end": 200.0 },
+      "spiritual_frequency": "A palavra correta / Bênção através da fala",
+      "kabalistic_application": "Falar no momento certo com a entonação exata de afeto, transformando a conversa em instrumento de reconciliação."
+    },
+    {
+      "name_number": 41,
+      "hebrew_letters": "ההה",
+      "transliteration": "Hei-Hei-Hei (Hahahiel)",
+      "zodiac_sign": "libra",
+      "degree_range_in_sign": "20°00' - 24°59'",
+      "absolute_degrees": { "start": 200.0, "end": 205.0 },
+      "spiritual_frequency": "Autoestima espiritual / Elevação do valor da alma",
+      "kabalistic_application": "Cessar a busca desesperada por validação externa, reconhecendo que seu valor reside na centelha divina e não nos aplausos."
+    },
+    {
+      "name_number": 42,
+      "hebrew_letters": "מיכ",
+      "transliteration": "Mem-Yud-Khaf (Michael)",
+      "zodiac_sign": "libra",
+      "degree_range_in_sign": "25°00' - 29°59'",
+      "absolute_degrees": { "start": 205.0, "end": 210.0 },
+      "spiritual_frequency": "Revelação do oculto / Desmascaramento de hipocrisias",
+      "kabalistic_application": "Desfazer aparências superficiais e hipocrisias mantidas apenas para evitar conflitos, ancorando a verdade relacional."
+    },
+    {
+      "name_number": 43,
+      "hebrew_letters": "וול",
+      "transliteration": "Vav-Vav-Lamed (Vavaliel)",
+      "zodiac_sign": "scorpio",
+      "degree_range_in_sign": "0°00' - 4°59'",
+      "absolute_degrees": { "start": 210.0, "end": 215.0 },
+      "spiritual_frequency": "Desafiar a gravidade do ego / Libertação das sombras",
+      "kabalistic_application": "Elevar a consciência acima das armadilhas da matéria densa e dos pensamentos obscuros de vingança ou rancor."
+    },
+    {
+      "name_number": 44,
+      "hebrew_letters": "ילה",
+      "transliteration": "Yud-Lamed-Hei (Yelahiah)",
+      "zodiac_sign": "scorpio",
+      "degree_range_in_sign": "5°00' - 9°59'",
+      "absolute_degrees": { "start": 215.0, "end": 220.0 },
+      "spiritual_frequency": "Abrandamento do julgamento severo (Mituk HaDinim)",
+      "kabalistic_application": "Suavizar a severidade interna e externa, transformando decretos cósmicos rígidos em oportunidades de redenção misericordiosa."
+    },
+    {
+      "name_number": 45,
+      "hebrew_letters": "סאל",
+      "transliteration": "Samech-Alef-Lamed (Seeliah)",
+      "zodiac_sign": "scorpio",
+      "degree_range_in_sign": "10°00' - 14°59'",
+      "absolute_degrees": { "start": 220.0, "end": 225.0 },
+      "spiritual_frequency": "Poder da prosperidade e do sustento limpo (Parnassah)",
+      "kabalistic_application": "Desobstruir os canais de abundância financeira, purificando a relação com o dinheiro para que ele flua como energia de bênção."
+    },
+    {
+      "name_number": 46,
+      "hebrew_letters": "ערי",
+      "transliteration": "Ayin-Resh-Yud (Ariel)",
+      "zodiac_sign": "scorpio",
+      "degree_range_in_sign": "15°00' - 19°59'",
+      "absolute_degrees": { "start": 225.0, "end": 230.0 },
+      "spiritual_frequency": "Certeza absoluta contra a dúvida paralisante",
+      "kabalistic_application": "Erradicar a paranoia e a desconfiança crônica, desenvolvendo confiança inabalável na condução da alma pela Luz."
+    },
+    {
+      "name_number": 47,
+      "hebrew_letters": "עשל",
+      "transliteration": "Ayin-Shin-Lamed (Eshaliel)",
+      "zodiac_sign": "scorpio",
+      "degree_range_in_sign": "20°00' - 24°59'",
+      "absolute_degrees": { "start": 230.0, "end": 235.0 },
+      "spiritual_frequency": "Transformação global e pacificação do caos",
+      "kabalistic_application": "Transmutar impulsos destrutivos e desejos sombrios de controle em uma força regeneradora a serviço da paz coletiva."
+    },
+    {
+      "name_number": 48,
+      "hebrew_letters": "מיה",
+      "transliteration": "Mem-Yud-Hei (Miyael)",
+      "zodiac_sign": "scorpio",
+      "degree_range_in_sign": "25°00' - 29°59'",
+      "absolute_degrees": { "start": 235.0, "end": 240.0 },
+      "spiritual_frequency": "Unidade primordial / Dissolução da dualidade",
+      "kabalistic_application": "Eliminar o divisionismo 'nós contra eles', reconhecendo que a raiz de todas as almas provém da mesma Fonte Infinita."
+    },
+    {
+      "name_number": 49,
+      "hebrew_letters": "והו",
+      "transliteration": "Vav-Hei-Vav (Vahoel II)",
+      "zodiac_sign": "sagittarius",
+      "degree_range_in_sign": "0°00' - 4°59'",
+      "absolute_degrees": { "start": 240.0, "end": 245.0 },
+      "spiritual_frequency": "Alegria incondicional (Simcha pura)",
+      "kabalistic_application": "Conectar-se ao júbilo da alma independente das circunstâncias materiais passageiras, quebrando o ciclo do pessimismo velado."
+    },
+    {
+      "name_number": 50,
+      "hebrew_letters": "דני",
+      "transliteration": "Dalet-Nun-Yud (Daniel)",
+      "zodiac_sign": "sagittarius",
+      "degree_range_in_sign": "5°00' - 9°59'",
+      "absolute_degrees": { "start": 245.0, "end": 250.0 },
+      "spiritual_frequency": "Paixão pelo crescimento contínuo",
+      "kabalistic_application": "Superar a autossatisfação preguiçosa de quem acha que 'já alcançou o bastante', renovando o entusiasmo por novos patamares de sabedoria."
+    },
+    {
+      "name_number": 51,
+      "hebrew_letters": "החש",
+      "transliteration": "Hei-Chet-Shin (Hachashiah)",
+      "zodiac_sign": "sagittarius",
+      "degree_range_in_sign": "10°00' - 14°59'",
+      "absolute_degrees": { "start": 250.0, "end": 255.0 },
+      "spiritual_frequency": "Remoção do sentimento de culpa corrosivo",
+      "kabalistic_application": "Descartar a culpa estéril que paralisa o espírito, direcionando a energia para ações corretivas práticas e edificantes."
+    },
+    {
+      "name_number": 52,
+      "hebrew_letters": "עמם",
+      "transliteration": "Ayin-Mem-Mem (Amamiah)",
+      "zodiac_sign": "sagittarius",
+      "degree_range_in_sign": "15°00' - 19°59'",
+      "absolute_degrees": { "start": 255.0, "end": 260.0 },
+      "spiritual_frequency": "Paixão sagrada e despertar da devoção",
+      "kabalistic_application": "Reacender o fogo espiritual da dedicação e do entusiasmo quando a rotina e o comodismo ameaçarem esfriar a alma."
+    },
+    {
+      "name_number": 53,
+      "hebrew_letters": "ננא",
+      "transliteration": "Nun-Nun-Alef (Nanael)",
+      "zodiac_sign": "sagittarius",
+      "degree_range_in_sign": "20°00' - 24°59'",
+      "absolute_degrees": { "start": 260.0, "end": 265.0 },
+      "spiritual_frequency": "Foco inabalável / Recusa ao compromisso medíocre",
+      "kabalistic_application": "Manter a fidelidade à verdade espiritual suprema sem fazer concessões covardes aos caprichos da moral mundana."
+    },
+    {
+      "name_number": 54,
+      "hebrew_letters": "נית",
+      "transliteration": "Nun-Yud-Tav (Nithael)",
+      "zodiac_sign": "sagittarius",
+      "degree_range_in_sign": "25°00' - 29°59'",
+      "absolute_degrees": { "start": 265.0, "end": 270.0 },
+      "spiritual_frequency": "A morte da morte / Imortalidade da consciência",
+      "kabalistic_application": "Conectar-se à continuidade da vida espiritual além da ilusão do fim material, retirando o pavor da finitude e do envelhecimento."
+    },
+    {
+      "name_number": 55,
+      "hebrew_letters": "מבה",
+      "transliteration": "Mem-Beit-Hei (Mebahiah II)",
+      "zodiac_sign": "capricorn",
+      "degree_range_in_sign": "0°00' - 4°59'",
+      "absolute_degrees": { "start": 270.0, "end": 275.0 },
+      "spiritual_frequency": "Do pensamento à ação concreta (Materialização)",
+      "kabalistic_application": "Tirar ideias puras do plano mental e ancorá-las na realidade física com disciplina, competência e resultados tangíveis."
+    },
+    {
+      "name_number": 56,
+      "hebrew_letters": "פוי",
+      "transliteration": "Pei-Vav-Yud (Pevoyel)",
+      "zodiac_sign": "capricorn",
+      "degree_range_in_sign": "5°00' - 9°59'",
+      "absolute_degrees": { "start": 275.0, "end": 280.0 },
+      "spiritual_frequency": "Dissipação da raiva e serenidade sob pressão",
+      "kabalistic_application": "Extinguir a irritação contida e o amargor do julgamento rigoroso antes que eles envenenem os órgãos digestivos e a fala."
+    },
+    {
+      "name_number": 57,
+      "hebrew_letters": "נمم",
+      "transliteration": "Nun-Mem-Mem (Nemamiah)",
+      "zodiac_sign": "capricorn",
+      "degree_range_in_sign": "10°00' - 14°59'",
+      "absolute_degrees": { "start": 280.0, "end": 285.0 },
+      "spiritual_frequency": "Escuta da voz da alma / Transcendência do ruído mundano",
+      "kabalistic_application": "Silenciar as exigências de status e aparências sociais materiais para escutar o chamado autêntico da vocação divina."
+    },
+    {
+      "name_number": 58,
+      "hebrew_letters": "ייל",
+      "transliteration": "Yud-Yud-Lamed (Yeyalel)",
+      "zodiac_sign": "capricorn",
+      "degree_range_in_sign": "15°00' - 19°59'",
+      "absolute_degrees": { "start": 285.0, "end": 290.0 },
+      "spiritual_frequency": "Soltar o controle / Entrega do resultado à Luz",
+      "kabalistic_application": "Fazer o esforço humano correto e em seguida soltar a ansiedade pelo fruto, confiando que a Luz concederá o que é melhor para a alma."
+    },
+    {
+      "name_number": 59,
+      "hebrew_letters": "הרח",
+      "transliteration": "Hei-Resh-Chet (Harachiel)",
+      "zodiac_sign": "capricorn",
+      "degree_range_in_sign": "20°00' - 24°59'",
+      "absolute_degrees": { "start": 290.0, "end": 295.0 },
+      "spiritual_frequency": "Cordão umbilical com a Luz / Sustentação contínua",
+      "kabalistic_application": "Reconectar o canal de sustento espiritual quando nos sentimos desamparados ou sobrecarregados pelo fardo de deveres mundanos."
+    },
+    {
+      "name_number": 60,
+      "hebrew_letters": "מצר",
+      "transliteration": "Mem-Tzadik-Resh (Metzarael)",
+      "zodiac_sign": "capricorn",
+      "degree_range_in_sign": "25°00' - 29°59'",
+      "absolute_degrees": { "start": 295.0, "end": 300.0 },
+      "spiritual_frequency": "Libertação das limitações estruturais (Saída do Egito)",
+      "kabalistic_application": "Romper estruturas profissionais ou mentais rígidas que se tornaram uma prisão estreita (*Metzar*) para a criatividade da alma."
+    },
+    {
+      "name_number": 61,
+      "hebrew_letters": "ומב",
+      "transliteration": "Vav-Mem-Beit (Vamaviel)",
+      "zodiac_sign": "aquarius",
+      "degree_range_in_sign": "0°00' - 4°59'",
+      "absolute_degrees": { "start": 300.0, "end": 305.0 },
+      "spiritual_frequency": "Água viva / Purificação e renovação profunda",
+      "kabalistic_application": "Mergulhar na nascente da consciência cósmica, lavando o cinismo e a soberba intelectual com a pureza da água primordial."
+    },
+    {
+      "name_number": 62,
+      "hebrew_letters": "יהה",
+      "transliteration": "Yud-Hei-Hei (Yahahiel)",
+      "zodiac_sign": "aquarius",
+      "degree_range_in_sign": "5°00' - 9°59'",
+      "absolute_degrees": { "start": 305.0, "end": 310.0 },
+      "spiritual_frequency": "Cura de conflitos geracionais (Pais e mestres)",
+      "kabalistic_application": "Curar fraturas e rebeldias infantis entre pais e filhos, conectando o respeito à tradição ancestral à abertura inovadora do futuro."
+    },
+    {
+      "name_number": 63,
+      "hebrew_letters": "ענו",
+      "transliteration": "Ayin-Nun-Vav (Anuval)",
+      "zodiac_sign": "aquarius",
+      "degree_range_in_sign": "10°00' - 14°59'",
+      "absolute_degrees": { "start": 310.0, "end": 315.0 },
+      "spiritual_frequency": "Apreciação da Criação e reverência sagrada",
+      "kabalistic_application": "Sentir fascínio sagrado pela perfeição e pelos mistérios da natureza e da física, superando a arrogância tecnocrata fria."
+    },
+    {
+      "name_number": 64,
+      "hebrew_letters": "מחי",
+      "transliteration": "Mem-Chet-Yud (Mechiel)",
+      "zodiac_sign": "aquarius",
+      "degree_range_in_sign": "15°00' - 19°59'",
+      "absolute_degrees": { "start": 315.0, "end": 320.0 },
+      "spiritual_frequency": "Projeção positiva e visão bondosa do próximo",
+      "kabalistic_application": "Projetar respeito e afeto para com indivíduos isolados, deixando de encará-los apenas como dados estatísticos de um grupo."
+    },
+    {
+      "name_number": 65,
+      "hebrew_letters": "דמב",
+      "transliteration": "Dalet-Mem-Beit (Damabiah)",
+      "zodiac_sign": "aquarius",
+      "degree_range_in_sign": "20°00' - 24°59'",
+      "absolute_degrees": { "start": 320.0, "end": 325.0 },
+      "spiritual_frequency": "Temor sagrado e reverência cósmica (Yirat Shamayim)",
+      "kabalistic_application": "Reconhecer que acima de todas as utopias humanas e leis sociais existe a autoridade cósmica soberana do Criador."
+    },
+    {
+      "name_number": 66,
+      "hebrew_letters": "מנק",
+      "transliteration": "Mem-Nun-Kuf (Menakiel)",
+      "zodiac_sign": "aquarius",
+      "degree_range_in_sign": "25°00' - 29°59'",
+      "absolute_degrees": { "start": 325.0, "end": 330.0 },
+      "spiritual_frequency": "Responsabilidade direta e fim da vitimização coletiva",
+      "kabalistic_application": "Assumir a autoria total pelas próprias atitudes em vez de culpar o 'sistema', a sociedade ou os governantes pelo próprio destino."
+    },
+    {
+      "name_number": 67,
+      "hebrew_letters": "איע",
+      "transliteration": "Alef-Yud-Ayin (Eyael)",
+      "zodiac_sign": "pisces",
+      "degree_range_in_sign": "0°00' - 4°59'",
+      "absolute_degrees": { "start": 330.0, "end": 335.0 },
+      "spiritual_frequency": "Esperança sem ilusão / Conexão com o propósito supremo",
+      "kabalistic_application": "Manter a fé luminosa em tempos de obscuridade, desfazendo devaneios estéreis e focando no plano que a Luz traçou para a alma."
+    },
+    {
+      "name_number": 68,
+      "hebrew_letters": "חבו",
+      "transliteration": "Chet-Beit-Vav (Chabuiah)",
+      "zodiac_sign": "pisces",
+      "degree_range_in_sign": "5°00' - 9°59'",
+      "absolute_degrees": { "start": 335.0, "end": 340.0 },
+      "spiritual_frequency": "Comunhão com as almas que partiram",
+      "kabalistic_application": "Abençoar e elevar a memória de antepassados justos, canalizando seus méritos para proteger a família na matéria."
+    },
+    {
+      "name_number": 69,
+      "hebrew_letters": "ראה",
+      "transliteration": "Resh-Alef-Hei (Raahiah)",
+      "zodiac_sign": "pisces",
+      "degree_range_in_sign": "10°00' - 14°59'",
+      "absolute_degrees": { "start": 340.0, "end": 345.0 },
+      "spiritual_frequency": "Perdidos e achados / Resgate do rumo da alma",
+      "kabalistic_application": "Encontrar o caminho de volta quando nos sentimos espiritualmente desorientados, vazios ou navegando em um mar de dúvidas existenciais."
+    },
+    {
+      "name_number": 70,
+      "hebrew_letters": "יבם",
+      "transliteration": "Yud-Beit-Mem (Yabamiah)",
+      "zodiac_sign": "pisces",
+      "degree_range_in_sign": "15°00' - 19°59'",
+      "absolute_degrees": { "start": 345.0, "end": 350.0 },
+      "spiritual_frequency": "Reconhecimento do plano divino sob a ilusão do caos",
+      "kabalistic_application": "Compreender que por trás de cada sofrimento ou aparente desordem reside uma bênção pedagógica exata para a elevação da consciência."
+    },
+    {
+      "name_number": 71,
+      "hebrew_letters": "היי",
+      "transliteration": "Hei-Yud-Yud (Hayayiel)",
+      "zodiac_sign": "pisces",
+      "degree_range_in_sign": "20°00' - 24°59'",
+      "absolute_degrees": { "start": 350.0, "end": 355.0 },
+      "spiritual_frequency": "Profecia pura e cancelamento de decretos negativos",
+      "kabalistic_application": "Elevar o vaso psíquico para captar orientações celestiais diretas, anulando presságios difíceis através de atos de oração e caridade."
+    },
+    {
+      "name_number": 72,
+      "hebrew_letters": "מום",
+      "transliteration": "Mem-Vav-Mem (Mavamiah)",
+      "zodiac_sign": "pisces",
+      "degree_range_in_sign": "25°00' - 29°59'",
+      "absolute_degrees": { "start": 355.0, "end": 360.0 },
+      "spiritual_frequency": "Purificação final e restauração de todos os vasos",
+      "kabalistic_application": "O fechamento do circuito dos 72 Nomes. Purificar completamente os vasos da alma para que a Luz Sem Fim (*Ein Sof*) habite o ser sem obstáculos."
+    }
+  ]
+}
