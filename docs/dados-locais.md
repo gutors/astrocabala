@@ -1,0 +1,24 @@
+# Preparação dos dados locais
+
+O aplicativo ainda está em construção. O script de catálogo recebe arquivos já baixados, para que a importação e a busca possam rodar sem rede. Ele não substitui a conferência histórica do fuso pelo astrólogo.
+
+Fontes usadas pelo importador:
+
+- [Localidades do Brasil, IBGE — GeoPackage nacional](https://geoftp.ibge.gov.br/organizacao_do_territorio/estrutura_territorial/localidades/Localidades_do_Brasil/2022/Localidades_Brasil_gpkg.zip).
+- [Lista de municípios do IBGE](https://servicodados.ibge.gov.br/api/v1/localidades/municipios). A comparação com uma edição identificada da Divisão Territorial Brasileira ainda deve ser concluída.
+- [GeoNames, arquivos allCountries.zip, countryInfo.txt e admin1CodesASCII.txt](https://download.geonames.org/export/dump/). Dados GeoNames são disponibilizados sob [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); a atribuição ao GeoNames deve acompanhar as distribuições que os utilizem.
+- Limites geográficos dos fusos: `timezonefinder` 8.1.0. Regras de horário: `tzdata` 2025.2. O fuso obtido por coordenadas é uma sugestão e pode exigir revisão histórica.
+
+Depois de instalar `requirements.txt`, extrair o GeoPackage do IBGE e obter os arquivos acima, gerar o índice:
+
+```sh
+.venv/bin/python scripts/build_catalog.py \
+  --ibge data/sources/ibge-localidades-2022.gpkg \
+  --municipalities data/sources/ibge-municipios.json \
+  --geonames data/sources/geonames-allCountries.zip \
+  --countries data/sources/geonames-countryInfo.txt \
+  --admin data/sources/geonames-admin1CodesASCII.txt \
+  --output data/catalog.sqlite
+```
+
+O importador registra os hashes das fontes e só substitui o catálogo anterior após concluir a importação e a conferência de unicidade das sedes. A pasta `data/` é local e não é incluída no Git. Para os testes do motor, instale também os arquivos oficiais Swiss `sepl_18.se1` e `semo_18.se1` em `data/ephe` e execute `SWISS_EPHEMERIS_PATH=data/ephe .venv/bin/python -m unittest discover -s tests -v`. Outras datas podem exigir arquivos Swiss adicionais; a aplicação deve interromper o cálculo se eles faltarem.
