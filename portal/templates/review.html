@@ -1,0 +1,5 @@
+{% extends 'base.html' %}{% block body %}<h1>Revisar relatório</h1><p class="lead">Confira a redação, o mapa e a sequência antes de exportar.</p>
+{% if pages > 5 or pages < 4 %}<p class="warning">O relatório tem {{ pages }} páginas. Ajuste o conteúdo para ficar entre 4 e 5 páginas.</p>{% else %}<p>{{ pages }} páginas A4</p>{% endif %}
+{% if pending %}<p class="warning">Confirme o horário histórico antes de exportar.</p>{% endif %}
+<iframe title="Prévia do relatório" src="/revisoes/{{ revision_id }}/previa"></iframe><div class="actions"><a class="button secondary" href="/mapas/{{ chart_id }}">Voltar à edição</a>
+{% if 4 <= pages <= 5 and not pending %}<form action="/revisoes/{{ revision_id }}/exportar" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Exportar PDF</button></form>{% endif %}</div>{% endblock %}

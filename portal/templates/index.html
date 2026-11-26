@@ -1,0 +1,24 @@
+{% extends 'base.html' %}{% block body %}
+<h1>Novo atendimento</h1><p class="lead">Informe os dados de nascimento e confira a localidade antes de calcular o mapa.</p>
+<p class="warning">Por enquanto, informe apenas horários exatos. As opções para horário aproximado ou desconhecido ainda estão em desenvolvimento.</p>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<div class="layout"><form class="panel" method="post" action="/calcular"><input type="hidden" name="csrf" value="{{ csrf }}">
+<div class="grid"><label class="wide">Nome de preferência<input name="name" required autocomplete="off"></label>
+<label>Data de nascimento<input type="date" name="birth_date" required></label><label>Hora local<input type="time" name="birth_time" required></label>
+<label class="wide">Buscar cidade ou localidade<input id="place-search" autocomplete="off" placeholder="Digite pelo menos duas letras"></label>
+<label class="wide">Escolha a localidade<select name="location_id" id="places" required><option value="">Busque e selecione uma localidade</option></select></label>
+<label class="wide">Pergunta da pessoa<textarea name="question"></textarea></label></div>
+<details><summary>Informar local manualmente</summary><p class="hint">Use coordenadas verificadas e confirme o fuso IANA.</p>
+<label><input type="checkbox" name="manual" id="manual" value="yes">Usar localidade informada manualmente</label><label>Localidade<input name="manual_name"></label><label>Região<input name="manual_region"></label><label>País<input name="manual_country"></label><label>Latitude<input name="manual_latitude" type="number" step="any" min="-90" max="90"></label><label>Longitude<input name="manual_longitude" type="number" step="any" min="-180" max="180"></label><label>Fuso IANA<input name="manual_timezone" placeholder="America/Maceio"></label><label><input type="checkbox" name="manual_confirmed" value="yes">Conferi as coordenadas e o fuso</label></details>
+<details><summary>Conferência de horário histórico</summary><p class="hint">Para nascimentos antes de 1970 ou quando houver dúvida, confirme o horário usado ou registre uma correção com sua fonte.</p>
+<label><input type="checkbox" name="timezone_doubt" value="yes">Há uma divergência conhecida no fuso</label>
+<label><input type="radio" name="historical_review" value="" checked>Conferir após o cálculo</label><label><input type="radio" name="historical_review" value="correction">Informar correção documentada</label>
+<label>Offset em minutos em relação ao UTC<input name="offset_minutes" type="number" min="-1439" max="1439" placeholder="Ex.: -180"></label><label>Fonte da correção<input name="historical_source"></label>
+<label>Opção UTC para horário repetido<input name="selected_utc" placeholder="Ex.: 2019-02-17T02:30:00+00:00"></label></details>
+<button type="submit">Calcular mapa</button></form>
+<aside class="panel"><h2>Atendimentos</h2>{% for item in appointments %}{% if item.latest_chart_id %}<p><a href="/mapas/{{ item.latest_chart_id }}">{{ item.data.name }}</a><br><span class="muted">{{ item.data.birth_label }}</span></p>{% endif %}{% else %}<p class="hint">Os atendimentos salvos neste computador aparecerão aqui.</p>{% endfor %}</aside></div>
+<script>
+const input=document.getElementById('place-search'), select=document.getElementById('places');let serial=0;
+document.getElementById('manual').addEventListener('change',event=>{select.required=!event.target.checked});
+input.addEventListener('input',async()=>{const current=++serial;select.replaceChildren(new Option('Busque e selecione uma localidade',''));if(input.value.trim().length<2)return;const response=await fetch('/localidades?q='+encodeURIComponent(input.value));if(!response.ok||current!==serial)return;for(const row of await response.json()){const label=[row.name,row.municipality&&row.municipality!==row.name?row.municipality:'',row.region,row.country,row.timezone||'fuso pendente'].filter(Boolean).join(' · ');select.add(new Option(label,row.id))}});
+</script>{% endblock %}

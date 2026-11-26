@@ -42,3 +42,12 @@ def municipality_seat(path, code):
         if len(rows) != 1:
             raise ValueError(f'Sede não identificada de forma única para {code}')
         return dict(rows[0])
+
+
+def get_location(path, location_id):
+    with closing(sqlite3.connect(f'file:{path}?mode=ro', uri=True)) as db:
+        db.row_factory = sqlite3.Row
+        row = db.execute('SELECT * FROM locations WHERE id = ?', (location_id,)).fetchone()
+        if row is None:
+            raise KeyError(location_id)
+        return dict(row)

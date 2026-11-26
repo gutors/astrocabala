@@ -22,8 +22,6 @@ def _text(value):
 
 
 def render_revision(chart, appointment, revision):
-    if chart.get('birth', {}).get('historical_review_required'):
-        raise ValueError('Confirme o horário histórico antes de exportar')
     if not chart.get('birth'):
         raise ValueError('O mapa precisa conter os dados de fuso e nascimento')
     page = first_page(chart, appointment['name'], appointment['birth_label'], appointment['location_label'])
@@ -40,6 +38,8 @@ def render_revision(chart, appointment, revision):
 
 
 def export_revision(chart, appointment, revision):
+    if chart.get('birth', {}).get('historical_review_required'):
+        raise ValueError('Confirme o horário histórico antes de exportar')
     _, document = render_revision(chart, appointment, revision)
     count = len(document.pages)
     if not 4 <= count <= 5:

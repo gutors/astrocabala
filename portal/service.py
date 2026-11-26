@@ -24,8 +24,10 @@ def calculate_exact(local_time, location, ephemeris_path, *, selected_utc=None, 
         selected = local_time.replace(tzinfo=timezone(timedelta(seconds=offset_seconds))).astimezone(timezone.utc)
     else:
         if selected_utc is None:
-            if len(candidates) != 1:
-                raise ValueError('Horário inexistente ou ambíguo; corrija ou escolha uma opção válida')
+            if not candidates:
+                raise ValueError('Esse horário local não existiu; corrija a hora ou registre uma correção histórica documentada')
+            if len(candidates) > 1:
+                raise ValueError('Esse horário ocorreu duas vezes. Escolha uma opção UTC: ' + ' ou '.join(item.isoformat() for item in candidates))
             selected = candidates[0]
         else:
             if not isinstance(selected_utc, datetime) or selected_utc.tzinfo is None:

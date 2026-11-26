@@ -54,6 +54,40 @@ class Storage:
         with self._connect() as db:
             return db.execute("INSERT INTO charts(appointment_id, data) VALUES (?, ?)", (appointment_id, self._json(chart))).lastrowid
 
+    def get_appointment(self, appointment_id):
+        with self._connect() as db:
+            row = db.execute('SELECT data FROM appointments WHERE id = ?', (appointment_id,)).fetchone()
+        if row is None:
+            raise KeyError(appointment_id)
+        return json.loads(row[0])
+
+    def get_chart(self, chart_id):
+        with self._connect() as db:
+            row = db.execute('SELECT appointment_id, data FROM charts WHERE id = ?', (chart_id,)).fetchone()
+        if row is None:
+            raise KeyError(chart_id)
+        return {'id': chart_id, 'appointment_id': row[0], 'data': json.loads(row[1])}
+
+    def latest_revision(self, chart_id):
+        with self._connect() as db:
+            row = db.execute('SELECT id FROM revisions WHERE chart_id = ? ORDER BY number DESC LIMIT 1', (chart_id,)).fetchone()
+        return self.get_revision(row[0]) if row else None
+
+    def list_appointments(self):
+        with self._connect() as db:
+            rows = db.execute('''SELECT appointments.id, appointments.data, MAX(charts.id)
+                FROM appointments LEFT JOIN charts ON charts.appointment_id = appointments.id
+                GROUP BY appointments.id ORDER BY appointments.id DESC''').fetchall()
+        return [{'id': row[0], 'data': json.loads(row[1]), 'latest_chart_id': row[2]} for row in rows]
+
+    def list_exports(self, appointment_id):
+        with self._connect() as db:
+            rows = db.execute('''SELECT exports.id, revisions.number, exports.template_version
+                FROM exports JOIN revisions ON revisions.id = exports.revision_id
+                JOIN charts ON charts.id = revisions.chart_id
+                WHERE charts.appointment_id = ? ORDER BY exports.id DESC''', (appointment_id,)).fetchall()
+        return [{'id': row[0], 'revision': row[1], 'template_version': row[2]} for row in rows]
+
     def save_revision(self, chart_id, data, expected_number):
         payload = self._json(data)
         with self._connect() as db:
