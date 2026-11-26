@@ -1,0 +1,36 @@
+import os
+import unittest
+from datetime import datetime
+
+from portal.pdf import PageLimitError, export_revision, render_revision
+from portal.service import calculate_exact
+
+
+class PDFTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        path = os.environ.get('SWISS_EPHEMERIS_PATH')
+        if not path:
+            raise unittest.SkipTest('arquivos Swiss não configurados')
+        location = {'name': 'Maceió', 'region': 'AL', 'country': 'Brasil', 'latitude': -9.665,
+                    'longitude': -35.735, 'timezone': 'America/Maceio', 'source': 'IBGE', 'source_version': 'teste'}
+        cls.chart = calculate_exact(datetime(1990, 7, 15, 10, 30), location, path)
+        cls.appointment = {'name': 'Ana', 'birth_label': '15 de julho de 1990, 10h30', 'location_label': 'Maceió, AL'}
+        cls.revision = {'comments': [{'title': 'Sol', 'text': 'Texto pessoal.'}], 'tikun': 'Uma leitura.',
+                        'question': 'Minha questão?', 'answer': 'Minha resposta.'}
+
+    def test_short_revision_has_four_or_five_pages_and_pdf(self):
+        html, document = render_revision(self.chart, self.appointment, self.revision)
+        self.assertIn('Minha resposta.', html)
+        self.assertIn(len(document.pages), (4, 5))
+        self.assertTrue(export_revision(self.chart, self.appointment, self.revision).startswith(b'%PDF-'))
+
+    def test_long_revision_cannot_export(self):
+        revision = {**self.revision, 'answer': ('Uma frase comprida com acentos e palavras para paginação. ' * 500)}
+        with self.assertRaises(PageLimitError):
+            export_revision(self.chart, self.appointment, revision)
+
+    def test_unconfirmed_historical_time_cannot_export(self):
+        chart = {**self.chart, 'birth': {**self.chart['birth'], 'historical_review_required': True}}
+        with self.assertRaises(ValueError):
+            export_revision(chart, self.appointment, self.revision)

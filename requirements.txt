@@ -2,3 +2,4 @@ pysweph==2.10.3.6
 tzdata==2025.2
 timezonefinder==8.1.0
 ephemvis==0.6.1
+weasyprint==66.0
