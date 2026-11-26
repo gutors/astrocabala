@@ -16,17 +16,27 @@ class LocationsTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.path = Path(self.tmp.name) / 'catalog.sqlite'
         with closing(sqlite3.connect(self.path)) as db, db:
-            db.execute('''CREATE TABLE locations (id TEXT, name TEXT, municipality TEXT, municipality_code TEXT, is_seat INTEGER, region TEXT,
+            db.execute('''CREATE TABLE locations (id TEXT, name TEXT, municipality TEXT, municipality_code TEXT, is_seat INTEGER, population INTEGER, region TEXT,
                 country TEXT, latitude REAL, longitude REAL, timezone TEXT, timezone_source TEXT,
                 source TEXT, source_version TEXT, normalized TEXT)''')
+            db.execute('CREATE TABLE aliases (location_id TEXT, normalized TEXT, name TEXT)')
             for ident, name, region, country in [('1', 'São Paulo', 'SP', 'Brasil'), ('2', 'Bom Jesus', 'PI', 'Brasil'), ('3', 'Bom Jesus', 'RS', 'Brasil'), ('4', 'Lisboa', 'Lisboa', 'Portugal')]:
-                db.execute('INSERT INTO locations VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-                           (ident, name, '', None, 0, region, country, 0, 0, 'Etc/UTC', 'fixture', 'fixture', '1', normalize(name)))
+                db.execute('INSERT INTO locations VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                           (ident, name, '', None, 0, 0, region, country, 0, 0, 'Etc/UTC', 'fixture', 'fixture', '1', normalize(name)))
 
     def test_prefix_ignores_case_and_accents_and_distinguishes_regions(self):
         self.assertEqual(search(self.path, 'sAO paU')[0]['name'], 'São Paulo')
         self.assertEqual({r['region'] for r in search(self.path, 'bom jesus')}, {'PI', 'RS'})
         self.assertEqual(search(self.path, 'lisboa')[0]['country'], 'Portugal')
+
+    def test_population_prioritizes_without_excluding_small_places(self):
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute("UPDATE locations SET population=500000 WHERE id='4'")
+            db.execute('INSERT INTO locations VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                       ('5', 'Lisboa', '', None, 0, 120, 'Interior', 'Outro país', 0, 0, 'Etc/UTC', 'fixture', 'fixture', '1', 'lisboa'))
+        rows = search(self.path, 'lisboa')
+        self.assertEqual(rows[0]['country'], 'Portugal')
+        self.assertIn('Outro país', [row['country'] for row in rows])
 
     def test_import_includes_district_and_small_foreign_locality(self):
         root = Path(self.tmp.name)
@@ -43,8 +53,9 @@ class LocationsTests(unittest.TestCase):
         countries.write_text('PT\tPRT\t620\tPO\tPortugal\n')
         admin.write_text('PT.14\tLisboa\n')
         with zipfile.ZipFile(archive, 'w') as z:
-            z.writestr('allCountries.txt', '123\tAldeia Pequena\tAldeia Pequena\t\t38.7\t-9.1\tP\tPPL\tPT\t\t14\t\t\t\t120\t\t\tEurope/Lisbon\t2020-01-01\n')
+            z.writestr('allCountries.txt', '123\tAldeia Pequena\tAldeia Pequena\tAldeia Antiga\t38.7\t-9.1\tP\tPPL\tPT\t\t14\t\t\t\t120\t\t\tEurope/Lisbon\t2020-01-01\n')
         build(ibge, municipalities, archive, countries, admin, output)
         self.assertEqual(municipality_seat(output, '3550308')['name'], 'São Paulo')
         self.assertEqual(search(output, 'distrito pequeno')[0]['source'], 'IBGE')
         self.assertEqual(search(output, 'aldeia pequena')[0]['timezone'], 'Europe/Lisbon')
+        self.assertEqual(search(output, 'aldeia antiga')[0]['name'], 'Aldeia Antiga')

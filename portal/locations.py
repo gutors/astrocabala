@@ -17,12 +17,21 @@ def search(path, prefix, limit=30):
         raise ValueError('Limite deve estar entre 1 e 100')
     with closing(sqlite3.connect(f'file:{path}?mode=ro', uri=True)) as db:
         db.row_factory = sqlite3.Row
-        rows = db.execute('''SELECT id, name, municipality, municipality_code, region, country, latitude, longitude,
+        upper = prefix + chr(0x10ffff)
+        rows = db.execute('''WITH matches AS (
+                                SELECT id, normalized, name AS matched FROM locations WHERE normalized >= ? AND normalized < ?
+                                UNION ALL
+                                SELECT location_id, normalized, name FROM aliases WHERE normalized >= ? AND normalized < ?
+                             ), ranked AS (
+                                SELECT l.*, m.matched, m.normalized AS match_normalized,
+                                  ROW_NUMBER() OVER (PARTITION BY l.id ORDER BY (m.normalized = ?) DESC, m.normalized) AS preference
+                                FROM matches m JOIN locations l ON l.id = m.id
+                             )
+                             SELECT id, matched AS name, municipality, municipality_code, region, country, latitude, longitude,
                                     timezone, timezone_source, source, source_version
-                             FROM locations WHERE normalized >= ? AND normalized < ?
-                             ORDER BY CASE WHEN normalized = ? THEN 0 ELSE 1 END,
-                                      is_seat DESC, normalized, region, country LIMIT ?''',
-                          (prefix, prefix + chr(0x10ffff), prefix, limit)).fetchall()
+                             FROM ranked WHERE preference = 1
+                             ORDER BY (match_normalized = ?) DESC, is_seat DESC, population DESC, match_normalized, region, country LIMIT ?''',
+                          (prefix, upper, prefix, upper, prefix, prefix, limit)).fetchall()
         return [dict(row) for row in rows]
 
 

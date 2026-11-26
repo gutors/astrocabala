@@ -63,9 +63,10 @@ def build(ibge_path, municipalities_path, geonames_path, countries_path, admin_p
     try:
         with closing(sqlite3.connect(temporary)) as db, db:
             db.execute('''CREATE TABLE locations (id TEXT PRIMARY KEY, name TEXT NOT NULL,
-                municipality TEXT, municipality_code TEXT, is_seat INTEGER, region TEXT, country TEXT, latitude REAL, longitude REAL,
+                municipality TEXT, municipality_code TEXT, is_seat INTEGER, population INTEGER, region TEXT, country TEXT, latitude REAL, longitude REAL,
                 timezone TEXT, timezone_source TEXT, source TEXT, source_version TEXT, normalized TEXT NOT NULL)''')
             db.execute('CREATE TABLE metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL)')
+            db.execute('CREATE TABLE aliases (location_id TEXT NOT NULL, normalized TEXT NOT NULL, name TEXT NOT NULL)')
             found = {}
             query = '''SELECT id, NM_LOCALIDADE, NM_MUN, SIGLA_UF, CD_MUN,
                               CT_LOCALIDADE, SCT_LOCALIDADE, LAT_LOCALIDADE, LONG_LOCALIDADE FROM BR_localidades_2022'''
@@ -78,8 +79,8 @@ def build(ibge_path, municipalities_path, geonames_path, countries_path, admin_p
                 zone = finder.timezone_at(lat=lat, lng=lon)
                 if zone and not valid_zone(zone):
                     zone = None
-                db.execute('INSERT INTO locations VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-                           ('ibge:' + str(ident), name, municipality, code, int(is_seat), region, 'Brasil', lat, lon,
+                db.execute('INSERT INTO locations VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                           ('ibge:' + str(ident), name, municipality, code, int(is_seat), 0, region, 'Brasil', lat, lon,
                             zone, 'timezonefinder:8.1.0' if zone else 'pending', 'IBGE', source_version, normalize(name)))
             missing = sorted(set(municipalities) - found.keys())
             if missing:
@@ -104,9 +105,17 @@ def build(ibge_path, municipalities_path, geonames_path, countries_path, admin_p
                                 zone_source = 'timezonefinder:8.1.0'
                             else:
                                 zone, zone_source = None, 'pending'
-                        db.execute('INSERT INTO locations VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-                                   ('geonames:' + ident, name, '', None, 0, regions.get(country_code + '.' + admin, admin), countries.get(country_code, country_code), lat, lon, zone, zone_source, 'GeoNames', geo_version, normalize(name)))
+                        db.execute('INSERT INTO locations VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                                   ('geonames:' + ident, name, '', None, 0, int(row[14] or 0), regions.get(country_code + '.' + admin, admin), countries.get(country_code, country_code), lat, lon, zone, zone_source, 'GeoNames', geo_version, normalize(name)))
+                        aliases = {}
+                        for alias in row[3].split(','):
+                            normalized = normalize(alias)
+                            if normalized and normalized != normalize(name):
+                                aliases.setdefault(normalized, alias)
+                        db.executemany('INSERT INTO aliases VALUES (?, ?, ?)',
+                                       [('geonames:' + ident, normalized, alias) for normalized, alias in aliases.items()])
             db.execute('CREATE INDEX location_name ON locations(normalized)')
+            db.execute('CREATE INDEX aliases_name ON aliases(normalized)')
             db.execute('CREATE INDEX location_municipality ON locations(municipality_code)')
             for key, value in [('ibge_sha256', source_version), ('municipalities_sha256', digest(municipalities_path)), ('geonames_sha256', geo_version), ('geonames_countries_sha256', digest(countries_path)), ('geonames_regions_sha256', digest(admin_path))]:
                 db.execute('INSERT INTO metadata VALUES (?, ?)', (key, value))
