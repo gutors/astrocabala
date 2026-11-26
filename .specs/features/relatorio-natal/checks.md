@@ -119,6 +119,6 @@ Proof: `python3 -m unittest discover -s tests -p "test_acceptance.py" -k test_sa
 
 - **Settled mid-build:** none
 - **Dispatched:** none
-- **Boundary:** C1-C28 pendentes. Regras de domínio em `2d16915`; cálculo de instante em `e9f6a3d`; persistência de revisões e PDFs em `944de59`. Os testes de aceitação ainda não existem; os testes unitários não encerram os critérios de interface ou do fluxo completo.
-- **Abandoned:** none. Os testes do motor usam arquivos Swiss temporários em `/private/tmp/mapa-motores.lrf24b/ephe`; falta prover e versionar a instalação dos dados para uso offline.
-- **Walked:** none
+- **Boundary:** C1-C28 pendentes. Domínio em `2d16915`, cálculo em `e9f6a3d`, persistência em `944de59`, catálogo em `431b918` e `be67543`, página inicial em `9acccf2`, PDF em `b1c0a57` e fluxo local de hora exata em `faa21ae`. Os testes específicos de aceitação previstos ainda não existem; os testes atuais não encerram os critérios de interface ou do fluxo completo. Horário aproximado e desconhecido ainda não foram implementados.
+- **Abandoned:** none. O catálogo real e os arquivos Swiss de 1800–2399 estão em `data/`, fora do Git. A lista consultada do IBGE cobre 5.571 códigos, mas falta compará-la com uma edição identificada da DTB.
+- **Walked:** teste de aplicação via cliente Flask com hora exata, revisão e exportação; não substitui a navegação visual. O navegador bloqueou a abertura de `file:` pela política de URLs e proibiu contornar o bloqueio; a captura comparativa e o julgamento visual continuam pendentes.

@@ -22,3 +22,5 @@ Depois de instalar `requirements.txt`, extrair o GeoPackage do IBGE e obter os a
 ```
 
 O importador registra os hashes das fontes e só substitui o catálogo anterior após concluir a importação e a conferência de unicidade das sedes. A pasta `data/` é local e não é incluída no Git. Para os testes do motor, instale também os arquivos oficiais Swiss `sepl_18.se1` e `semo_18.se1` em `data/ephe` e execute `SWISS_EPHEMERIS_PATH=data/ephe .venv/bin/python -m unittest discover -s tests -v`. Outras datas podem exigir arquivos Swiss adicionais; a aplicação deve interromper o cálculo se eles faltarem.
+
+Para abrir a versão em desenvolvimento no próprio computador, execute `.venv/bin/python -m portal.app` e acesse `http://127.0.0.1:8765`. O fluxo atual aceita apenas horário exato; não é a entrega final do plano e ainda precisa de conferência visual.
