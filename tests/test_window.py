@@ -33,6 +33,8 @@ class WindowTests(unittest.TestCase):
         html = first_page(chart, 'Ana', '15 de julho de 1990', 'Maceió, AL')
         self.assertIn('Pontuação parcial: 15 de 22 pontos', html)
         self.assertIn('Aquário / Leão', html)
+        self.assertIn('os extremos indicados são amostrados', html)
+        self.assertNotIn('%%UNCERTAINTY_NOTE%%', html)
         root = ET.fromstring(wheel_svg(chart))
         ns = {'s': 'http://www.w3.org/2000/svg'}
         self.assertFalse([node for node in root.findall('s:text', ns) if 'planet' in node.get('class', '').split()])

@@ -52,6 +52,7 @@ def first_page(chart, name, birth, location):
     values = {'FONT': font_face_css(), 'FAMILY': SYM_FAMILY, 'SVG': wheel_svg(chart), 'NAME': escape(name),
               'BIRTH': escape(birth), 'LOCATION': escape(location), 'ELEMENTS': ''.join(elements),
               'LEGEND': ''.join(legend), 'TIKUN': escape(tikun), 'TOTAL': escape(total),
+              'UNCERTAINTY_NOTE': '<p class="settings">Faixas avaliadas a cada minuto; os extremos indicados são amostrados.</p>' if chart.get('uncertainty') else '',
               'SETTINGS': 'Zodíaco tropical · Nodo Norte verdadeiro' if chart.get('uncertainty') == 'unknown' else
                           'Zodíaco tropical · Casas Placidus · Nodo Norte verdadeiro'}
-    return re.sub(r'%%([A-Z]+)%%', lambda match: values[match.group(1)], template)
+    return re.sub(r'%%([A-Z_]+)%%', lambda match: values[match.group(1)], template)
