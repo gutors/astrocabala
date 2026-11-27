@@ -1,4 +1,7 @@
 import os
+import shutil
+import subprocess
+import tempfile
 import unittest
 from datetime import datetime
 
@@ -34,3 +37,13 @@ class PDFTests(unittest.TestCase):
         chart = {**self.chart, 'birth': {**self.chart['birth'], 'historical_review_required': True}}
         with self.assertRaises(ValueError):
             export_revision(chart, self.appointment, self.revision)
+
+    def test_pdf_retains_distinct_zodiac_and_planet_symbols(self):
+        if not shutil.which('pdftotext'):
+            self.skipTest('pdftotext não instalado')
+        with tempfile.NamedTemporaryFile(suffix='.pdf') as output:
+            output.write(export_revision(self.chart, self.appointment, self.revision))
+            output.flush()
+            text = subprocess.check_output(['pdftotext', '-layout', output.name, '-'], text=True)
+        for item in ('♈ Áries', '♉ Touro', '♊ Gêmeos', '♀ Vênus', '♂ Marte'):
+            self.assertIn(item, text)

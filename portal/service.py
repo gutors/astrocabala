@@ -1,9 +1,10 @@
 """Fluxo de cálculo para nascimento com horário exato."""
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, time, timedelta, timezone
 
-from portal.civil_time import timezone_data_version, utc_candidates
+from portal.civil_time import civil_day_window, offset_segments, resolve_window, timezone_data_version, utc_candidates, validate_corrections
 from portal.natal import calculate_instant
+from portal.window import calculate_window
 
 
 def calculate_exact(local_time, location, ephemeris_path, *, selected_utc=None, historical_review=None,
@@ -43,6 +44,62 @@ def calculate_exact(local_time, location, ephemeris_path, *, selected_utc=None, 
                       'timezone_rules': {'provider': 'IANA tzdata', 'version': timezone_data_version()},
                       'historical_review_required': requires_review and not bool(review),
                       'historical_review': review or None,
+                      'location': {key: location[key] for key in required}}
+    if chart['birth']['historical_review_required']:
+        chart['warnings'].append('Horário exige conferência histórica antes da exportação')
+    return chart
+
+
+def calculate_range(start, end, location, ephemeris_path, *, unknown=False, selected_start=None, selected_end=None,
+                    historical_review=None, known_timezone_disagreement=False):
+    required = ('name', 'region', 'country', 'latitude', 'longitude', 'timezone', 'source', 'source_version')
+    if any(location.get(key) is None or location.get(key) == '' for key in required):
+        raise ValueError('Localidade incompleta; confirme nome, região, país, coordenadas, fuso e origem')
+    if start.tzinfo is not None or end.tzinfo is not None or start > end:
+        raise ValueError('Informe limites locais válidos e em ordem')
+    if unknown and (start.time() != time.min or end != start + timedelta(days=1)):
+        raise ValueError('Para hora desconhecida, informe um dia civil completo')
+    review = historical_review or {}
+    if review and review.get('kind') not in ('iana', 'correction', 'corrections'):
+        raise ValueError('Escolha a confirmação IANA ou uma correção documentada')
+    if review.get('kind') == 'corrections':
+        parts = review.get('segments') or []
+        validate_corrections(parts, start, end)
+        segments = []
+        for index, part in enumerate(parts):
+            zone = timezone(timedelta(seconds=part['offset_seconds']))
+            a = part['start'].replace(tzinfo=zone).astimezone(timezone.utc)
+            b = part['end'].replace(tzinfo=zone).astimezone(timezone.utc)
+            if index == len(parts) - 1 and not unknown:
+                b += timedelta(microseconds=1)
+            segments.append({'start_utc': a, 'end_utc': b, 'offset_seconds': part['offset_seconds'], 'source': part['source']})
+        first, after = segments[0]['start_utc'], segments[0]['end_utc']
+    elif review.get('kind') == 'correction':
+        offset = review.get('offset_seconds')
+        if (not isinstance(offset, int) or isinstance(offset, bool) or abs(offset) >= 86400
+                or not str(review.get('source', '')).strip() or review.get('covers_window') is not True):
+            raise ValueError('A correção precisa de offset, fonte e confirmação de cobertura da faixa inteira')
+        zone = timezone(timedelta(seconds=offset))
+        first = start.replace(tzinfo=zone).astimezone(timezone.utc)
+        after = end.replace(tzinfo=zone).astimezone(timezone.utc) + (timedelta(microseconds=1) if not unknown else timedelta())
+        segments = [{'start_utc': first, 'end_utc': after, 'offset_seconds': offset}]
+    else:
+        if unknown:
+            first, after = civil_day_window(start.date(), location['timezone'])
+        else:
+            first, last = resolve_window(start, end, location['timezone'], selected_start=selected_start, selected_end=selected_end)
+            after = last + timedelta(microseconds=1)
+        segments = offset_segments(first, after, location['timezone'])
+    extra = [(part['start_utc'], part['end_utc']) for part in segments[1:]] if review.get('kind') == 'corrections' else ()
+    chart = calculate_window(first, after, location['latitude'], location['longitude'], ephemeris_path, unknown=unknown, additional_windows=extra)
+    needs_review = start.year < 1970 or known_timezone_disagreement
+    stored_review = review
+    if review.get('kind') == 'corrections':
+        stored_review = {'kind': 'corrections', 'segments': [{**part, 'start': part['start'].isoformat(), 'end': part['end'].isoformat()} for part in parts]}
+    chart['birth'] = {'local': start.isoformat(), 'local_end': end.isoformat(), 'timezone': location['timezone'],
+                      'timezone_rules': {'provider': 'IANA tzdata', 'version': timezone_data_version()},
+                      'offset_segments': [{**part, 'start_utc': part['start_utc'].isoformat(), 'end_utc': part['end_utc'].isoformat()} for part in segments],
+                      'historical_review_required': needs_review and not bool(review), 'historical_review': stored_review or None,
                       'location': {key: location[key] for key in required}}
     if chart['birth']['historical_review_required']:
         chart['warnings'].append('Horário exige conferência histórica antes da exportação')

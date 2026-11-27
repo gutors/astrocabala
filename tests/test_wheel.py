@@ -32,3 +32,16 @@ class WheelTests(unittest.TestCase):
                     if 'signn' in node.get('class', '').split() and node.find('s:title', ns) is not None
                     and node.find('s:title', ns).text.startswith('Sun in Aries')]
         self.assertEqual(sun_sign, ['♈︎'])
+
+    def test_house_cusp_near_boundary_keeps_original_sign(self):
+        path = os.environ.get('SWISS_EPHEMERIS_PATH')
+        if not path:
+            self.skipTest('arquivos Swiss não configurados')
+        chart = calculate_instant(datetime(1990, 7, 15, 13, 30, tzinfo=timezone.utc), -9.665, -35.735, path)
+        chart['houses'][0] = 29.999999
+        chart['points']['ascendant']['longitude'] = 29.999999
+        root = ET.fromstring(wheel_svg(chart))
+        ns = {'s': 'http://www.w3.org/2000/svg'}
+        values = [node.find('s:title', ns).tail for node in root.findall('s:text', ns)
+                  if node.find('s:title', ns) is not None and (node.find('s:title', ns).text or '').startswith('Casa 1:')]
+        self.assertEqual(values, ['♈︎'])

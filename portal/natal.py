@@ -44,20 +44,20 @@ def calculate_instant(utc, latitude, longitude, ephemeris_path, *, swiss=None):
                 raise EphemerisError(f"Não foi possível registrar a origem de {name}")
             files[file_path] = {"name": source.name, "sha256": sha256(source.read_bytes()).hexdigest(), "start_jd": start, "end_jd": end, "jpl_number": de_number}
         key = "north_node" if name == "true_node" else name
-        points[key] = {"longitude": values[0], "sign": sign_for_longitude(values[0]), "retrograde": values[3] < 0}
+        points[key] = {"longitude": values[0], "sign": sign_for_longitude(values[0]), "retrograde": values[3] < 0, "speed": values[3]}
     north = points["north_node"]
     south_longitude = (north["longitude"] + 180) % 360
-    points["south_node"] = {"longitude": south_longitude, "sign": sign_for_longitude(south_longitude), "retrograde": north["retrograde"]}
+    points["south_node"] = {"longitude": south_longitude, "sign": sign_for_longitude(south_longitude), "retrograde": north["retrograde"], "speed": north["speed"]}
     warnings = []
     try:
-        cusps, angles = swiss.houses_ex(julian_day, latitude, longitude, b"P", 0)
+        cusps, angles, _, angle_speeds = swiss.houses_ex2(julian_day, latitude, longitude, b"P", 0)
         if len(cusps) == 13:
             cusps = cusps[1:]
         if len(cusps) != 12:
             raise ValueError("O motor não retornou 12 cúspides")
         houses = list(cusps)
-        for name, value in zip(("ascendant", "midheaven"), angles):
-            points[name] = {"longitude": value, "sign": sign_for_longitude(value), "retrograde": None}
+        for name, value, speed in zip(("ascendant", "midheaven"), angles, angle_speeds):
+            points[name] = {"longitude": value, "sign": sign_for_longitude(value), "retrograde": None, "speed": speed}
     except Exception as exc:
         houses = None
         warnings.append(f"Casas Placidus indisponíveis: {exc}")

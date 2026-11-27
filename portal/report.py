@@ -23,7 +23,7 @@ def first_page(chart, name, birth, location):
     scores = element_score({key: value['sign'] for key, value in points.items() if value})
     elements = []
     for element, (ink, fill) in PALETTE.items():
-        members = ''.join(f'<li><span class="symbol">{glyph}&#xfe0e;</span><span>{escape(sign["sign_name_pt"])}</span></li>'
+        members = ''.join(f'<li><span class="symbol">{glyph}</span><span>{escape(sign["sign_name_pt"])}</span></li>'
                           for sign, glyph in zip(signs, SIGN_GLYPHS) if sign['zodiac_element'].split()[0] == element)
         elements.append(f'<div class="element" style="--ink:{ink};--tint:{fill}"><h3>{element}<span>{scores["totals"][element]} pontos</span></h3><ul>{members}</ul></div>')
     legend = []
@@ -31,19 +31,27 @@ def first_page(chart, name, birth, location):
         point = points.get(key)
         if not point:
             continue
-        longitude = point['longitude'] % 360
-        sign = by_id[sign_for_longitude(longitude)]['sign_name_pt']
-        minutes = int((longitude % 30) * 60)
-        position = f'{sign} {minutes // 60}°{minutes % 60:02d}′' + (' ℞' if point['retrograde'] else '')
-        marker = (f'<span class="symbol">{PLANET_GLYPHS[glyph_key]}&#xfe0e;</span>' if glyph_key
+        def position_label(longitude):
+            longitude %= 360
+            sign = by_id[sign_for_longitude(longitude)]['sign_name_pt']
+            minutes = int((longitude % 30) * 60)
+            return f'{sign} {minutes // 60}°{minutes % 60:02d}′'
+        if point['longitude'] is None:
+            position = position_label(point['range']['minimum']) + ' – ' + position_label(point['range']['maximum'])
+        else:
+            position = position_label(point['longitude']) + (' ℞' if point['retrograde'] else '')
+        marker = (f'<span class="symbol">{PLANET_GLYPHS[glyph_key]}</span>' if glyph_key
                   else f'<span class="axis">{"AC" if key == "ascendant" else "MC"}</span>')
         legend.append(f'<div class="entry"><dt>{marker}{label}</dt><dd>{escape(position)}</dd></div>')
     north, south = points.get('north_node'), points.get('south_node')
     tikun = (f'{by_id[north["sign"]]["sign_name_pt"]} / {by_id[south["sign"]]["sign_name_pt"]}'
-             if north and south else 'Pendente')
+             if north and south and north['sign'] and south['sign'] else
+             'Pendente' + (': ' + ' / '.join(by_id[x]['sign_name_pt'] for x in north.get('possible_signs', [])) if north else ''))
     total = f'{scores["confirmed"]} pontos no total' if not scores['partial'] else f'Pontuação parcial: {scores["confirmed"]} de 22 pontos'
     template = (Path(__file__).parent / 'templates' / 'natal_first_page.html').read_text(encoding='utf-8')
     values = {'FONT': font_face_css(), 'FAMILY': SYM_FAMILY, 'SVG': wheel_svg(chart), 'NAME': escape(name),
               'BIRTH': escape(birth), 'LOCATION': escape(location), 'ELEMENTS': ''.join(elements),
-              'LEGEND': ''.join(legend), 'TIKUN': escape(tikun), 'TOTAL': escape(total)}
+              'LEGEND': ''.join(legend), 'TIKUN': escape(tikun), 'TOTAL': escape(total),
+              'SETTINGS': 'Zodíaco tropical · Nodo Norte verdadeiro' if chart.get('uncertainty') == 'unknown' else
+                          'Zodíaco tropical · Casas Placidus · Nodo Norte verdadeiro'}
     return re.sub(r'%%([A-Z]+)%%', lambda match: values[match.group(1)], template)

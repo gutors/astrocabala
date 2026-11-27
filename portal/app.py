@@ -1,6 +1,6 @@
 """Interface local do piloto; não iniciar com endereço público."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 import secrets
 import json
@@ -8,11 +8,11 @@ import json
 from flask import Flask, abort, jsonify, redirect, render_template, request, send_file, session, url_for
 from io import BytesIO
 
-from portal.domain import element_score, tikun_for_sign
+from portal.domain import element_score, sign_for_longitude, tikun_for_sign
 from portal.locations import get_location, search
 from portal.pdf import PageLimitError, export_revision, render_revision
 from portal.report import POINT_LABELS
-from portal.service import calculate_exact
+from portal.service import calculate_exact, calculate_range
 from portal.storage import RevisionConflict, Storage
 from portal.natal import EphemerisError
 
@@ -25,6 +25,15 @@ def available_blocks(chart):
         label = f"{names[aspect['first']]} · {aspects[aspect['type']]} · {names[aspect['second']]}"
         result.append((f'aspect_{index}', label))
     return result
+
+
+def split_corrections(form, start, end):
+    split = datetime.fromisoformat(form['split_local'])
+    return {'kind': 'corrections', 'segments': [
+        {'start': start, 'end': split, 'offset_seconds': int(form['offset_minutes']) * 60,
+         'source': form.get('historical_source', '').strip()},
+        {'start': split, 'end': end, 'offset_seconds': int(form['second_offset_minutes']) * 60,
+         'source': form.get('second_source', '').strip()}]}
 
 
 def create_app(data_dir=None):
@@ -60,7 +69,10 @@ def create_app(data_dir=None):
             name = request.form.get('name', '').strip()
             if not name:
                 raise ValueError('Informe o nome de preferência')
-            local = datetime.fromisoformat(request.form['birth_date'] + 'T' + request.form['birth_time'])
+            mode = request.form.get('time_certainty', 'exact')
+            if mode not in ('exact', 'approximate', 'unknown'):
+                raise ValueError('Escolha o grau de certeza do horário')
+            local = datetime.fromisoformat(request.form['birth_date'] + 'T' + ('00:00' if mode == 'unknown' else request.form['birth_time']))
             if request.form.get('manual') == 'yes':
                 if request.form.get('manual_confirmed') != 'yes':
                     raise ValueError('Confirme as coordenadas e o fuso da localidade manual')
@@ -78,10 +90,27 @@ def create_app(data_dir=None):
                 review = {'kind': 'iana'}
             elif choice == 'correction':
                 review = {'kind': 'correction', 'offset_seconds': int(request.form['offset_minutes']) * 60,
-                          'source': request.form.get('historical_source', '').strip()}
-            chart = calculate_exact(local, location, root / 'ephe', selected_utc=selected_utc, historical_review=review,
-                                    known_timezone_disagreement=request.form.get('timezone_doubt') == 'yes')
-            appointment = {'name': name, 'birth_label': local.strftime('%d/%m/%Y, %Hh%M'),
+                          'source': request.form.get('historical_source', '').strip(),
+                          'covers_window': request.form.get('covers_window') == 'yes'}
+            doubt = request.form.get('timezone_doubt') == 'yes'
+            if mode == 'exact':
+                if choice == 'corrections':
+                    raise ValueError('Duas regras se aplicam a faixas, não a um horário exato')
+                chart = calculate_exact(local, location, root / 'ephe', selected_utc=selected_utc, historical_review=review,
+                                        known_timezone_disagreement=doubt)
+                birth_label = local.strftime('%d/%m/%Y, %Hh%M')
+            else:
+                end = (local + timedelta(days=1) if mode == 'unknown' else
+                       datetime.fromisoformat((request.form.get('end_date') or request.form['birth_date']) + 'T' + request.form['end_time']))
+                if choice == 'corrections':
+                    review = split_corrections(request.form, local, end)
+                selected_end = request.form.get('selected_end_utc', '').strip()
+                chart = calculate_range(local, end, location, root / 'ephe', unknown=mode == 'unknown', selected_start=selected_utc,
+                                        selected_end=datetime.fromisoformat(selected_end) if selected_end else None,
+                                        historical_review=review, known_timezone_disagreement=doubt)
+                birth_label = local.strftime('%d/%m/%Y') + (' · hora desconhecida' if mode == 'unknown' else
+                              f" · {local.strftime('%Hh%M')} a {end.strftime('%d/%m/%Y %Hh%M')} (aproximado)")
+            appointment = {'name': name, 'birth_label': birth_label,
                            'location_label': ', '.join(filter(None, (location['name'], location['region'], location['country']))),
                            'question': request.form.get('question', '')}
             appointment_id = store.create_appointment(appointment)
@@ -100,9 +129,26 @@ def create_app(data_dir=None):
         chart = saved['data']
         dictionary = json.loads((Path(__file__).resolve().parent.parent / 'signs_dictionary.json').read_text(encoding='utf-8'))
         sign_names = {item['id']: item['sign_name_pt'] for item in dictionary['signs']}
-        positions = [(label, sign_names[value['sign']], int((value['longitude'] % 30) * 60), value['retrograde'])
-                     for key, _, label in POINT_LABELS if (value := chart['points'].get(key))]
+        def position_text(longitude):
+            longitude %= 360
+            minutes = int((longitude % 30) * 60)
+            return f"{sign_names[sign_for_longitude(longitude)]} {minutes // 60}°{minutes % 60:02d}′"
+        positions = []
+        for key, _, label in POINT_LABELS:
+            value = chart['points'].get(key)
+            if not value:
+                continue
+            if value['longitude'] is None:
+                sign = sign_names[value['sign']] if value['sign'] else ' / '.join(sign_names[item] for item in value['possible_signs'])
+                span = position_text(value['range']['minimum']) + ' a ' + position_text(value['range']['maximum'])
+                positions.append((label, sign, None, None, span))
+            else:
+                positions.append((label, sign_names[value['sign']], int((value['longitude'] % 30) * 60), value['retrograde'], None))
+        house_ranges = [position_text(item['minimum']) + ' a ' + position_text(item['maximum'])
+                        for item in chart.get('house_ranges') or []]
         scores = element_score({key: value['sign'] for key, value in chart['points'].items() if value})
+        point_names = {key: label for key, _, label in POINT_LABELS}
+        pending_labels = [point_names[key] for key in scores['pending']]
         latest = store.latest_revision(chart_id)
         data = latest['data'] if latest else None
         if data is None:
@@ -115,7 +161,7 @@ def create_app(data_dir=None):
         return render_template('edit.html', chart=chart, chart_id=chart_id, appointment=appointment,
                                revision=data, version=latest['number'] if latest else 0,
                                points=available_blocks(chart),
-                               positions=positions, scores=scores,
+                               positions=positions, house_ranges=house_ranges, scores=scores, pending_labels=pending_labels,
                                exports=store.list_exports(saved['appointment_id']), error=request.args.get('error'))
 
     @app.post('/mapas/<int:chart_id>/conferir-fuso')
@@ -129,10 +175,22 @@ def create_app(data_dir=None):
             elif choice == 'correction':
                 review = {'kind': 'correction', 'offset_seconds': int(request.form['offset_minutes']) * 60,
                           'source': request.form.get('historical_source', '').strip()}
+            elif choice == 'corrections' and chart.get('uncertainty'):
+                review = split_corrections(request.form, datetime.fromisoformat(chart['birth']['local']),
+                                           datetime.fromisoformat(chart['birth']['local_end']))
             else:
                 raise ValueError('Escolha uma forma de conferir o fuso')
-            updated = calculate_exact(datetime.fromisoformat(chart['birth']['local']), chart['birth']['location'], root / 'ephe',
-                                      selected_utc=datetime.fromisoformat(chart['utc']), historical_review=review)
+            if chart.get('uncertainty'):
+                review['covers_window'] = request.form.get('covers_window') == 'yes'
+                start = datetime.fromisoformat(chart['birth']['local'])
+                end = datetime.fromisoformat(chart['birth']['local_end'])
+                selected_start = datetime.fromisoformat(chart['utc_window']['start'])
+                selected_end = datetime.fromisoformat(chart['utc_window']['end_exclusive']) - timedelta(microseconds=1)
+                updated = calculate_range(start, end, chart['birth']['location'], root / 'ephe', unknown=chart['uncertainty'] == 'unknown',
+                                          selected_start=selected_start, selected_end=selected_end, historical_review=review)
+            else:
+                updated = calculate_exact(datetime.fromisoformat(chart['birth']['local']), chart['birth']['location'], root / 'ephe',
+                                          selected_utc=datetime.fromisoformat(chart['utc']), historical_review=review)
             return redirect(url_for('edit', chart_id=store.save_chart(saved['appointment_id'], updated)))
         except (KeyError, ValueError, OSError, EphemerisError) as exc:
             return redirect(url_for('edit', chart_id=chart_id, error=str(exc)))

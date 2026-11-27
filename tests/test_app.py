@@ -39,6 +39,16 @@ class AppTests(unittest.TestCase):
             self.assertTrue(client.get(exported.location).data.startswith(b'%PDF-'))
             self.assertEqual(client.post('/calcular', data={}).status_code, 403)
 
+            unknown = client.post('/calcular', data={'csrf': token, 'name': 'Pessoa Teste', 'birth_date': '1990-07-15',
+                                  'time_certainty': 'unknown', 'location_id': place['id'], 'question': 'Minha pergunta'})
+            self.assertEqual(unknown.status_code, 302)
+            unknown_edit = client.get(unknown.location)
+            self.assertEqual(unknown_edit.status_code, 200)
+            self.assertIn('Pontuação parcial'.encode(), unknown_edit.data)
+            unknown_review = client.post(unknown.location + '/revisar', data={'csrf': token, 'version': '0', 'points': ['sun'],
+                                        'question': 'Pergunta', 'answer': 'Resposta', 'tikun': 'Texto'})
+            self.assertEqual(unknown_review.status_code, 200)
+
     def test_manual_location_requires_confirmation(self):
         with tempfile.TemporaryDirectory() as temp:
             client = create_app(temp).test_client()

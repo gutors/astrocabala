@@ -2,6 +2,7 @@
 
 import json
 import math
+import re
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
@@ -17,14 +18,15 @@ PALETTE = {'Fogo': ('#ae352d', '#f2b0a8'), 'Terra': ('#1b6644', '#c2e3cc'),
 
 def wheel_svg(chart):
     points = chart['points']
-    if not chart.get('houses') or not points.get('ascendant') or not points.get('midheaven'):
+    uncertain = bool(chart.get('uncertainty'))
+    if not uncertain and (not chart.get('houses') or not points.get('ascendant') or not points.get('midheaven')):
         raise ValueError('A mandala de hora incerta ainda não está implementada')
-    bodies = {draw_name: {'lon': points[name]['longitude'], 'retro': points[name]['retrograde']}
-              for name, draw_name in POINT_NAMES.items() if points.get(name)}
+    bodies = {} if uncertain else {draw_name: {'lon': points[name]['longitude'], 'retro': points[name]['retrograde']}
+                                   for name, draw_name in POINT_NAMES.items() if points.get(name)}
     aspects = [{'a': POINT_NAMES[a['first']], 'b': POINT_NAMES[a['second']],
                 'aspect': a['type'], 'orb': a['orb']} for a in chart['aspects']
                if a['first'] in POINT_NAMES and a['second'] in POINT_NAMES]
-    angles = {'asc': points['ascendant']['longitude'], 'mc': points['midheaven']['longitude']}
+    angles = {} if uncertain else {'asc': points['ascendant']['longitude'], 'mc': points['midheaven']['longitude']}
     svg = render_svg({'angles': angles, 'cusps': chart['houses'], 'bodies': bodies, 'aspects': aspects},
                      theme='light', show_warnings=False, show_profection=False)
     ns = 'http://www.w3.org/2000/svg'
@@ -42,7 +44,7 @@ def wheel_svg(chart):
             near_boundary[body_label(name, body)] = (int(lon // 30), body['retro'])
 
     def coord(radius, longitude):
-        angle = math.radians(180 + longitude - chart['houses'][0])
+        angle = math.radians(180 + longitude - (chart['houses'][0] if chart['houses'] else 0))
         return 380 + radius * math.cos(angle), 380 - radius * math.sin(angle)
 
     def xy(point):
@@ -86,4 +88,21 @@ def wheel_svg(chart):
                 label.set('style', f'fill:{colors[title.tail[0]]}')
         if {'deg', 'cuspdeg', 'cuspmin', 'cuspsec'} & set(classes) and 'deg-rx' not in classes:
             label.set('style', 'fill:#465454')
+    # A biblioteca também arredonda os rótulos das cúspides antes de decidir o signo.
+    children = list(root)
+    for index, label in enumerate(children):
+        if label.tag != f'{{{ns}}}text' or 'sign' not in label.get('class', '').split():
+            continue
+        title = label.find(f'{{{ns}}}title')
+        match = re.match(r'House (\d+) cusp:', title.text or '') if title is not None else None
+        if not match or not chart.get('houses'):
+            continue
+        longitude = chart['houses'][int(match.group(1)) - 1] % 360
+        actual = int(longitude // 30)
+        rounded = int(round(longitude * 3600)) % 1296000 // 108000
+        if actual != rounded:
+            title.tail = SIGN_GLYPHS[actual] + '\ufe0e'
+            title.text = f"Casa {match.group(1)}: {signs[actual]['sign_name_pt']} 29°59′59″"
+            for following, content in zip(children[index + 1:index + 4], ('29°', '59′', '59″')):
+                following.text = content
     return ET.tostring(root, encoding='unicode')
