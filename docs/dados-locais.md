@@ -5,7 +5,7 @@ O aplicativo ainda está em construção. O script de catálogo recebe arquivos 
 Fontes usadas pelo importador:
 
 - [Localidades do Brasil, IBGE — GeoPackage nacional](https://geoftp.ibge.gov.br/organizacao_do_territorio/estrutura_territorial/localidades/Localidades_do_Brasil/2022/Localidades_Brasil_gpkg.zip).
-- [Lista de municípios do IBGE](https://servicodados.ibge.gov.br/api/v1/localidades/municipios). A comparação com uma edição identificada da Divisão Territorial Brasileira ainda deve ser concluída.
+- [Lista de municípios do IBGE](https://servicodados.ibge.gov.br/api/v1/localidades/municipios) e [Divisão Territorial Brasileira 2025](https://geoftp.ibge.gov.br/organizacao_do_territorio/estrutura_territorial/divisao_territorial/2025/DTB_2025.zip).
 - [GeoNames, arquivos allCountries.zip, countryInfo.txt e admin1CodesASCII.txt](https://download.geonames.org/export/dump/). Dados GeoNames são disponibilizados sob [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); a atribuição ao GeoNames deve acompanhar as distribuições que os utilizem.
 - Limites geográficos dos fusos: `timezonefinder` 8.1.0. Regras de horário: `tzdata` 2025.2. O fuso obtido por coordenadas é uma sugestão e pode exigir revisão histórica.
 
@@ -15,6 +15,7 @@ Depois de instalar `requirements.txt`, extrair o GeoPackage do IBGE e obter os a
 .venv/bin/python scripts/build_catalog.py \
   --ibge data/sources/ibge-localidades-2022.gpkg \
   --municipalities data/sources/ibge-municipios.json \
+  --dtb data/sources/DTB_2025.zip \
   --geonames data/sources/geonames-allCountries.zip \
   --countries data/sources/geonames-countryInfo.txt \
   --admin data/sources/geonames-admin1CodesASCII.txt \
@@ -23,4 +24,4 @@ Depois de instalar `requirements.txt`, extrair o GeoPackage do IBGE e obter os a
 
 O importador registra os hashes das fontes e só substitui o catálogo anterior após concluir a importação e a conferência de unicidade das sedes. A pasta `data/` é local e não é incluída no Git. Para os testes do motor, instale também os arquivos oficiais Swiss `sepl_18.se1` e `semo_18.se1` em `data/ephe` e execute `SWISS_EPHEMERIS_PATH=data/ephe .venv/bin/python -m unittest discover -s tests -v`. Outras datas podem exigir arquivos Swiss adicionais; a aplicação deve interromper o cálculo se eles faltarem.
 
-Para abrir a versão em desenvolvimento no próprio computador, execute `.venv/bin/python -m portal.app` e acesse `http://127.0.0.1:8765`. O fluxo atual aceita apenas horário exato; não é a entrega final do plano e ainda precisa de conferência visual.
+Para abrir a versão em desenvolvimento no próprio computador, execute `.venv/bin/python -m portal.app` e acesse `http://127.0.0.1:8765`. A aplicação ainda precisa de conferência visual e validação independente antes de ser considerada concluída.

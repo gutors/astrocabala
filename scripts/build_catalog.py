@@ -9,6 +9,8 @@ from pathlib import Path
 import sqlite3
 import sys
 import zipfile
+from io import BytesIO
+from xml.etree import ElementTree
 from functools import lru_cache
 from contextlib import closing
 
@@ -47,7 +49,26 @@ def valid_zone(name):
         return False
 
 
-def build(ibge_path, municipalities_path, geonames_path, countries_path, admin_path, output):
+def dtb_municipalities(path):
+    ns = {'table': 'urn:oasis:names:tc:opendocument:xmlns:table:1.0'}
+    with zipfile.ZipFile(path) as outer:
+        matches = [name for name in outer.namelist() if 'MUNICIPIOS' in name and name.endswith('.ods')]
+        if len(matches) != 1:
+            raise ValueError('Arquivo DTB sem tabela única de municípios')
+        content = outer.read(matches[0])
+    with zipfile.ZipFile(BytesIO(content)) as ods:
+        root = ElementTree.fromstring(ods.read('content.xml'))
+    result = {}
+    for row in root.findall('.//table:table-row', ns):
+        cells = [' '.join(cell.itertext()).strip() for cell in row.findall('table:table-cell', ns)]
+        if len(cells) > 8 and len(cells[7]) == 7 and cells[7].isdigit():
+            result[cells[7]] = cells[8]
+    if not result:
+        raise ValueError('Tabela DTB sem códigos de município')
+    return result
+
+
+def build(ibge_path, municipalities_path, geonames_path, countries_path, admin_path, output, *, dtb_path):
     from timezonefinder import TimezoneFinder
     import io
     finder = TimezoneFinder(in_memory=True)
@@ -56,6 +77,9 @@ def build(ibge_path, municipalities_path, geonames_path, countries_path, admin_p
     countries, regions = tables(countries_path, admin_path)
     with open(municipalities_path, encoding='utf-8') as source:
         municipalities = {str(row['id']): row for row in json.load(source)}
+    dtb = dtb_municipalities(dtb_path)
+    if set(dtb) != set(municipalities):
+        raise ValueError('Lista de municípios diverge da edição DTB: confira os dados antes de importar')
     ibge = sqlite3.connect(f'file:{ibge_path}?mode=ro', uri=True)
     temporary = Path(str(output) + '.building')
     if temporary.exists():
@@ -117,7 +141,7 @@ def build(ibge_path, municipalities_path, geonames_path, countries_path, admin_p
             db.execute('CREATE INDEX location_name ON locations(normalized)')
             db.execute('CREATE INDEX aliases_name ON aliases(normalized)')
             db.execute('CREATE INDEX location_municipality ON locations(municipality_code)')
-            for key, value in [('ibge_sha256', source_version), ('municipalities_sha256', digest(municipalities_path)), ('geonames_sha256', geo_version), ('geonames_countries_sha256', digest(countries_path)), ('geonames_regions_sha256', digest(admin_path))]:
+            for key, value in [('ibge_sha256', source_version), ('municipalities_sha256', digest(municipalities_path)), ('dtb_sha256', digest(dtb_path)), ('geonames_sha256', geo_version), ('geonames_countries_sha256', digest(countries_path)), ('geonames_regions_sha256', digest(admin_path))]:
                 db.execute('INSERT INTO metadata VALUES (?, ?)', (key, value))
         os.replace(temporary, output)
     except Exception:
@@ -129,7 +153,7 @@ def build(ibge_path, municipalities_path, geonames_path, countries_path, admin_p
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    for name in ('ibge', 'municipalities', 'geonames', 'countries', 'admin', 'output'):
+    for name in ('ibge', 'municipalities', 'dtb', 'geonames', 'countries', 'admin', 'output'):
         parser.add_argument('--' + name, required=True)
     args = parser.parse_args()
-    build(args.ibge, args.municipalities, args.geonames, args.countries, args.admin, args.output)
+    build(args.ibge, args.municipalities, args.geonames, args.countries, args.admin, args.output, dtb_path=args.dtb)
