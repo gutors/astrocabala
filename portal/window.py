@@ -9,6 +9,58 @@ from portal.natal import EphemerisError, calculate_instant
 # Limite conservador para os astros geocêntricos usados; se observado maior, interromper.
 MAX_BODY_SPEED = 40.0  # graus por dia
 STEP_SECONDS = 60
+MIN_REFINEMENT_SECONDS = 0.25
+MAX_REFINEMENTS_PER_POINT = 512
+
+
+def _refine_body_intervals(name, sample_windows, sample_at):
+    """Refina apenas intervalos cuja borda ainda é possível sob o limite adotado.
+
+    O limite contínuo é uma hipótese; se a resolução ou o orçamento terminar,
+    mantemos os dois signos possíveis, sem inferir que houve uma passagem.
+    """
+    values = []
+    uncertain = set()
+    budget = MAX_REFINEMENTS_PER_POINT
+    collected = {}
+
+    def explore(start, first, end, last):
+        nonlocal budget
+        if abs(first['speed']) > MAX_BODY_SPEED or abs(last['speed']) > MAX_BODY_SPEED:
+            raise EphemerisError(f'A velocidade de {name} excedeu o limite para avaliar a faixa')
+        collected[start] = first
+        collected[end] = last
+        if first['sign'] != last['sign']:
+            return
+        left = first['longitude'] % 30
+        right = last['longitude'] % 30
+        travel = MAX_BODY_SPEED * (end - start).total_seconds() / 86400
+        lower, upper = left + right <= travel, 60 - left - right <= travel
+        if not (lower or upper):
+            return
+        if (end - start).total_seconds() <= MIN_REFINEMENT_SECONDS or budget == 0:
+            index = int(first['longitude'] // 30) % 12
+            if lower:
+                uncertain.add(SIGNS[(index - 1) % 12])
+            if upper:
+                uncertain.add(SIGNS[(index + 1) % 12])
+            return
+        middle = start + (end - start) / 2
+        midpoint = sample_at(middle)['points'][name]
+        if midpoint is None:
+            raise EphemerisError(f'{name} indisponível durante a avaliação da faixa')
+        budget -= 1
+        explore(start, first, middle, midpoint)
+        explore(middle, midpoint, end, last)
+
+    for window in sample_windows:
+        collected = {}
+        if len(window) == 1:
+            collected[window[0][0]] = window[0][1]['points'][name]
+        for (start, first), (end, last) in zip(window, window[1:]):
+            explore(start, first['points'][name], end, last['points'][name])
+        values.extend(collected[instant] for instant in sorted(collected))
+    return values, uncertain
 
 
 def calculate_window(start, end, latitude, longitude, ephemeris_path, *, unknown=False, additional_windows=()):
@@ -18,12 +70,25 @@ def calculate_window(start, end, latitude, longitude, ephemeris_path, *, unknown
     windows = [(a.astimezone(timezone.utc), b.astimezone(timezone.utc)) for a, b in windows]
     start, end = min(a for a, _ in windows), max(b for _, b in windows)
     samples = []
+    sample_windows = []
+    cache = {}
+
+    def sample_at(instant):
+        if instant not in cache:
+            cache[instant] = calculate_instant(instant, latitude, longitude, ephemeris_path)
+        return cache[instant]
+
     for window_start, window_end in windows:
+        window_samples = []
         cursor = window_start
         while cursor < window_end:
-            samples.append(calculate_instant(cursor, latitude, longitude, ephemeris_path))
+            window_samples.append((cursor, sample_at(cursor)))
             cursor += timedelta(seconds=STEP_SECONDS)
-        samples.append(calculate_instant(window_end - timedelta(microseconds=1), latitude, longitude, ephemeris_path))
+        last = window_end - timedelta(microseconds=1)
+        if not window_samples or window_samples[-1][0] != last:
+            window_samples.append((last, sample_at(last)))
+        sample_windows.append(window_samples)
+        samples.extend(sample for _, sample in window_samples)
     first = deepcopy(samples[0])
     points = {}
     for name in first['points']:
@@ -37,24 +102,15 @@ def calculate_window(start, end, latitude, longitude, ephemeris_path, *, unknown
         angles = name in ('ascendant', 'midheaven')
         if not angles and any(abs(value['speed']) > MAX_BODY_SPEED for value in values):
             raise EphemerisError(f'A velocidade de {name} excedeu o limite para avaliar a faixa')
+        additional_signs = set()
+        if not angles:
+            values, additional_signs = _refine_body_intervals(name, sample_windows, sample_at)
         positions = [value['longitude'] for value in values]
         unwrapped = [positions[0]]
         for value in positions[1:]:
             unwrapped.append(unwrapped[-1] + ((value - unwrapped[-1] + 180) % 360 - 180))
-        possible = {value['sign'] for value in values}
-        if not angles:
-            # Se uma borda puder ser alcançada entre amostras, o signo adjacente fica pendente.
-            # Cada instante entre duas amostras está a no máximo meio passo da
-            # amostra mais próxima; os dois extremos de cada janela são incluídos.
-            margin = MAX_BODY_SPEED * STEP_SECONDS / (2 * 86400)
-            for position in positions:
-                within = position % 30
-                index = int(position // 30) % 12
-                if within < margin:
-                    possible.add(SIGNS[(index - 1) % 12])
-                if 30 - within < margin:
-                    possible.add(SIGNS[(index + 1) % 12])
-        else:
+        possible = {value['sign'] for value in values} | additional_signs
+        if angles:
             # Ângulos podem avançar depressa; uma margem baseada na velocidade evita
             # confirmar perto da borda sem assumir que são astros geocêntricos.
             margin = max(3.0, max(abs(value['speed']) for value in values) * STEP_SECONDS * 2 / 86400)
@@ -75,7 +131,7 @@ def calculate_window(start, end, latitude, longitude, ephemeris_path, *, unknown
     for sample in samples[1:]:
         keys = {(a['first'], a['second'], a['type']) for a in sample['aspects']}
         aspects = {key: value for key, value in aspects.items() if key in keys}
-    files = {item['sha256']: item for sample in samples for item in sample['engine']['files']}
+    files = {item['sha256']: item for sample in cache.values() for item in sample['engine']['files']}
     first['engine']['files'] = list(files.values())
     first.update({'utc': None, 'utc_window': {'start': start.isoformat(), 'end_exclusive': end.isoformat(),
                                               'segments': [{'start': a.isoformat(), 'end_exclusive': b.isoformat()} for a, b in windows]},

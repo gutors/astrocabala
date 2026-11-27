@@ -25,7 +25,7 @@ from portal.report import first_page
 from portal.service import calculate_exact, calculate_range
 from portal.storage import RevisionConflict, Storage
 from portal.wheel import wheel_svg
-from portal.window import calculate_window
+from portal.window import _refine_body_intervals, calculate_window
 from scripts.build_catalog import dtb_municipalities
 from ephemvis.wheel import SIGN_GLYPHS
 
@@ -157,6 +157,53 @@ class AcceptanceTests(unittest.TestCase):
         near_boundary = calculate_window(start, start + timedelta(minutes=5), 0, 0, EPHE)
         self.assertEqual(near_boundary['points']['sun']['sign'], 'pisces')
         self.assertEqual(near_boundary['points']['sun']['possible_signs'], ['pisces'])
+        start = datetime(2024, 3, 20, 2, 55, tzinfo=timezone.utc)
+        near_boundary = calculate_window(start, start + timedelta(minutes=5), 0, 0, EPHE)
+        self.assertEqual(near_boundary['points']['sun']['sign'], 'pisces')
+        crossing = calculate_window(start + timedelta(minutes=10), start + timedelta(minutes=12), 0, 0, EPHE)
+        self.assertIsNone(crossing['points']['sun']['sign'])
+        self.assertEqual(set(crossing['points']['sun']['possible_signs']), {'aries', 'pisces'})
+        last_second = datetime(2024, 3, 20, 3, 6, 23, tzinfo=timezone.utc)
+        almost = calculate_window(last_second, last_second + timedelta(seconds=1.2), 0, 0, EPHE)
+        self.assertIsNone(almost['points']['sun']['sign'])
+        self.assertEqual(set(almost['points']['sun']['possible_signs']), {'aries', 'pisces'})
+
+    def test_refinement_detects_return_to_original_sign(self):
+        start = datetime(2024, 1, 1, tzinfo=timezone.utc)
+
+        def sample(at):
+            elapsed = (at - start).total_seconds()
+            longitude = 29.9997 + 0.0008 * min(elapsed, 60 - elapsed) / 30
+            return {'points': {'sun': {'longitude': longitude, 'sign': sign_for_longitude(longitude),
+                                        'speed': 2.31 + elapsed / 1000}}}
+
+        end = start + timedelta(seconds=60)
+        values, uncertain = _refine_body_intervals('sun', [[(start, sample(start)), (end, sample(end))]], sample)
+        self.assertEqual({value['sign'] for value in values} | uncertain, {'aries', 'taurus'})
+        self.assertEqual([value['speed'] for value in values], sorted(value['speed'] for value in values))
+
+        with patch('portal.window.MAX_REFINEMENTS_PER_POINT', 0):
+            values, uncertain = _refine_body_intervals('sun', [[(start, sample(start)), (end, sample(end))]], sample)
+        self.assertEqual({value['sign'] for value in values} | uncertain, {'aries', 'taurus'})
+
+    def test_refinement_keeps_separate_windows_separate(self):
+        start = datetime(2024, 1, 1, tzinfo=timezone.utc)
+        aries = {'points': {'sun': {'longitude': 29.9999, 'sign': 'aries', 'speed': 1}}}
+        taurus = {'points': {'sun': {'longitude': 30.0001, 'sign': 'taurus', 'speed': 1}}}
+        windows = [[(start, aries), (start + timedelta(seconds=1), aries)],
+                   [(start + timedelta(hours=1), taurus), (start + timedelta(hours=1, seconds=1), taurus)]]
+        sampled = []
+        def sample_within_windows(at):
+            sampled.append(at)
+            if start < at < start + timedelta(seconds=1):
+                return aries
+            if start + timedelta(hours=1) < at < start + timedelta(hours=1, seconds=1):
+                return taurus
+            self.fail('Não deve amostrar o intervalo que separa as janelas')
+        values, uncertain = _refine_body_intervals('sun', windows, sample_within_windows)
+        self.assertTrue(any(at < start + timedelta(seconds=1) for at in sampled))
+        self.assertTrue(any(at > start + timedelta(hours=1) for at in sampled))
+        self.assertEqual({value['sign'] for value in values} | uncertain, {'aries', 'taurus'})
 
     def test_ac_09(self):
         start = datetime(1990, 7, 15)

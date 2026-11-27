@@ -65,7 +65,7 @@ def first_page(chart, name, birth, location):
               'BIRTH': escape(name + ' · ' + birth_description(birth)),
               'LOCATION': escape(location.removesuffix(', Brasil')), 'ELEMENTS': ''.join(elements),
               'LEGEND': ''.join(legend), 'TIKUN': escape(tikun), 'TOTAL': escape(total),
-              'UNCERTAINTY_NOTE': '<p class="settings">Faixas avaliadas a cada minuto sob hipótese de velocidade máxima de 40°/dia. A detecção de mudanças entre amostras não é garantida. Extremos de casas são amostrados.</p>' if chart.get('uncertainty') else '',
+              'UNCERTAINTY_NOTE': '<p class="settings">Faixas avaliadas a cada minuto sob hipótese de velocidade máxima de 40°/dia. A detecção de mudanças entre amostras não é garantida; os extremos indicados são amostrados.</p>' if chart.get('uncertainty') else '',
               'SETTINGS': 'Zodíaco tropical · Nodo Norte verdadeiro' if chart.get('uncertainty') == 'unknown' else
                           'Zodíaco tropical · Casas Placidus · Nodo Norte verdadeiro'}
     return re.sub(r'%%([A-Z_]+)%%', lambda match: values[match.group(1)], template)
