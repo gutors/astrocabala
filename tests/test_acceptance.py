@@ -13,6 +13,7 @@ import unittest
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from xml.etree import ElementTree as ET
+from unittest.mock import patch
 
 from portal.app import create_app
 from portal.civil_time import civil_day_window, offset_segments, utc_candidates
@@ -235,6 +236,15 @@ class AcceptanceTests(unittest.TestCase):
         html = client.get(f'/revisoes/{ident}/previa').get_data(as_text=True)
         for text in ('Pergunta editada', 'Tikun editado', 'Resposta editada'):
             self.assertIn(text, html)
+
+    def test_ac_20_offline_session(self):
+        with patch('socket.socket.connect', side_effect=AssertionError('rede indisponível')):
+            client, token = self.app_client()
+            url = self.create_case(client, token)
+            _, ident = self.review(client, token, url, answer='Texto escrito sem rede')
+            self.assertIn('Texto escrito sem rede', client.get(f'/revisoes/{ident}/previa').get_data(as_text=True))
+            exported = client.post(f'/revisoes/{ident}/exportar', data={'csrf': token})
+            self.assertTrue(client.get(exported.location).data.startswith(b'%PDF-'))
 
     def test_ac_21(self):
         client, token = self.app_client()
