@@ -8,6 +8,7 @@ from xml.etree import ElementTree as ET
 
 from ephemvis import render_svg
 from ephemvis.wheel import SIGN_GLYPHS, SYM_FAMILY, body_label
+from portal.glyphs import zodiac_paths
 
 POINT_NAMES = {'sun': 'Sun', 'moon': 'Moon', 'mercury': 'Mercury', 'venus': 'Venus',
                'mars': 'Mars', 'jupiter': 'Jupiter', 'saturn': 'Saturn', 'uranus': 'Uranus',
@@ -19,19 +20,23 @@ PALETTE = {'Fogo': ('#ae352d', '#f2b0a8'), 'Terra': ('#1b6644', '#c2e3cc'),
 def wheel_svg(chart):
     points = chart['points']
     uncertain = bool(chart.get('uncertainty'))
-    if not uncertain and (not chart.get('houses') or not points.get('ascendant') or not points.get('midheaven')):
-        raise ValueError('A mandala de hora incerta ainda não está implementada')
     bodies = {} if uncertain else {draw_name: {'lon': points[name]['longitude'], 'retro': points[name]['retrograde']}
                                    for name, draw_name in POINT_NAMES.items() if points.get(name)}
     aspects = [{'a': POINT_NAMES[a['first']], 'b': POINT_NAMES[a['second']],
                 'aspect': a['type'], 'orb': a['orb']} for a in chart['aspects']
                if a['first'] in POINT_NAMES and a['second'] in POINT_NAMES]
-    angles = {} if uncertain else {'asc': points['ascendant']['longitude'], 'mc': points['midheaven']['longitude']}
+    angles = {} if uncertain else {key: points[name]['longitude'] for key, name in
+                                   (('asc', 'ascendant'), ('mc', 'midheaven')) if points.get(name)}
     svg = render_svg({'angles': angles, 'cusps': chart['houses'], 'bodies': bodies, 'aspects': aspects},
                      theme='light', show_warnings=False, show_profection=False)
     ns = 'http://www.w3.org/2000/svg'
     ET.register_namespace('', ns)
     root = ET.fromstring(svg)
+    for style in root.iter(f'{{{ns}}}style'):
+        if style.text:
+            style.text = re.sub(r'font:(\d+) ([\d.]+)px ([^;}]+)',
+                                r'font-weight:\1;font-size:\2px;font-family:\3', style.text)
+            style.text = style.text.replace('stroke:url(#ringgrad)', 'stroke:#aaa')
     root.attrib.update(viewBox='-31 -31 822 822', width='822', height='822')
     root.set('aria-label', 'Mandala do mapa natal com os signos coloridos por elemento')
     signs = json.loads((Path(__file__).resolve().parent.parent / 'signs_dictionary.json').read_text(encoding='utf-8'))['signs']
@@ -105,4 +110,28 @@ def wheel_svg(chart):
             title.text = f"Casa {match.group(1)}: {signs[actual]['sign_name_pt']} 29°59′59″"
             for following, content in zip(children[index + 1:index + 4], ('29°', '59′', '59″')):
                 following.text = content
+    # Pango pode escolher emoji colorido para os signos, mesmo com a fonte
+    # incorporada. Os contornos da mesma fonte mantêm o desenho no PDF.
+    outlines = zodiac_paths()
+    for parent in root.iter():
+        for label in list(parent):
+            if label.tag != f'{{{ns}}}text':
+                continue
+            content = ''.join(label.itertext()).replace('\ufe0e', '')
+            glyph = next((c for c in content if c in outlines), None)
+            if not glyph:
+                continue
+            path, width, units, height = outlines[glyph]
+            classes = label.get('class', '').split()
+            size = float(label.get('font-size', '26' if 'signn' not in classes else '18.79'))
+            x, y = float(label.get('x', '0')), float(label.get('y', '0'))
+            scale = size / units
+            transform = (label.get('transform', '') + f' translate({x - width * scale / 2:g} '
+                         f'{y + height * scale / 2:g}) scale({scale:g} {-scale:g})').strip()
+            attrs = {'d': path, 'transform': transform}
+            for key in ('class', 'fill', 'style'):
+                if label.get(key):
+                    attrs[key] = label.get(key)
+            parent.insert(list(parent).index(label) + 1, ET.Element(f'{{{ns}}}path', attrs))
+            label.set('opacity', '0')
     return ET.tostring(root, encoding='unicode')

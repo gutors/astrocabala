@@ -26,11 +26,14 @@
   li { display: flex; align-items: center; gap: 1.1mm; font-size: 9pt; min-height: 4.6mm; }
   .symbol { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 5mm; font-family: %%FAMILY%%; font-size: 13pt; line-height: 1; }
   .element .symbol { color: var(--ink); font-size: 11pt; }
+  .element .symbol { position: relative; }
+  .symbol-text { opacity: 0; }
+  .element .symbol svg { position: absolute; left: 0; }
   .key { margin-top: 4mm; border-top: 1px solid #c4d0c8; padding-top: 2.5mm; }
   .key h2 { margin-bottom: 1.35mm; }
   .key dl { display: grid; grid-auto-flow: column; grid-template: repeat(7, auto) / repeat(2, minmax(0, 1fr)); column-gap: 5mm; }
   .entry { display: flex; align-items: center; justify-content: space-between; gap: 2mm; min-height: 5mm; border-bottom: 1px solid #e4e9e5; }
-  .entry dt { display: flex; align-items: center; gap: 1.1mm; font-weight: 600; }
+  .entry dt { display: flex; align-items: center; gap: 1.1mm; font-weight: 600; white-space: nowrap; }
   .entry dd { font-size: 9pt; color: #465e58; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .axis { display: inline-block; text-align: center; flex: 0 0 5mm; font-size: 8pt; }
   footer { display: flex; justify-content: space-between; margin-top: 2mm; gap: 5mm; font-size: 8.5pt; color: #465e58; }

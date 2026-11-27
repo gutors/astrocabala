@@ -153,6 +153,7 @@ Na conferência após a implementação, o astrólogo usará seus mapas no Astro
 | Na prova visual | No relatório | Confirmação |
 | --- | --- | --- |
 | “Mapa natal” | “Mapa natal de [nome da pessoa]” | y - AD-002 |
+| Posições sem indicador individual de retrogradação | ℞ junto às posições retrógradas | y - AD-005 |
 
 ## Sources
 

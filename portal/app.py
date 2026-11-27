@@ -191,7 +191,7 @@ def create_app(data_dir=None):
             else:
                 updated = calculate_exact(datetime.fromisoformat(chart['birth']['local']), chart['birth']['location'], root / 'ephe',
                                           selected_utc=datetime.fromisoformat(chart['utc']), historical_review=review)
-            return redirect(url_for('edit', chart_id=store.save_chart(saved['appointment_id'], updated)))
+            return redirect(url_for('edit', chart_id=store.save_recalculated_chart(chart_id, updated)))
         except (KeyError, ValueError, OSError, EphemerisError) as exc:
             return redirect(url_for('edit', chart_id=chart_id, error=str(exc)))
 

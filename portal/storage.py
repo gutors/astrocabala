@@ -54,6 +54,20 @@ class Storage:
         with self._connect() as db:
             return db.execute("INSERT INTO charts(appointment_id, data) VALUES (?, ?)", (appointment_id, self._json(chart))).lastrowid
 
+    def save_recalculated_chart(self, chart_id, chart):
+        with self._connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            row = db.execute('SELECT appointment_id FROM charts WHERE id = ?', (chart_id,)).fetchone()
+            if row is None:
+                raise KeyError(chart_id)
+            new_id = db.execute('INSERT INTO charts(appointment_id, data) VALUES (?, ?)',
+                                (row[0], self._json(chart))).lastrowid
+            revision = db.execute('SELECT data FROM revisions WHERE chart_id = ? ORDER BY number DESC LIMIT 1',
+                                  (chart_id,)).fetchone()
+            if revision:
+                db.execute('INSERT INTO revisions(chart_id, number, data) VALUES (?, 1, ?)', (new_id, revision[0]))
+            return new_id
+
     def get_appointment(self, appointment_id):
         with self._connect() as db:
             row = db.execute('SELECT data FROM appointments WHERE id = ?', (appointment_id,)).fetchone()

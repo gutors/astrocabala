@@ -25,6 +25,7 @@ from portal.report import first_page
 from portal.service import calculate_exact, calculate_range
 from portal.storage import RevisionConflict, Storage
 from portal.wheel import wheel_svg
+from portal.window import calculate_window
 from scripts.build_catalog import dtb_municipalities
 from ephemvis.wheel import SIGN_GLYPHS
 
@@ -124,6 +125,14 @@ class AcceptanceTests(unittest.TestCase):
             {'start': middle, 'end': last, 'offset_seconds': -10800, 'source': 'Fonte B'}]}
         chart = calculate_range(first, last, MACEIO, EPHE, historical_review=rules)
         self.assertEqual([x['offset_seconds'] for x in chart['birth']['offset_segments']], [-7200, -10800])
+        client, token = self.app_client()
+        url = self.create_case(client, token, birth_date='1960-01-01')
+        self.review(client, token, url, answer='Leitura preservada')
+        confirmed = client.post(url + '/conferir-fuso', data={'csrf': token, 'choice': 'iana'})
+        self.assertEqual(confirmed.status_code, 302)
+        self.assertIn('Leitura preservada', client.get(confirmed.location).get_data(as_text=True))
+        _, ident = self.review(client, token, confirmed.location, version='1', answer='Leitura preservada')
+        self.assertEqual(client.post(f'/revisoes/{ident}/exportar', data={'csrf': token}).status_code, 302)
 
     def test_ac_06(self):
         for year, hour in ((2018, 14), (2020, 15)):
@@ -143,6 +152,11 @@ class AcceptanceTests(unittest.TestCase):
         self.assertEqual(chart['points']['ascendant']['possible_signs'], ['libra', 'scorpio'])
         self.assertEqual(len(chart['house_ranges']), 12)
         self.assertLess(chart['house_ranges'][0]['minimum'], chart['house_ranges'][0]['maximum'])
+        self.assertTrue(any('não comprova' in warning for warning in chart['warnings']))
+        start = datetime(2024, 3, 20, 2, 30, tzinfo=timezone.utc)
+        near_boundary = calculate_window(start, start + timedelta(minutes=5), 0, 0, EPHE)
+        self.assertEqual(near_boundary['points']['sun']['sign'], 'pisces')
+        self.assertEqual(near_boundary['points']['sun']['possible_signs'], ['pisces'])
 
     def test_ac_09(self):
         start = datetime(1990, 7, 15)
@@ -160,6 +174,20 @@ class AcceptanceTests(unittest.TestCase):
         chart = calculate_instant(datetime(2000, 1, 1, 12, tzinfo=timezone.utc), 89, 0, EPHE)
         self.assertIsNone(chart['houses'])
         self.assertTrue(any('Placidus' in w for w in chart['warnings']))
+        polar = {**MACEIO, 'name': 'Tromsø', 'latitude': 69.65, 'longitude': 18.96,
+                 'timezone': 'Europe/Oslo'}
+        natal = calculate_exact(datetime(2000, 1, 1, 12), polar, EPHE)
+        self.assertIsNone(natal['houses'])
+        self.assertTrue(export_revision(natal, APPOINTMENT, REVISION).startswith(b'%PDF-'))
+        client, token = self.app_client()
+        url = self.create_case(client, token, birth_date='2000-01-01', birth_time='12:00', manual='yes',
+                               manual_confirmed='yes', manual_name='Tromsø', manual_region='Troms',
+                               manual_country='Noruega', manual_latitude='69.65', manual_longitude='18.96',
+                               manual_timezone='Europe/Oslo')
+        self.assertIn('Casas Placidus indisponíveis', client.get(url).get_data(as_text=True))
+        _, ident = self.review(client, token, url)
+        exported = client.post(f'/revisoes/{ident}/exportar', data={'csrf': token})
+        self.assertTrue(client.get(exported.location).data.startswith(b'%PDF-'))
 
     def test_ac_11(self):
         with self.assertRaises(EphemerisError):
@@ -270,12 +298,16 @@ class AcceptanceTests(unittest.TestCase):
         client, token = self.app_client()
         url = self.create_case(client, token)
         text = 'Texto longo com acentos. ' * 800
-        response, _ = self.review(client, token, url, answer=text)
+        response, ident = self.review(client, token, url, answer=text)
         self.assertIn('Ajuste o conteúdo', response.get_data(as_text=True))
         self.assertNotIn('>Exportar PDF</button>', response.get_data(as_text=True))
+        self.assertEqual(client.post(f'/revisoes/{ident}/exportar', data={'csrf': token}).status_code, 400)
         self.assertIn(text, client.get(url).get_data(as_text=True))
         short, _ = self.review(client, token, url, version='1', answer='Texto menor')
         self.assertIn('>Exportar PDF</button>', short.get_data(as_text=True))
+        six, ident = self.review(client, token, url, version='2', answer='Texto longo com acentos. ' * 500)
+        self.assertIn('6 páginas', six.get_data(as_text=True))
+        self.assertEqual(client.post(f'/revisoes/{ident}/exportar', data={'csrf': token}).status_code, 400)
 
     def test_ac_24(self):
         client, token = self.app_client()

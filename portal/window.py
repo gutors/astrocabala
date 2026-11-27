@@ -44,7 +44,9 @@ def calculate_window(start, end, latitude, longitude, ephemeris_path, *, unknown
         possible = {value['sign'] for value in values}
         if not angles:
             # Se uma borda puder ser alcançada entre amostras, o signo adjacente fica pendente.
-            margin = MAX_BODY_SPEED * STEP_SECONDS / 86400
+            # Cada instante entre duas amostras está a no máximo meio passo da
+            # amostra mais próxima; os dois extremos de cada janela são incluídos.
+            margin = MAX_BODY_SPEED * STEP_SECONDS / (2 * 86400)
             for position in positions:
                 within = position % 30
                 index = int(position // 30) % 12
@@ -89,4 +91,6 @@ def calculate_window(start, end, latitude, longitude, ephemeris_path, *, unknown
             ranges.append({'minimum': min(unwrapped), 'maximum': max(unwrapped), 'sample_seconds': STEP_SECONDS})
         first['house_ranges'] = ranges
     first['warnings'] = list(dict.fromkeys(w for sample in samples for w in sample['warnings']))
+    first['warnings'].append('Faixa amostrada a cada 60 segundos; a hipótese de velocidade máxima de 40°/dia '
+                             'não comprova todas as posições entre amostras. Extremos de casas são amostrados.')
     return first
