@@ -28,6 +28,21 @@ class PDFTests(unittest.TestCase):
         self.assertIn(len(document.pages), (4, 5))
         self.assertTrue(export_revision(self.chart, self.appointment, self.revision).startswith(b'%PDF-'))
 
+    def test_element_panels_have_colored_backgrounds_in_rendered_pdf(self):
+        if not shutil.which('pdftoppm'):
+            self.skipTest('pdftoppm não instalado')
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as directory:
+            pdf = os.path.join(directory, 'report.pdf')
+            with open(pdf, 'wb') as output:
+                output.write(export_revision(self.chart, self.appointment, self.revision))
+            subprocess.check_call(['pdftoppm', '-f', '1', '-l', '1', '-singlefile', '-png',
+                                   pdf, os.path.join(directory, 'page')])
+            with Image.open(os.path.join(directory, 'page.png')) as page:
+                colors = dict((color, count) for count, color in page.convert('RGB').getcolors(page.width * page.height))
+            for color in ((251, 232, 230), (237, 247, 240), (253, 245, 218), (237, 245, 252)):
+                self.assertGreater(colors.get(color, 0), 1000, color)
+
     def test_long_revision_cannot_export(self):
         revision = {**self.revision, 'answer': ('Uma frase comprida com acentos e palavras para paginação. ' * 500)}
         with self.assertRaises(PageLimitError):

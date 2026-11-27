@@ -280,6 +280,13 @@ class AcceptanceTests(unittest.TestCase):
     def test_ac_17(self):
         self.assertEqual(self.chart['points']['north_node']['sign'], 'aquarius')
         self.assertEqual(tikun_for_sign('aquarius')['nodes']['south_node']['sign'], 'leo')
+        stable_start = datetime(1990, 7, 15, 10, 30)
+        stable = calculate_range(stable_start, stable_start + timedelta(minutes=5), MACEIO, EPHE)
+        self.assertEqual(stable['points']['north_node']['possible_signs'], ['aquarius'])
+        self.assertIsNone(stable['points']['north_node']['sign'])
+        stable_score = element_score({key: value['sign'] for key, value in stable['points'].items() if value})
+        self.assertIn('north_node', stable_score['pending'])
+        self.assertIsNone(tikun_for_sign(stable['points']['north_node']['sign']))
         start = datetime(2023, 7, 17, 16)
         chart = calculate_range(start, start + timedelta(hours=2), MACEIO, EPHE)
         self.assertEqual(set(chart['points']['north_node']['possible_signs']), {'aries', 'taurus'})

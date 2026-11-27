@@ -16,6 +16,7 @@ POINT_LABELS = [('sun', 'Sun', 'Sol'), ('moon', 'Moon', 'Lua'), ('mercury', 'Mer
                 ('saturn', 'Saturn', 'Saturno'), ('uranus', 'Uranus', 'Urano'), ('neptune', 'Neptune', 'Netuno'),
                 ('pluto', 'Pluto', 'Plutão'), ('north_node', 'TrueNode', 'Nodo Norte'),
                 ('south_node', 'SouthNode', 'Nodo Sul'), ('ascendant', None, 'Ascendente'), ('midheaven', None, 'Meio do Céu')]
+ELEMENT_BACKGROUNDS = {'Fogo': '#fbe8e6', 'Terra': '#edf7f0', 'Ar': '#fdf5da', 'Água': '#edf5fc'}
 
 
 def birth_description(birth):
@@ -34,10 +35,10 @@ def first_page(chart, name, birth, location):
     points = chart['points']
     scores = element_score({key: value['sign'] for key, value in points.items() if value})
     elements = []
-    for element, (ink, fill) in PALETTE.items():
+    for element, (ink, _) in PALETTE.items():
         members = ''.join(f'<li><span class="symbol"><span class="symbol-text">{glyph}</span>{zodiac_icon(glyph, ink)}</span><span>{escape(sign["sign_name_pt"])}</span></li>'
                           for sign, glyph in zip(signs, SIGN_GLYPHS) if sign['zodiac_element'].split()[0] == element)
-        elements.append(f'<div class="element" style="--ink:{ink};--tint:{fill}"><h3>{element}<span>{scores["totals"][element]} pontos</span></h3><ul>{members}</ul></div>')
+        elements.append(f'<div class="element" style="--ink:{ink};background:{ELEMENT_BACKGROUNDS[element]}"><h3>{element}<span>{scores["totals"][element]} pontos</span></h3><ul>{members}</ul></div>')
     legend = []
     for key, glyph_key, label in POINT_LABELS:
         point = points.get(key)
