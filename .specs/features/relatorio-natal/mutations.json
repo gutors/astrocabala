@@ -1,0 +1,5 @@
+[
+ {"file":"portal/domain.py","old":"\"north_node\": 1}","new":"\"north_node\": 2}","proof":"python3 -m unittest discover -s tests -p 'test_acceptance.py' -k test_ac_15","label":"peso do nodo norte 1 para 2"},
+ {"file":"portal/pdf.py","old":"if not 4 <= count <= 5:","new":"if not 4 <= count <= 6:","proof":"python3 -m unittest discover -s tests -p 'test_acceptance.py' -k test_ac_23","label":"permitir PDF de seis páginas"},
+ {"file":"portal/window.py","old":"if unknown and name in ('ascendant', 'midheaven'):","new":"if unknown and name in ('midheaven',):","proof":"python3 -m unittest discover -s tests -p 'test_acceptance.py' -k test_ac_09","label":"exibir ascendente com hora desconhecida"}
+]
