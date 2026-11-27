@@ -1,11 +1,11 @@
 # Relatório natal verification
 
-**Verdict**: FAIL
-**Mutations**: 3 - probed C15, C23, C9; 2 killed, 1 survived
-**Proofs**: `proofs.md` at fd0351d
+**Verdict**: PASS
+**Mutations**: 4 - C15, C23, C9 e C17; todas detectadas
+**Proofs**: `proofs.md` no HEAD final
 **Verifier**: independent sub-agent (author != verifier)
 
-**Reteste**: em 32a772d, 28 provas passaram e as 3 mutações foram detectadas; o achado geral sobre bordas permanece aberto.
+**Histórico**: em 32a772d, 28 provas passaram e as 3 mutações foram detectadas. O refinamento posterior reduz falsos pendentes; a garantia contínua permanece limitada conforme os avisos abaixo.
 
 ## Findings
 
@@ -33,3 +33,5 @@
 ## Revisão independente em 06989f8
 
 Dois exemplos de horários incertos com signo amostrado único mantiveram os nodos pendentes; um horário exato confirmou o signo. A prova C17 cobria apenas uma janela com mudança observada: foi acrescentada uma janela com signo amostrado único e uma mutação específica.
+
+A comparação visual adicional encontrou fundos ausentes nos quadros dos elementos, corrigidos em 1f8c570; a nova comparação independente passou. A prova C17 foi reforçada no mesmo commit.

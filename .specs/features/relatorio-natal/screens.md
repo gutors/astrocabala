@@ -2,7 +2,7 @@
 
 **Verifier**: independent sub-agent (author != verifier)
 **Round**: 2
-**HEAD**: 32a772d
+**HEAD**: 1f8c570
 
 | Screen | Compared with | Verdict | Finding |
 | --- | --- | --- | --- |
@@ -20,7 +20,7 @@
 | Eixos AC e MC, cúspides azuis, números das 12 casas e linhas de aspectos vermelhas e azuis | same | |
 | Glifos dos pontos, posições e indicadores retrógrados dentro da roda | same | |
 | Título “Signos e cores dos elementos” e “22 pontos no total” | same | |
-| Quatro quadros lado a lado: Fogo 5, Terra 5, Ar 6 e Água 6, com os três nomes de signos em cada | same | |
+| Quatro quadros lado a lado: Fogo 5, Terra 5, Ar 6 e Água 6, com os três nomes de signos em cada | same | Fundos claros nas quatro cores restaurados. |
 | Glifos dos 12 signos coloridos junto aos nomes nos quadros | same | |
 | Título “Símbolos e posições no mapa” e duas colunas de pontos com glifos, nomes, posições e linhas divisórias | same | |
 | Coluna esquerda: Sol Câncer 22°48′, Lua Áries 24°08′, Mercúrio Leão 6°53′, Vênus Gêmeos 24°29′, Marte Touro 1°59′, Júpiter Câncer 22°34′, Saturno Capricórnio 21°58′ | same | |
