@@ -6,6 +6,17 @@ from portal.storage import RevisionConflict, Storage
 
 
 class StorageTests(unittest.TestCase):
+    def test_uncertain_saved_chart_does_not_reconfirm_nodes(self):
+        chart = {'uncertainty': 'approximate', 'points': {
+            'north_node': {'sign': 'aquarius', 'possible_signs': ['aquarius']},
+            'south_node': {'sign': 'leo', 'possible_signs': ['leo']}}, 'warnings': []}
+        chart_id = self.store.save_chart(self.appointment, chart)
+        loaded = self.store.get_chart(chart_id)['data']
+        self.assertIsNone(loaded['points']['north_node']['sign'])
+        self.assertIsNone(loaded['points']['south_node']['sign'])
+        self.assertIn('Revise eventuais textos de Tikun anteriores.', loaded['warnings'][0])
+        self.assertEqual(chart['points']['north_node']['sign'], 'aquarius')
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)

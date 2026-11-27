@@ -284,8 +284,12 @@ class AcceptanceTests(unittest.TestCase):
         chart = calculate_range(start, start + timedelta(hours=2), MACEIO, EPHE)
         self.assertEqual(set(chart['points']['north_node']['possible_signs']), {'aries', 'taurus'})
         self.assertIsNone(chart['points']['north_node']['sign'])
+        self.assertIsNone(chart['points']['south_node']['sign'])
+        self.assertIsNone(tikun_for_sign(chart['points']['north_node']['sign']))
+        score = element_score({key: value['sign'] for key, value in chart['points'].items() if value})
+        self.assertIn('north_node', score['pending'])
         html = first_page(chart, 'Pessoa', '17/07/2023', 'Maceió')
-        self.assertIn('Pendente', html)
+        self.assertIn('Pendente (amostras: Áries / Touro)', html)
 
     def test_ac_18(self):
         client, token = self.app_client()

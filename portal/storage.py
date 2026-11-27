@@ -80,7 +80,17 @@ class Storage:
             row = db.execute('SELECT appointment_id, data FROM charts WHERE id = ?', (chart_id,)).fetchone()
         if row is None:
             raise KeyError(chart_id)
-        return {'id': chart_id, 'appointment_id': row[0], 'data': json.loads(row[1])}
+        chart = json.loads(row[1])
+        if chart.get('uncertainty'):
+            for name in ('north_node', 'south_node'):
+                point = chart.get('points', {}).get(name)
+                if point:
+                    point['sign'] = None
+            warning = ('Nodo Norte e Nodo Sul pendentes em horários incertos; os signos e extremos exibidos '
+                       'são amostrados e podem não cobrir todas as posições. Revise eventuais textos de Tikun anteriores.')
+            if warning not in chart.setdefault('warnings', []):
+                chart['warnings'].append(warning)
+        return {'id': chart_id, 'appointment_id': row[0], 'data': chart}
 
     def latest_revision(self, chart_id):
         with self._connect() as db:

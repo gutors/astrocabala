@@ -58,7 +58,8 @@ def first_page(chart, name, birth, location):
     north, south = points.get('north_node'), points.get('south_node')
     tikun = (f'{by_id[north["sign"]]["sign_name_pt"]} / {by_id[south["sign"]]["sign_name_pt"]}'
              if north and south and north['sign'] and south['sign'] else
-             'Pendente' + (': ' + ' / '.join(by_id[x]['sign_name_pt'] for x in north.get('possible_signs', [])) if north else ''))
+             'Pendente' + ((' (amostras: ' + ' / '.join(by_id[x]['sign_name_pt'] for x in north.get('possible_signs', [])) + ')')
+                           if north and north.get('possible_signs') else ''))
     total = f'{scores["confirmed"]} pontos no total' if not scores['partial'] else f'Pontuação parcial: {scores["confirmed"]} de 22 pontos'
     template = (Path(__file__).parent / 'templates' / 'natal_first_page.html').read_text(encoding='utf-8')
     values = {'FONT': font_face_css(), 'FAMILY': SYM_FAMILY, 'SVG': wheel_svg(chart), 'NAME': escape(name),

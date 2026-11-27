@@ -123,7 +123,9 @@ def calculate_window(start, end, latitude, longitude, ephemeris_path, *, unknown
                     possible.add(SIGNS[(index - 1) % 12])
                 if 30 - within < margin:
                     possible.add(SIGNS[(index + 1) % 12])
-        sign = next(iter(possible)) if len(possible) == 1 else None
+        # A amostragem não garante detectar todas as mudanças do nodo verdadeiro.
+        # O nodo oposto depende da mesma posição e também não pode ser confirmado.
+        sign = next(iter(possible)) if len(possible) == 1 and name not in ('north_node', 'south_node') else None
         points[name] = {'longitude': None, 'sign': sign, 'possible_signs': [s for s in SIGNS if s in possible],
                         'range': {'minimum': min(unwrapped), 'maximum': max(unwrapped), 'sample_seconds': STEP_SECONDS},
                         'retrograde': None}
@@ -149,4 +151,5 @@ def calculate_window(start, end, latitude, longitude, ephemeris_path, *, unknown
     first['warnings'] = list(dict.fromkeys(w for sample in samples for w in sample['warnings']))
     first['warnings'].append('Faixa amostrada a cada 60 segundos; a hipótese de velocidade máxima de 40°/dia '
                              'não comprova todas as posições entre amostras. Extremos de casas são amostrados.')
+    first['warnings'].append('Nodo Norte e Nodo Sul pendentes em horários incertos; os signos e extremos exibidos são amostrados e podem não cobrir todas as posições.')
     return first

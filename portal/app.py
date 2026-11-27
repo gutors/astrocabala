@@ -140,6 +140,8 @@ def create_app(data_dir=None):
                 continue
             if value['longitude'] is None:
                 sign = sign_names[value['sign']] if value['sign'] else ' / '.join(sign_names[item] for item in value['possible_signs'])
+                if key in ('north_node', 'south_node') and chart.get('uncertainty'):
+                    sign = 'Pendente (amostras: ' + sign + ')'
                 span = position_text(value['range']['minimum']) + ' a ' + position_text(value['range']['maximum'])
                 positions.append((label, sign, None, None, span))
             else:
