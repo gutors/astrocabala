@@ -11,6 +11,9 @@
 {% if error %}
 <p class="error" role="alert">{{ error }}</p>
 {% endif %}
+{% if historical_review_required %}
+<p class="warning">O horário precisa de conferência histórica antes da exportação do PDF. Volte ao mapa natal e confirme a regra utilizada.</p>
+{% endif %}
 
 <section class="panel" style="margin-bottom:24px">
   <form method="get" action="/mapas/{{ chart_id }}/astrocartografia" id="astro-filter-form">
@@ -279,6 +282,61 @@
   {% else %}
   <p class="hint">Nenhuma cidade relocada selecionada.</p>
   {% endfor %}
+</section>
+
+<section class="panel" style="margin-top:24px">
+  <h2>Revisão autoral e exportação do PDF astrocartográfico</h2>
+  <p class="hint">
+    Salve suas notas autorais junto à configuração atual para gerar a prévia em A4 paisagem e exportar o PDF independente.
+  </p>
+  <form method="post" action="/mapas/{{ chart_id }}/astrocartografia/rascunho">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="method" value="{{ method }}">
+    <input type="hidden" name="region" value="{{ region }}">
+    <input type="hidden" name="radius_km" value="{{ radius_km }}">
+    {% if country %}<input type="hidden" name="country" value="{{ country }}">{% endif %}
+    {% for body_key in selected_bodies %}
+    <input type="hidden" name="bodies" value="{{ body_key }}">
+    {% endfor %}
+    {% for rel_id in relocated_ids %}
+    <input type="hidden" name="relocated_location_ids" value="{{ rel_id }}">
+    {% endfor %}
+    <label>Notas autorais da leitura astrocartográfica
+      <textarea name="notes" placeholder="Registre sua síntese sobre as linhas, cidades e mapas relocados.">{{ notes }}</textarea>
+    </label>
+    <div class="actions">
+      <button type="submit">Salvar rascunho e abrir prévia</button>
+    </div>
+  </form>
+
+  {% if draft_id %}
+  <div style="margin-top:24px;padding-top:16px;border-top:1px solid var(--line)">
+    <h3>Prévia de impressão (A4 paisagem)</h3>
+    <iframe title="Prévia do PDF astrocartográfico" src="/astrocartografia/{{ draft_id }}/previa"></iframe>
+    <div class="actions">
+      {% if not historical_review_required %}
+      <form method="post" action="/astrocartografia/{{ draft_id }}/exportar">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button type="submit">Exportar PDF</button>
+      </form>
+      {% else %}
+      <p class="warning">Confirme o horário histórico no mapa natal antes de exportar o PDF.</p>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+
+  <div style="margin-top:24px;padding-top:16px;border-top:1px solid var(--line)">
+    <h3>PDFs astrocartográficos exportados</h3>
+    {% for item in astro_exports %}
+    <p>
+      <a href="/astrocartografia/pdfs/{{ item.id }}">Astrocartografia #{{ item.id }}</a>
+      <span class="muted"> · {{ item.method }} · {{ regions[item.region].label if item.region in regions else item.region }}</span>
+    </p>
+    {% else %}
+    <p class="hint">Nenhum PDF astrocartográfico exportado ainda.</p>
+    {% endfor %}
+  </div>
 </section>
 
 <script>

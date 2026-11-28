@@ -1,6 +1,7 @@
 import os
 import re
 import shutil
+import subprocess
 import tempfile
 import unittest
 from datetime import datetime
@@ -19,9 +20,11 @@ from portal.astrocartography import (
     normalize_longitude,
     resolve_relocated_locations,
 )
+from portal.astrocartography_pdf import render_astrocartography_pdf
 from portal.astrocartography_svg import render_map_svg
 from portal.locations import get_location, search
 from portal.service import calculate_exact
+from portal.storage import Storage
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / 'data'
@@ -407,3 +410,186 @@ class AstrocartographyS3Tests(unittest.TestCase):
                 DATA / 'catalog.sqlite',
                 [lisbon['id'], tokyo['id'], sao_paulo['id'], paris['id']],
             )
+
+
+class AstrocartographyS4Tests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if not (DATA / 'catalog.sqlite').exists() or not (EPHE / 'sepl_18.se1').exists():
+            raise unittest.SkipTest('catálogo e efemérides locais não configurados')
+        cls.exact_chart = calculate_exact(datetime(1990, 7, 15, 10, 30), MACEIO, EPHE)
+
+    def app_client(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        path = Path(tmp.name)
+        (path / 'catalog.sqlite').symlink_to(DATA / 'catalog.sqlite')
+        (path / 'ephe').symlink_to(EPHE)
+        (path / 'maps').symlink_to(MAPS)
+        app = create_app(path)
+        app.testing = True
+        client = app.test_client()
+        initial = client.get('/')
+        token = re.search(rb'name="csrf" value="([^"]+)"', initial.data).group(1).decode()
+        return client, token, path
+
+    def create_case(self, client, token, **overrides):
+        place = next(
+            item
+            for item in search(DATA / 'catalog.sqlite', 'maceio')
+            if item['source'] == 'IBGE' and item['region'] == 'AL'
+        )
+        payload = {
+            'csrf': token,
+            'name': 'Pessoa Exportação',
+            'birth_date': '1990-07-15',
+            'birth_time': '10:30',
+            'location_id': place['id'],
+        }
+        response = client.post('/calcular', data={**payload, **overrides})
+        self.assertEqual(response.status_code, 302)
+        return response.location
+
+    def test_criteria_17_18_19_21_draft_preview_page_counts_and_export(self):
+        client, token, path = self.app_client()
+        url = self.create_case(client, token)
+        chart_id = int(url.rsplit('/', 1)[-1])
+
+        lisbon = next(item for item in client.get('/localidades?q=Lisboa').get_json() if item['country'] == 'Portugal')
+        tokyo = next(item for item in client.get('/localidades?q=Tokyo').get_json() if item['country'] == 'Japan')
+        sao_paulo = next(item for item in client.get('/localidades?q=Sao%20Paulo').get_json() if item['region'] == 'SP')
+
+        # 0 relocated cities -> 2 pages
+        draft0_resp = client.post(
+            f'/mapas/{chart_id}/astrocartografia/rascunho',
+            data={
+                'csrf': token,
+                'method': 'zodiacal',
+                'region': 'europe',
+                'bodies': ['sun', 'venus'],
+                'radius_km': '150',
+                'notes': 'Nota autoral sem relocação.',
+            },
+        )
+        self.assertEqual(draft0_resp.status_code, 302)
+        draft0_id = int(re.search(r'draft_id=(\d+)', draft0_resp.location).group(1))
+        draft_screen = client.get(draft0_resp.location).get_data(as_text=True)
+        self.assertIn(f'/astrocartografia/{draft0_id}/previa', draft_screen)
+        self.assertIn('Nota autoral sem relocação.', draft_screen)
+
+        preview0 = client.get(f'/astrocartografia/{draft0_id}/previa')
+        self.assertEqual(preview0.status_code, 200)
+        preview0_html = preview0.get_data(as_text=True)
+        self.assertIn('size: A4 landscape', preview0_html)
+        self.assertIn('Nota autoral sem relocação.', preview0_html)
+
+        # Page counts via WeasyPrint: 0 -> 2, 1 -> 3, 3 -> 5
+        store = Storage(path / 'atendimentos.sqlite')
+        saved_chart = store.get_chart(chart_id)
+        appointment = store.get_appointment(saved_chart['appointment_id'])
+        _, doc0 = render_astrocartography_pdf(
+            saved_chart['data'],
+            appointment,
+            store.get_astrocartography_draft(draft0_id)['data'],
+            MAPS,
+            DATA / 'catalog.sqlite',
+            EPHE,
+        )
+        self.assertEqual(len(doc0.pages), 2)
+
+        _, doc1 = render_astrocartography_pdf(
+            saved_chart['data'],
+            appointment,
+            {
+                'method': 'in_mundo',
+                'region': 'europe',
+                'bodies': ['sun', 'venus'],
+                'radius_km': 150,
+                'relocated_location_ids': [lisbon['id']],
+                'notes': 'Com 1 cidade.',
+            },
+            MAPS,
+            DATA / 'catalog.sqlite',
+            EPHE,
+        )
+        self.assertEqual(len(doc1.pages), 3)
+
+        draft3_resp = client.post(
+            f'/mapas/{chart_id}/astrocartografia/rascunho',
+            data={
+                'csrf': token,
+                'method': 'in_mundo',
+                'region': 'south_america',
+                'bodies': list(DEFAULT_BODIES),
+                'radius_km': '150',
+                'relocated_location_ids': [lisbon['id'], tokyo['id'], sao_paulo['id']],
+                'notes': 'Com 3 cidades relocadas.',
+            },
+        )
+        self.assertEqual(draft3_resp.status_code, 302)
+        draft3_id = int(re.search(r'draft_id=(\d+)', draft3_resp.location).group(1))
+        _, doc3 = render_astrocartography_pdf(
+            saved_chart['data'],
+            appointment,
+            store.get_astrocartography_draft(draft3_id)['data'],
+            MAPS,
+            DATA / 'catalog.sqlite',
+            EPHE,
+        )
+        self.assertEqual(len(doc3.pages), 5)
+
+        # Offline export via WeasyPrint + _safe_fetch
+        with patch('socket.socket.connect', side_effect=AssertionError('rede proibida')):
+            exported = client.post(f'/astrocartografia/{draft3_id}/exportar', data={'csrf': token})
+        self.assertEqual(exported.status_code, 302)
+        self.assertIn('/astrocartografia/pdfs/', exported.location)
+        pdf_resp = client.get(exported.location)
+        self.assertEqual(pdf_resp.status_code, 200)
+        self.assertEqual(pdf_resp.mimetype, 'application/pdf')
+        self.assertTrue(pdf_resp.data.startswith(b'%PDF-'))
+
+        with tempfile.NamedTemporaryFile(suffix='.pdf') as f:
+            f.write(pdf_resp.data)
+            f.flush()
+            info = subprocess.check_output(['pdfinfo', f.name], text=True)
+        self.assertRegex(info, r'Pages:\s+5')
+        self.assertRegex(info, r'Page size:\s+841\.89 x 595\.2\d+ pts \(A4\)')
+
+        # Export listed separately in Astrocartography, NOT in natal edit PDF list
+        astro_page = client.get(f'/mapas/{chart_id}/astrocartografia').get_data(as_text=True)
+        self.assertIn(exported.location, astro_page)
+        natal_page = client.get(f'/mapas/{chart_id}').get_data(as_text=True)
+        self.assertNotIn(exported.location, natal_page)
+
+        # Security checks: CSRF & non-local host
+        self.assertEqual(client.post(f'/astrocartografia/{draft3_id}/exportar', data={}).status_code, 403)
+        self.assertEqual(
+            client.get(f'/mapas/{chart_id}/astrocartografia', headers={'Host': 'evil.example'}).status_code,
+            403,
+        )
+
+    def test_criterion_20_historical_review_blocks_export(self):
+        client, token, _ = self.app_client()
+        url = self.create_case(client, token, birth_date='1960-01-01')
+        chart_id = int(url.rsplit('/', 1)[-1])
+
+        draft_resp = client.post(
+            f'/mapas/{chart_id}/astrocartografia/rascunho',
+            data={
+                'csrf': token,
+                'method': 'in_mundo',
+                'region': 'south_america',
+                'bodies': ['sun'],
+                'radius_km': '150',
+                'notes': 'Aguardando conferência histórica.',
+            },
+        )
+        self.assertEqual(draft_resp.status_code, 302)
+        draft_id = int(re.search(r'draft_id=(\d+)', draft_resp.location).group(1))
+        screen = client.get(draft_resp.location).get_data(as_text=True)
+        self.assertIn('conferência histórica', screen)
+        self.assertNotIn('>Exportar PDF</button>', screen)
+
+        blocked = client.post(f'/astrocartografia/{draft_id}/exportar', data={'csrf': token})
+        self.assertEqual(blocked.status_code, 400)
+        self.assertIn('Confirme o horário histórico', blocked.get_data(as_text=True))

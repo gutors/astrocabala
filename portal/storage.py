@@ -30,6 +30,14 @@ class Storage:
                     id INTEGER PRIMARY KEY, revision_id INTEGER NOT NULL REFERENCES revisions(id),
                     template_version TEXT NOT NULL, pdf BLOB NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS astrocartography_drafts (
+                    id INTEGER PRIMARY KEY, chart_id INTEGER NOT NULL REFERENCES charts(id),
+                    data TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS astrocartography_exports (
+                    id INTEGER PRIMARY KEY, draft_id INTEGER NOT NULL REFERENCES astrocartography_drafts(id),
+                    template_version TEXT NOT NULL, pdf BLOB NOT NULL
+                );
             """)
 
     @contextmanager
@@ -141,3 +149,73 @@ class Storage:
         if row is None:
             raise KeyError(export_id)
         return {"id": export_id, "revision_id": row[0], "template_version": row[1], "pdf": row[2]}
+
+    def save_astrocartography_draft(self, chart_id, data):
+        payload = self._json(data)
+        with self._connect() as db:
+            cursor = db.execute(
+                "INSERT INTO astrocartography_drafts(chart_id, data) VALUES (?, ?)",
+                (chart_id, payload),
+            )
+            return cursor.lastrowid
+
+    def get_astrocartography_draft(self, draft_id):
+        with self._connect() as db:
+            row = db.execute(
+                "SELECT chart_id, data FROM astrocartography_drafts WHERE id = ?",
+                (draft_id,),
+            ).fetchone()
+        if row is None:
+            raise KeyError(draft_id)
+        return {"id": draft_id, "chart_id": row[0], "data": json.loads(row[1])}
+
+    def latest_astrocartography_draft(self, chart_id):
+        with self._connect() as db:
+            row = db.execute(
+                "SELECT id FROM astrocartography_drafts WHERE chart_id = ? ORDER BY id DESC LIMIT 1",
+                (chart_id,),
+            ).fetchone()
+        return self.get_astrocartography_draft(row[0]) if row else None
+
+    def save_astrocartography_export(self, draft_id, template_version, pdf):
+        if not template_version or not isinstance(pdf, bytes) or not pdf.startswith(b"%PDF-"):
+            raise ValueError("PDF e versão do modelo são obrigatórios")
+        with self._connect() as db:
+            return db.execute(
+                "INSERT INTO astrocartography_exports(draft_id, template_version, pdf) VALUES (?, ?, ?)",
+                (draft_id, template_version, pdf),
+            ).lastrowid
+
+    def get_astrocartography_export(self, export_id):
+        with self._connect() as db:
+            row = db.execute(
+                "SELECT draft_id, template_version, pdf FROM astrocartography_exports WHERE id = ?",
+                (export_id,),
+            ).fetchone()
+        if row is None:
+            raise KeyError(export_id)
+        return {"id": export_id, "draft_id": row[0], "template_version": row[1], "pdf": row[2]}
+
+    def list_astrocartography_exports(self, appointment_id):
+        with self._connect() as db:
+            rows = db.execute(
+                """SELECT astrocartography_exports.id, astrocartography_exports.draft_id,
+                          astrocartography_exports.template_version, astrocartography_drafts.data
+                   FROM astrocartography_exports
+                   JOIN astrocartography_drafts ON astrocartography_drafts.id = astrocartography_exports.draft_id
+                   JOIN charts ON charts.id = astrocartography_drafts.chart_id
+                   WHERE charts.appointment_id = ?
+                   ORDER BY astrocartography_exports.id DESC""",
+                (appointment_id,),
+            ).fetchall()
+        results = []
+        for row in rows:
+            draft_data = json.loads(row[3])
+            results.append({
+                "id": row[0],
+                "draft_id": row[1],
+                "template_version": row[2],
+                "method": draft_data.get("method", "in_mundo"),
+                "region": draft_data.get("region", "south_america"),
+            })
+        return results

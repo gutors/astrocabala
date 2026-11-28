@@ -25,6 +25,7 @@ from portal.astrocartography import (
     validate_radius_km,
     validate_region,
 )
+from portal.astrocartography_pdf import export_astrocartography_pdf, render_astrocartography_pdf
 from portal.astrocartography_svg import render_map_svg
 from portal.domain import element_score, sign_for_longitude, tikun_for_sign
 from portal.locations import get_location, search
@@ -291,24 +292,51 @@ def create_app(data_dir=None):
                 400,
             )
 
-        method = request.args.get('method', 'in_mundo')
-        region = request.args.get('region', DEFAULT_REGION)
-        country = request.args.get('country', '').strip() or None
-        raw_radius = request.args.get('radius_km', str(DEFAULT_RADIUS_KM)).strip()
+        draft_id_param = request.args.get('draft_id', '').strip()
+        active_draft = None
+        if draft_id_param:
+            try:
+                active_draft = store.get_astrocartography_draft(int(draft_id_param))
+            except (ValueError, KeyError):
+                abort(404)
+            if active_draft['chart_id'] != chart_id:
+                abort(404)
+
+        draft_data = active_draft['data'] if active_draft else {}
+        use_draft_defaults = active_draft is not None and request.args.get('filter_applied') != '1'
+
+        method = draft_data.get('method', 'in_mundo') if use_draft_defaults else request.args.get('method', 'in_mundo')
+        region = draft_data.get('region', DEFAULT_REGION) if use_draft_defaults else request.args.get('region', DEFAULT_REGION)
+        country = (
+            (draft_data.get('country') or None)
+            if use_draft_defaults
+            else (request.args.get('country', '').strip() or None)
+        )
+        raw_radius = (
+            str(draft_data.get('radius_km', DEFAULT_RADIUS_KM))
+            if use_draft_defaults
+            else request.args.get('radius_km', str(DEFAULT_RADIUS_KM)).strip()
+        )
         inspect_location_id = request.args.get('inspect_location_id', '').strip() or None
         raw_bodies = request.args.getlist('bodies')
-        if request.args.get('filter_applied') == '1' or 'bodies' in request.args:
+        if use_draft_defaults:
+            selected_bodies = list(draft_data.get('bodies') or DEFAULT_BODIES)
+        elif request.args.get('filter_applied') == '1' or 'bodies' in request.args:
             selected_bodies = [item for item in raw_bodies if item]
         else:
             selected_bodies = list(DEFAULT_BODIES)
 
-        relocated_ids = [item.strip() for item in request.args.getlist('relocated_location_ids') if item.strip()]
+        if use_draft_defaults:
+            relocated_ids = list(draft_data.get('relocated_location_ids') or [])
+        else:
+            relocated_ids = [item.strip() for item in request.args.getlist('relocated_location_ids') if item.strip()]
         add_relocated_id = request.args.get('add_relocated_id', '').strip()
         if add_relocated_id and add_relocated_id not in relocated_ids:
             relocated_ids.append(add_relocated_id)
         remove_relocated_id = request.args.get('remove_relocated_id', '').strip()
         if remove_relocated_id:
             relocated_ids = [item for item in relocated_ids if item != remove_relocated_id]
+        notes = draft_data.get('notes', '') if active_draft else ''
 
         try:
             validate_region(region)
@@ -394,7 +422,109 @@ def create_app(data_dir=None):
             conventions=astro_data['conventions'],
             world_svg=world_svg,
             regional_svg=regional_svg,
+            draft_id=active_draft['id'] if active_draft else None,
+            notes=notes,
+            astro_exports=store.list_astrocartography_exports(saved['appointment_id']),
+            historical_review_required=bool(chart.get('birth', {}).get('historical_review_required')),
             error=request.args.get('error'),
+        )
+
+    @app.post('/mapas/<int:chart_id>/astrocartografia/rascunho')
+    def save_astrocartography_draft(chart_id):
+        try:
+            saved = store.get_chart(chart_id)
+        except KeyError:
+            abort(404)
+        chart = saved['data']
+        if chart.get('uncertainty'):
+            return 'A astrocartografia exige horário exato de nascimento.', 400
+
+        method = request.form.get('method', 'in_mundo')
+        region = request.form.get('region', DEFAULT_REGION)
+        bodies = [item for item in request.form.getlist('bodies') if item]
+        country = request.form.get('country', '').strip()
+        notes = request.form.get('notes', '')
+        raw_radius = request.form.get('radius_km', str(DEFAULT_RADIUS_KM)).strip()
+        relocated_ids = [item.strip() for item in request.form.getlist('relocated_location_ids') if item.strip()]
+
+        try:
+            validate_region(region)
+            try:
+                radius_km = int(raw_radius)
+            except ValueError as exc:
+                raise ValueError('O raio em km deve ser um número inteiro') from exc
+            validate_radius_km(radius_km)
+            calculate_astrocartography(chart, root / 'ephe', method=method, bodies=bodies)
+            relocated_locations = resolve_relocated_locations(root / 'catalog.sqlite', relocated_ids)
+            draft_payload = {
+                'method': method,
+                'region': region,
+                'bodies': bodies,
+                'radius_km': radius_km,
+                'country': country,
+                'relocated_location_ids': [loc['id'] for loc in relocated_locations],
+                'notes': notes,
+            }
+            draft_id = store.save_astrocartography_draft(chart_id, draft_payload)
+        except (ValueError, EphemerisError) as exc:
+            return str(exc), 400
+
+        return redirect(url_for('astrocartography', chart_id=chart_id, draft_id=draft_id))
+
+    @app.get('/astrocartografia/<int:draft_id>/previa')
+    def preview_astrocartography(draft_id):
+        try:
+            draft = store.get_astrocartography_draft(draft_id)
+            saved = store.get_chart(draft['chart_id'])
+            appointment = store.get_appointment(saved['appointment_id'])
+        except KeyError:
+            abort(404)
+        try:
+            html, _ = render_astrocartography_pdf(
+                saved['data'],
+                appointment,
+                draft['data'],
+                root / 'maps',
+                root / 'catalog.sqlite',
+                root / 'ephe',
+            )
+            return html
+        except (ValueError, EphemerisError, FileNotFoundError) as exc:
+            return str(exc), 400
+
+    @app.post('/astrocartografia/<int:draft_id>/exportar')
+    def export_astrocartography(draft_id):
+        try:
+            draft = store.get_astrocartography_draft(draft_id)
+            saved = store.get_chart(draft['chart_id'])
+            appointment = store.get_appointment(saved['appointment_id'])
+        except KeyError:
+            abort(404)
+        try:
+            pdf = export_astrocartography_pdf(
+                saved['data'],
+                appointment,
+                draft['data'],
+                root / 'maps',
+                root / 'catalog.sqlite',
+                root / 'ephe',
+            )
+            export_id = store.save_astrocartography_export(draft_id, '1', pdf)
+            return redirect(url_for('download_astrocartography', export_id=export_id))
+        except (ValueError, EphemerisError, FileNotFoundError) as exc:
+            return str(exc), 400
+
+    @app.get('/astrocartografia/pdfs/<int:export_id>')
+    def download_astrocartography(export_id):
+        try:
+            pdf = store.get_astrocartography_export(export_id)['pdf']
+        except KeyError:
+            abort(404)
+        return send_file(
+            BytesIO(pdf),
+            mimetype='application/pdf',
+            as_attachment=True,
+            download_name=f'astrocartografia-{export_id}.pdf',
         )
 
     return app
