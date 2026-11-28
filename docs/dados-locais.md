@@ -8,6 +8,14 @@ Fontes usadas pelo importador:
 - [Lista de municípios do IBGE](https://servicodados.ibge.gov.br/api/v1/localidades/municipios) e [Divisão Territorial Brasileira 2025](https://geoftp.ibge.gov.br/organizacao_do_territorio/estrutura_territorial/divisao_territorial/2025/DTB_2025.zip).
 - [GeoNames, arquivos allCountries.zip, countryInfo.txt e admin1CodesASCII.txt](https://download.geonames.org/export/dump/). Dados GeoNames são disponibilizados sob [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); a atribuição ao GeoNames deve acompanhar as distribuições que os utilizem.
 - Limites geográficos dos fusos: `timezonefinder` 8.1.0. Regras de horário: `tzdata` 2025.2. O fuso obtido por coordenadas é uma sugestão e pode exigir revisão histórica.
+- Mapas vetoriais offline (Astrocartografia): [Natural Earth 110m e 50m Admin 0 Countries](https://www.naturalearthdata.com/) (`ne_110m_admin_0_countries.geojson` e `ne_50m_admin_0_countries.geojson`, Domínio Público / CC0). Gerar os JSONs simplificados em `data/maps/` com:
+
+```sh
+.venv/bin/python scripts/build_maps.py \
+  --input-110m data/sources/ne_110m_admin_0_countries.geojson \
+  --input-50m data/sources/ne_50m_admin_0_countries.geojson \
+  --output-dir data/maps
+```
 
 Depois de instalar `requirements.txt`, extrair o GeoPackage do IBGE e obter os arquivos acima, gerar o índice:
 

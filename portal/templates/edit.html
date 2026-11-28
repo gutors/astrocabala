@@ -10,6 +10,7 @@
 <h2>Tikun</h2><label>Texto para o relatório<textarea name="tikun">{{ revision.tikun }}</textarea></label><h2>Leitura autoral</h2><label>Pergunta<textarea name="question">{{ revision.question }}</textarea></label><label>Sua resposta<textarea name="answer">{{ revision.answer }}</textarea></label>
 <div class="actions"><button>Revisar relatório</button><a href="/">Voltar aos atendimentos</a></div></form>
 <aside class="panel"><h2>Mapa calculado</h2><p>UTC: {% if chart.utc %}{{ chart.utc }}{% else %}{{ chart.utc_window.start }} a {{ chart.utc_window.end_exclusive }}{% endif %}<br>Fuso: {{ chart.birth.timezone }}</p>{% for warning in chart.warnings %}<p class="warning">{{ warning }}</p>{% endfor %}
+{% if chart.uncertainty %}<p class="warning">A astrocartografia exige horário exato de nascimento.</p>{% else %}<p><a class="button secondary" href="/mapas/{{ chart_id }}/astrocartografia">Astrocartografia</a></p>{% endif %}
 {% if chart.uncertainty %}<p class="hint">Posições avaliadas a cada minuto; signos próximos de uma transição permanecem pendentes.</p>{% endif %}
 <h2>Posições</h2>{% for label,sign,minutes,retrograde,span in positions %}<div>{{ label }}: {{ sign }}{% if minutes is not none %} {{ minutes // 60 }}°{{ '%02d'|format(minutes % 60) }}′{% endif %}{% if retrograde %} ℞{% endif %}{% if span %}<br><small>{{ span }}</small>{% endif %}</div>{% endfor %}
 {% if house_ranges %}<h2>Variação das cúspides</h2>{% for span in house_ranges %}<div>Casa {{ loop.index }}: {{ span }}</div>{% endfor %}{% endif %}

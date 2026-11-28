@@ -8,6 +8,14 @@ import json
 from flask import Flask, abort, jsonify, redirect, render_template, request, send_file, session, url_for
 from io import BytesIO
 
+from portal.astrocartography import (
+    ALL_BODIES,
+    BODY_LABELS,
+    DEFAULT_BODIES,
+    METHOD_DESCRIPTIONS,
+    calculate_astrocartography,
+)
+from portal.astrocartography_svg import render_map_svg
 from portal.domain import element_score, sign_for_longitude, tikun_for_sign
 from portal.locations import get_location, search
 from portal.pdf import PageLimitError, export_revision, render_revision
@@ -244,6 +252,73 @@ def create_app(data_dir=None):
         except KeyError:
             abort(404)
         return send_file(BytesIO(pdf), mimetype='application/pdf', as_attachment=True, download_name=f'relatorio-{export_id}.pdf')
+
+    @app.get('/mapas/<int:chart_id>/astrocartografia')
+    def astrocartography(chart_id):
+        try:
+            saved = store.get_chart(chart_id)
+            appointment = store.get_appointment(saved['appointment_id'])
+        except KeyError:
+            abort(404)
+        chart = saved['data']
+        if chart.get('uncertainty'):
+            return (
+                render_template(
+                    'edit.html',
+                    chart=chart,
+                    chart_id=chart_id,
+                    appointment=appointment,
+                    revision={'comments': [], 'tikun': '', 'question': appointment.get('question', ''), 'answer': ''},
+                    version=0,
+                    points=available_blocks(chart),
+                    positions=[],
+                    house_ranges=[],
+                    scores=element_score({key: value['sign'] for key, value in chart['points'].items() if value}),
+                    pending_labels=[],
+                    exports=store.list_exports(saved['appointment_id']),
+                    error='A astrocartografia exige horário exato de nascimento.',
+                ),
+                400,
+            )
+
+        method = request.args.get('method', 'in_mundo')
+        raw_bodies = request.args.getlist('bodies')
+        if request.args.get('filter_applied') == '1' or 'bodies' in request.args:
+            selected_bodies = [item for item in raw_bodies if item]
+        else:
+            selected_bodies = list(DEFAULT_BODIES)
+
+        try:
+            astro_data = calculate_astrocartography(
+                chart,
+                root / 'ephe',
+                method=method,
+                bodies=selected_bodies,
+            )
+            birth_loc = chart.get('birth', {}).get('location')
+            world_svg = render_map_svg(
+                astro_data,
+                root / 'maps',
+                scale='110m',
+                birth_point=birth_loc,
+            )
+        except (ValueError, EphemerisError, FileNotFoundError) as exc:
+            return str(exc), 400
+
+        return render_template(
+            'astrocartography.html',
+            chart=chart,
+            chart_id=chart_id,
+            appointment=appointment,
+            method=method,
+            method_descriptions=METHOD_DESCRIPTIONS,
+            all_bodies=ALL_BODIES,
+            body_labels=BODY_LABELS,
+            selected_bodies=selected_bodies,
+            conventions=astro_data['conventions'],
+            world_svg=world_svg,
+            error=request.args.get('error'),
+        )
 
     return app
 

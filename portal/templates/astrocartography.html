@@ -1,0 +1,65 @@
+{% extends 'base.html' %}
+{% block body %}
+<div class="actions" style="margin-top:0;margin-bottom:16px">
+  <a class="button secondary" href="/mapas/{{ chart_id }}">Voltar ao mapa natal</a>
+  <a href="/">Atendimentos</a>
+</div>
+
+<h1>Astrocartografia de {{ appointment.name }}</h1>
+<p class="lead">{{ appointment.birth_label }} · {{ appointment.location_label }}</p>
+
+{% if error %}
+<p class="error" role="alert">{{ error }}</p>
+{% endif %}
+
+<section class="panel" style="margin-bottom:24px">
+  <form method="get" action="/mapas/{{ chart_id }}/astrocartografia">
+    <input type="hidden" name="filter_applied" value="1">
+    <div class="grid">
+      <div>
+        <h2>Método de projeção</h2>
+        {% for key, info in method_descriptions.items() %}
+        <div class="point" style="border-top:0;padding:8px 0">
+          <label>
+            <input type="radio" name="method" value="{{ key }}" {% if method == key %}checked{% endif %}>
+            {{ info.label }}
+          </label>
+          <p class="hint" style="margin:4px 0 0 24px;font-size:0.9rem">{{ info.summary }}</p>
+        </div>
+        {% endfor %}
+      </div>
+      <div>
+        <h2>Astros no mapa</h2>
+        <p class="hint">Os 10 planetas vêm marcados por padrão; os nodos lunares são opcionais.</p>
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px">
+          {% for body_key in all_bodies %}
+          <label style="font-weight:500">
+            <input type="checkbox" name="bodies" value="{{ body_key }}" {% if body_key in selected_bodies %}checked{% endif %}>
+            {{ body_labels[body_key] }}
+          </label>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+    <div class="actions">
+      <button type="submit">Atualizar mapa</button>
+    </div>
+  </form>
+</section>
+
+<section class="panel">
+  <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:12px">
+    <h2>Mapa-múndi astrocartográfico</h2>
+    <p class="hint">
+      Convenções: método <code>{{ conventions.method }}</code> · zodíaco {{ conventions.zodiac }} · nodo {{ conventions.node }} · posições {{ conventions.positions }}
+    </p>
+  </div>
+  <div style="margin-top:12px">
+    {{ world_svg | safe }}
+  </div>
+  <p class="hint" style="margin-top:10px">
+    Linhas: <strong>MC</strong> (Meio do Céu, sólida), <strong>IC</strong> (Fundo do Céu, tracejada),
+    <strong>ASC</strong> (Ascendente, sólida), <strong>DSC</strong> (Descendente, pontilhada).
+  </p>
+</section>
+{% endblock %}
