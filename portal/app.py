@@ -14,11 +14,14 @@ from portal.astrocartography import (
     DEFAULT_BODIES,
     DEFAULT_RADIUS_KM,
     DEFAULT_REGION,
+    MAX_RELOCATED_CITIES,
     METHOD_DESCRIPTIONS,
     REGIONS,
     calculate_astrocartography,
+    calculate_relocated_chart,
     find_nearby_cities,
     inspect_city_lines,
+    resolve_relocated_locations,
     validate_radius_km,
     validate_region,
 )
@@ -299,6 +302,14 @@ def create_app(data_dir=None):
         else:
             selected_bodies = list(DEFAULT_BODIES)
 
+        relocated_ids = [item.strip() for item in request.args.getlist('relocated_location_ids') if item.strip()]
+        add_relocated_id = request.args.get('add_relocated_id', '').strip()
+        if add_relocated_id and add_relocated_id not in relocated_ids:
+            relocated_ids.append(add_relocated_id)
+        remove_relocated_id = request.args.get('remove_relocated_id', '').strip()
+        if remove_relocated_id:
+            relocated_ids = [item for item in relocated_ids if item != remove_relocated_id]
+
         try:
             validate_region(region)
             try:
@@ -306,6 +317,9 @@ def create_app(data_dir=None):
             except ValueError as exc:
                 raise ValueError('O raio em km deve ser um número inteiro') from exc
             validate_radius_km(radius_km)
+
+            relocated_locations = resolve_relocated_locations(root / 'catalog.sqlite', relocated_ids)
+            relocated_ids = [loc['id'] for loc in relocated_locations]
 
             astro_data = calculate_astrocartography(
                 chart,
@@ -319,6 +333,7 @@ def create_app(data_dir=None):
                 root / 'maps',
                 scale='110m',
                 birth_point=birth_loc,
+                relocated_points=relocated_locations,
                 clip_id='map-clip-world',
             )
             regional_svg = render_map_svg(
@@ -329,6 +344,7 @@ def create_app(data_dir=None):
                 width=760,
                 height=440,
                 birth_point=birth_loc,
+                relocated_points=relocated_locations,
                 title=f"Recorte regional · {REGIONS[region]['label']}",
                 clip_id='map-clip-region',
             )
@@ -348,6 +364,10 @@ def create_app(data_dir=None):
                     'location': inspected_loc,
                     'lines': inspect_city_lines(astro_data, inspected_loc, limit=10),
                 }
+            relocated_charts = [
+                calculate_relocated_chart(chart, loc, root / 'ephe', astro_data)
+                for loc in relocated_locations
+            ]
         except (ValueError, EphemerisError, FileNotFoundError) as exc:
             return str(exc), 400
 
@@ -368,6 +388,9 @@ def create_app(data_dir=None):
             inspect_location_id=inspect_location_id or '',
             inspected_city=inspected_city,
             nearby_cities=nearby_cities,
+            relocated_ids=relocated_ids,
+            relocated_charts=relocated_charts,
+            max_relocated_cities=MAX_RELOCATED_CITIES,
             conventions=astro_data['conventions'],
             world_svg=world_svg,
             regional_svg=regional_svg,

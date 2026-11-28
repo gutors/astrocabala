@@ -13,12 +13,14 @@ from portal.astrocartography import (
     DEFAULT_BODIES,
     REGIONS,
     calculate_astrocartography,
+    calculate_relocated_chart,
     find_nearby_cities,
     inspect_city_lines,
     normalize_longitude,
+    resolve_relocated_locations,
 )
 from portal.astrocartography_svg import render_map_svg
-from portal.locations import search
+from portal.locations import get_location, search
 from portal.service import calculate_exact
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -289,3 +291,119 @@ class AstrocartographyS2Tests(unittest.TestCase):
             client.get(f'{url}/astrocartografia?inspect_location_id=nonexistent-city-id').status_code,
             400,
         )
+
+
+class AstrocartographyS3Tests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if not (DATA / 'catalog.sqlite').exists() or not (EPHE / 'sepl_18.se1').exists():
+            raise unittest.SkipTest('catálogo e efemérides locais não configurados')
+        cls.exact_chart = calculate_exact(datetime(1990, 7, 15, 10, 30), MACEIO, EPHE)
+
+    def app_client(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        path = Path(tmp.name)
+        (path / 'catalog.sqlite').symlink_to(DATA / 'catalog.sqlite')
+        (path / 'ephe').symlink_to(EPHE)
+        (path / 'maps').symlink_to(MAPS)
+        app = create_app(path)
+        app.testing = True
+        client = app.test_client()
+        initial = client.get('/')
+        token = re.search(rb'name="csrf" value="([^"]+)"', initial.data).group(1).decode()
+        return client, token
+
+    def create_case(self, client, token):
+        place = next(
+            item
+            for item in search(DATA / 'catalog.sqlite', 'maceio')
+            if item['source'] == 'IBGE' and item['region'] == 'AL'
+        )
+        response = client.post(
+            '/calcular',
+            data={
+                'csrf': token,
+                'name': 'Pessoa Relocada',
+                'birth_date': '1990-07-15',
+                'birth_time': '10:30',
+                'location_id': place['id'],
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        return response.location
+
+    def test_criterion_13_relocated_lisbon_angles_and_planet_signs(self):
+        lisbon = next(
+            item
+            for item in search(DATA / 'catalog.sqlite', 'Lisboa')
+            if item['country'] == 'Portugal'
+        )
+        astro_data = calculate_astrocartography(self.exact_chart, EPHE, bodies=DEFAULT_BODIES)
+        relocated = calculate_relocated_chart(self.exact_chart, lisbon, EPHE, astro_data)
+
+        self.assertTrue(relocated['ascendant_label'].startswith('Libra 29°'))
+        self.assertTrue(relocated['midheaven_label'].startswith('Leão 04°'))
+        self.assertEqual(len(relocated['houses_formatted']), 12)
+        self.assertTrue(relocated['nearest_lines'])
+        self.assertIn('<svg', relocated['wheel_svg'])
+        for body in DEFAULT_BODIES:
+            self.assertEqual(
+                relocated['chart']['points'][body]['sign'],
+                self.exact_chart['points'][body]['sign'],
+            )
+
+    def test_criteria_14_15_16_add_remove_limit_invalid_and_svg_labels(self):
+        client, token = self.app_client()
+        url = self.create_case(client, token)
+        natal_before = client.get(url).get_data(as_text=True)
+
+        lisbon = next(item for item in client.get('/localidades?q=Lisboa').get_json() if item['country'] == 'Portugal')
+        tokyo = next(item for item in client.get('/localidades?q=Tokyo').get_json() if item['country'] == 'Japan')
+        sao_paulo = next(item for item in client.get('/localidades?q=Sao%20Paulo').get_json() if item['region'] == 'SP')
+        paris = next(item for item in client.get('/localidades?q=Paris').get_json() if item['country'] == 'France')
+
+        added = client.get(f'{url}/astrocartografia?region=europe&add_relocated_id={lisbon["id"]}')
+        self.assertEqual(added.status_code, 200)
+        added_html = added.get_data(as_text=True)
+        self.assertIn('Libra 29°', added_html)
+        self.assertIn('Leão 04°', added_html)
+
+        lisbon_canonical = get_location(DATA / 'catalog.sqlite', lisbon['id'])['name']
+        world_section = added_html.split('Mapa-múndi astrocartográfico', 1)[1].split('Recorte regional', 1)[0]
+        regional_section = added_html.split('Recorte regional', 1)[1].split('Radar de cidades', 1)[0]
+        self.assertIn('class="relocated-marker"', world_section)
+        self.assertIn(lisbon_canonical, world_section)
+        self.assertIn('class="relocated-marker"', regional_section)
+        self.assertIn(lisbon_canonical, regional_section)
+
+        removed = client.get(
+            f'{url}/astrocartografia?region=europe&relocated_location_ids={lisbon["id"]}&remove_relocated_id={lisbon["id"]}'
+        )
+        self.assertEqual(removed.status_code, 200)
+        self.assertIn('Nenhuma cidade relocada selecionada', removed.get_data(as_text=True))
+        self.assertEqual(client.get(url).get_data(as_text=True), natal_before)
+
+        three_ok = client.get(
+            f'{url}/astrocartografia?relocated_location_ids={lisbon["id"]}'
+            f'&relocated_location_ids={tokyo["id"]}&relocated_location_ids={sao_paulo["id"]}'
+        )
+        self.assertEqual(three_ok.status_code, 200)
+
+        four_bad = client.get(
+            f'{url}/astrocartografia?relocated_location_ids={lisbon["id"]}'
+            f'&relocated_location_ids={tokyo["id"]}&relocated_location_ids={sao_paulo["id"]}'
+            f'&relocated_location_ids={paris["id"]}'
+        )
+        self.assertEqual(four_bad.status_code, 400)
+        self.assertIn('máximo 3', four_bad.get_data(as_text=True))
+
+        nonexistent = client.get(f'{url}/astrocartografia?relocated_location_ids=missing-city-999')
+        self.assertEqual(nonexistent.status_code, 400)
+        self.assertIn('Localidade não encontrada', nonexistent.get_data(as_text=True))
+
+        with self.assertRaises(ValueError):
+            resolve_relocated_locations(
+                DATA / 'catalog.sqlite',
+                [lisbon['id'], tokyo['id'], sao_paulo['id'], paris['id']],
+            )

@@ -63,6 +63,9 @@
     {% if inspect_location_id %}
     <input type="hidden" name="inspect_location_id" value="{{ inspect_location_id }}">
     {% endif %}
+    {% for rel_id in relocated_ids %}
+    <input type="hidden" name="relocated_location_ids" value="{{ rel_id }}">
+    {% endfor %}
     <div class="actions">
       <button type="submit">Atualizar mapa e radar</button>
     </div>
@@ -136,6 +139,9 @@
     {% for body_key in selected_bodies %}
     <input type="hidden" name="bodies" value="{{ body_key }}">
     {% endfor %}
+    {% for rel_id in relocated_ids %}
+    <input type="hidden" name="relocated_location_ids" value="{{ rel_id }}">
+    {% endfor %}
     <div class="grid">
       <label>Buscar cidade ou localidade
         <input id="inspect-search" autocomplete="off" placeholder="Digite pelo menos duas letras">
@@ -174,25 +180,130 @@
   {% endif %}
 </section>
 
+<section class="panel" style="margin-top:24px">
+  <h2>Mapas relocados (até {{ max_relocated_cities }} cidades)</h2>
+  <p class="hint">
+    Compare o mesmo instante UTC do nascimento calculado para cidades de interesse. O mapa natal original permanece intacto.
+  </p>
+
+  {% if relocated_ids | length < max_relocated_cities %}
+  <form method="get" action="/mapas/{{ chart_id }}/astrocartografia" style="margin-bottom:20px">
+    <input type="hidden" name="filter_applied" value="1">
+    <input type="hidden" name="method" value="{{ method }}">
+    <input type="hidden" name="region" value="{{ region }}">
+    <input type="hidden" name="radius_km" value="{{ radius_km }}">
+    {% if country %}<input type="hidden" name="country" value="{{ country }}">{% endif %}
+    {% if inspect_location_id %}<input type="hidden" name="inspect_location_id" value="{{ inspect_location_id }}">{% endif %}
+    {% for body_key in selected_bodies %}
+    <input type="hidden" name="bodies" value="{{ body_key }}">
+    {% endfor %}
+    {% for rel_id in relocated_ids %}
+    <input type="hidden" name="relocated_location_ids" value="{{ rel_id }}">
+    {% endfor %}
+    <div class="grid">
+      <label>Buscar cidade para relocação
+        <input id="relocated-search" autocomplete="off" placeholder="Digite pelo menos duas letras">
+      </label>
+      <label>Selecionar cidade
+        <select name="add_relocated_id" id="relocated-select" required>
+          <option value="">Busque e selecione uma cidade</option>
+        </select>
+      </label>
+    </div>
+    <div class="actions">
+      <button type="submit">Adicionar cidade relocada</button>
+    </div>
+  </form>
+  {% else %}
+  <p class="warning">Limite de {{ max_relocated_cities }} cidades relocadas atingido. Remova uma cidade abaixo para trocar.</p>
+  {% endif %}
+
+  {% for item in relocated_charts %}
+  <article style="border-top:2px solid var(--line);padding-top:18px;margin-top:18px">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
+      <h3>
+        {{ item.location.name }}{% if item.location.region %}, {{ item.location.region }}{% endif %}{% if item.location.country %} · {{ item.location.country }}{% endif %}
+      </h3>
+      <form method="get" action="/mapas/{{ chart_id }}/astrocartografia" style="margin:0">
+        <input type="hidden" name="filter_applied" value="1">
+        <input type="hidden" name="method" value="{{ method }}">
+        <input type="hidden" name="region" value="{{ region }}">
+        <input type="hidden" name="radius_km" value="{{ radius_km }}">
+        {% if country %}<input type="hidden" name="country" value="{{ country }}">{% endif %}
+        {% if inspect_location_id %}<input type="hidden" name="inspect_location_id" value="{{ inspect_location_id }}">{% endif %}
+        {% for body_key in selected_bodies %}
+        <input type="hidden" name="bodies" value="{{ body_key }}">
+        {% endfor %}
+        {% for rel_id in relocated_ids %}
+        {% if rel_id != item.location.id %}
+        <input type="hidden" name="relocated_location_ids" value="{{ rel_id }}">
+        {% endif %}
+        {% endfor %}
+        <button type="submit" class="secondary">Remover cidade</button>
+      </form>
+    </div>
+
+    <div class="layout" style="margin-top:14px">
+      <div>
+        <div style="max-width:440px">
+          {{ item.wheel_svg | safe }}
+        </div>
+      </div>
+      <div>
+        <p>
+          <strong>Ascendente relocado:</strong> {{ item.ascendant_label }}<br>
+          <strong>Meio do Céu relocado:</strong> {{ item.midheaven_label }}
+        </p>
+        <h4>Linhas mais próximas</h4>
+        <ul>
+          {% for line in item.nearest_lines %}
+          <li>{{ line.line_label }} — {{ '%.1f'|format(line.distance_km) }} km</li>
+          {% endfor %}
+        </ul>
+        <h4>Posições e casas</h4>
+        <div class="grid" style="gap:6px 14px;font-size:0.92rem">
+          <div>
+            {% for pos in item.positions %}
+            <div><strong>{{ pos.label }}:</strong> {{ pos.formatted }}</div>
+            {% endfor %}
+          </div>
+          <div>
+            {% for cusp in item.houses_formatted %}
+            <div><strong>Casa {{ loop.index }}:</strong> {{ cusp }}</div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </article>
+  {% else %}
+  <p class="hint">Nenhuma cidade relocada selecionada.</p>
+  {% endfor %}
+</section>
+
 <script>
 (function () {
-  const input = document.getElementById('inspect-search');
-  const select = document.getElementById('inspect-select');
-  if (!input || !select) return;
-  let serial = 0;
-  input.addEventListener('input', async () => {
-    const current = ++serial;
-    select.replaceChildren(new Option('Busque e selecione uma cidade', ''));
-    if (input.value.trim().length < 2) return;
-    const response = await fetch('/localidades?q=' + encodeURIComponent(input.value));
-    if (!response.ok || current !== serial) return;
-    for (const row of await response.json()) {
-      const label = [row.name, row.municipality && row.municipality !== row.name ? row.municipality : '', row.region, row.country]
-        .filter(Boolean)
-        .join(' · ');
-      select.add(new Option(label, row.id));
-    }
-  });
+  function bindLocationSearch(inputId, selectId) {
+    const input = document.getElementById(inputId);
+    const select = document.getElementById(selectId);
+    if (!input || !select) return;
+    let serial = 0;
+    input.addEventListener('input', async () => {
+      const current = ++serial;
+      select.replaceChildren(new Option('Busque e selecione uma cidade', ''));
+      if (input.value.trim().length < 2) return;
+      const response = await fetch('/localidades?q=' + encodeURIComponent(input.value));
+      if (!response.ok || current !== serial) return;
+      for (const row of await response.json()) {
+        const label = [row.name, row.municipality && row.municipality !== row.name ? row.municipality : '', row.region, row.country]
+          .filter(Boolean)
+          .join(' · ');
+        select.add(new Option(label, row.id));
+      }
+    });
+  }
+  bindLocationSearch('inspect-search', 'inspect-select');
+  bindLocationSearch('relocated-search', 'relocated-select');
 })();
 </script>
 {% endblock %}

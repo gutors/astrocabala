@@ -1,10 +1,16 @@
 """Motor de cálculo astrocartográfico offline (In Mundo e Zodiacal) via Swiss Ephemeris."""
 
+import json
 import math
 from datetime import datetime, timezone
+from functools import lru_cache
+from pathlib import Path
 
-from portal.locations import list_cities_by_population
-from portal.natal import EphemerisError
+from portal.domain import sign_for_longitude
+from portal.locations import get_location, list_cities_by_population
+from portal.natal import EphemerisError, calculate_instant
+from portal.report import POINT_LABELS
+from portal.wheel import wheel_svg
 
 DEFAULT_BODIES = (
     'sun',
@@ -80,6 +86,23 @@ EARTH_RADIUS_KM = 6371.0
 DEFAULT_RADIUS_KM = 150
 MIN_RADIUS_KM = 10
 MAX_RADIUS_KM = 1000
+MAX_RELOCATED_CITIES = 3
+
+
+@lru_cache(maxsize=1)
+def _sign_names_pt():
+    path = Path(__file__).resolve().parent.parent / 'signs_dictionary.json'
+    data = json.loads(path.read_text(encoding='utf-8'))
+    return {item['id']: item['sign_name_pt'] for item in data['signs']}
+
+
+def format_degree_pt(longitude):
+    """Formata longitude eclíptica em signo em português, grau e minuto."""
+    lon = longitude % 360.0
+    sign_id = sign_for_longitude(lon)
+    sign_name = _sign_names_pt()[sign_id]
+    minutes = min(1799, int((lon % 30.0) * 60 + 0.5))
+    return f'{sign_name} {minutes // 60:02d}°{minutes % 60:02d}′'
 
 
 def normalize_longitude(lon):
@@ -360,3 +383,58 @@ def find_nearby_cities(astro_data, catalog_path, *, radius_km=DEFAULT_RADIUS_KM,
     for item in results:
         item.pop('_raw_distance', None)
     return results
+
+
+def resolve_relocated_locations(catalog_path, location_ids):
+    """Valida e carrega até MAX_RELOCATED_CITIES localidades do catálogo offline."""
+    cleaned = [str(item).strip() for item in (location_ids or []) if str(item).strip()]
+    if len(cleaned) > MAX_RELOCATED_CITIES:
+        raise ValueError(f'É possível comparar no máximo {MAX_RELOCATED_CITIES} cidades relocadas')
+    unique_ids = list(dict.fromkeys(cleaned))
+    locations = []
+    for loc_id in unique_ids:
+        try:
+            locations.append(get_location(catalog_path, loc_id))
+        except KeyError as exc:
+            raise ValueError(f'Localidade não encontrada: {loc_id}') from exc
+    return locations
+
+
+def calculate_relocated_chart(chart, location, ephemeris_path, astro_data=None, *, swiss=None, include_svg=True):
+    """Calcula o mapa relocado mantendo o instante UTC do nascimento e usando as coordenadas da cidade."""
+    if chart.get('uncertainty') or not chart.get('utc'):
+        raise ValueError('O mapa relocado exige horário exato de nascimento')
+    utc = datetime.fromisoformat(chart['utc'])
+    relocated = calculate_instant(
+        utc,
+        float(location['latitude']),
+        float(location['longitude']),
+        ephemeris_path,
+        swiss=swiss,
+    )
+    points = relocated['points']
+    asc = points.get('ascendant')
+    mc = points.get('midheaven')
+    positions = []
+    for key, _, label in POINT_LABELS:
+        point = points.get(key)
+        if not point:
+            continue
+        positions.append({
+            'key': key,
+            'label': label,
+            'sign': point['sign'],
+            'formatted': format_degree_pt(point['longitude']) + (' ℞' if point.get('retrograde') else ''),
+        })
+    houses_formatted = [format_degree_pt(cusp) for cusp in (relocated.get('houses') or [])]
+    nearest = inspect_city_lines(astro_data, location, limit=6) if astro_data else []
+    return {
+        'location': location,
+        'chart': relocated,
+        'ascendant_label': format_degree_pt(asc['longitude']) if asc else 'Indisponível',
+        'midheaven_label': format_degree_pt(mc['longitude']) if mc else 'Indisponível',
+        'positions': positions,
+        'houses_formatted': houses_formatted,
+        'nearest_lines': nearest,
+        'wheel_svg': wheel_svg(relocated) if include_svg else None,
+    }
