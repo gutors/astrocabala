@@ -2,8 +2,8 @@
 
 **Approved**: 2026-11-27 - user: "aprovo o plano. Pode seguir com implementacao."
 **Settled mid-build:** none
-**Review:**
-**Fix pass:**
+**Review:** sent at deb7d2e
+**Fix pass:** done - populated Brazilian IBGE seat populations from GeoNames BR data, scoped city radar to the active region bbox (unless country is set), documented world_50m -> world_110m fallback, deduplicated selected bodies, fixed high-latitude segment pre-filtering, and preserved full edit context on uncertain-chart 400 fallback
 
 ## Problem
 

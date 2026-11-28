@@ -165,7 +165,7 @@ def calculate_astrocartography(chart, ephemeris_path, *, method='in_mundo', bodi
     if bodies is None:
         selected_bodies = list(DEFAULT_BODIES)
     else:
-        selected_bodies = [item for item in bodies if item]
+        selected_bodies = list(dict.fromkeys(item for item in bodies if item))
     if not selected_bodies:
         raise ValueError('Selecione ao menos um astro para exibir no mapa')
     unknown = [item for item in selected_bodies if item not in ALL_BODIES]
@@ -318,10 +318,37 @@ def inspect_city_lines(astro_data, location, *, limit=10):
     return matches[:limit] if limit else matches
 
 
-def find_nearby_cities(astro_data, catalog_path, *, radius_km=DEFAULT_RADIUS_KM, min_population=100000, country=None):
+def _lon_within_segment_margin(clon, lon1, lon2, margin):
+    if abs(lon2 - lon1) <= 180.0:
+        lo, hi = min(lon1, lon2), max(lon1, lon2)
+        if lo - margin <= clon <= hi + margin:
+            return True
+        if clon + 360.0 <= hi + margin or clon - 360.0 >= lo - margin:
+            return True
+        return False
+    return abs(normalize_longitude(clon - lon1)) <= margin or abs(normalize_longitude(clon - lon2)) <= margin
+
+
+def find_nearby_cities(
+    astro_data,
+    catalog_path,
+    *,
+    radius_km=DEFAULT_RADIUS_KM,
+    min_population=100000,
+    country=None,
+    bbox=None,
+):
     """Encontra cidades do catálogo dentro de radius_km das linhas ativas, ordenadas por distância."""
     validate_radius_km(radius_km)
     cities = list_cities_by_population(catalog_path, min_population=min_population, country=country)
+    if bbox is not None:
+        lon_min, lon_max, lat_min, lat_max = bbox
+        cities = [
+            city
+            for city in cities
+            if lon_min <= float(city['longitude']) <= lon_max
+            and lat_min <= float(city['latitude']) <= lat_max
+        ]
     lines = astro_data.get('lines', [])
     deg_lat_margin = radius_km / 111.0 + 1.5
 
@@ -331,8 +358,16 @@ def find_nearby_cities(astro_data, catalog_path, *, radius_km=DEFAULT_RADIUS_KM,
         if not points:
             continue
         is_meridian = line['angle'] in ('MC', 'IC')
-        lat_map = {} if is_meridian else {int(round(pt[0])): pt[1] for pt in points}
-        prepared.append((line, is_meridian, points[0][0], points[-1][0], points[0][1], lat_map))
+        min_lat = min(pt[0] for pt in points)
+        max_lat = max(pt[0] for pt in points)
+        segments = []
+        if not is_meridian:
+            for idx in range(len(points) - 1):
+                lat1, lon1 = points[idx]
+                lat2, lon2 = points[idx + 1]
+                if abs(lon2 - lon1) <= 180.0:
+                    segments.append((min(lat1, lat2), max(lat1, lat2), lon1, lon2))
+        prepared.append((line, is_meridian, min_lat, max_lat, points[0][1], segments))
 
     results = []
     for city in cities:
@@ -340,22 +375,25 @@ def find_nearby_cities(astro_data, catalog_path, *, radius_km=DEFAULT_RADIUS_KM,
         clon = float(city['longitude'])
         cos_lat = max(0.1, math.cos(math.radians(clat)))
         deg_lon_margin = radius_km / (111.0 * cos_lat) + 2.0
-        lat_lo = int(math.floor(clat - deg_lat_margin))
-        lat_hi = int(math.ceil(clat + deg_lat_margin))
 
         best_dist = float('inf')
         best_line = None
-        for line, is_meridian, min_lat, max_lat, meridian_lon, lat_map in prepared:
+        for line, is_meridian, min_lat, max_lat, meridian_lon, segments in prepared:
             if clat < min_lat - deg_lat_margin or clat > max_lat + deg_lat_margin:
                 continue
             if is_meridian:
                 if abs(normalize_longitude(clon - meridian_lon)) > deg_lon_margin:
                     continue
             else:
-                if not any(
-                    abs(normalize_longitude(clon - lat_map[lat_key])) <= deg_lon_margin
-                    for lat_key in range(lat_lo, lat_hi + 1)
-                    if lat_key in lat_map
+                if len(segments) == 0:
+                    pt = line['points'][0]
+                    if abs(clat - pt[0]) > deg_lat_margin or abs(normalize_longitude(clon - pt[1])) > deg_lon_margin:
+                        continue
+                elif not any(
+                    seg_lat_max >= clat - deg_lat_margin
+                    and seg_lat_min <= clat + deg_lat_margin
+                    and _lon_within_segment_margin(clon, lon1, lon2, deg_lon_margin)
+                    for seg_lat_min, seg_lat_max, lon1, lon2 in segments
                 ):
                     continue
             dist = distance_to_line_km(clat, clon, line, max_deg_lat=deg_lat_margin)

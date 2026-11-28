@@ -3,7 +3,9 @@
 import argparse
 import csv
 import hashlib
+import io
 import json
+import math
 import os
 from pathlib import Path
 import sqlite3
@@ -66,6 +68,46 @@ def dtb_municipalities(path):
     if not result:
         raise ValueError('Tabela DTB sem códigos de município')
     return result
+
+
+def apply_brazil_populations(db, geonames_path):
+    """Preenche população das sedes municipais do IBGE usando registros BR do GeoNames."""
+    seats = db.execute(
+        "SELECT id, normalized, latitude, longitude FROM locations WHERE source = 'IBGE' AND is_seat = 1"
+    ).fetchall()
+    by_norm = {}
+    for loc_id, norm_name, lat, lon in seats:
+        by_norm.setdefault(norm_name, []).append((loc_id, lat, lon))
+
+    best_pop = {}
+    with zipfile.ZipFile(geonames_path) as archive:
+        filename = next(n for n in archive.namelist() if n.endswith('allCountries.txt'))
+        with archive.open(filename) as raw:
+            for row in csv.reader(io.TextIOWrapper(raw, encoding='utf-8'), delimiter='\t'):
+                if len(row) < 19 or row[6] != 'P' or row[7] == 'PPLX' or row[8] != 'BR':
+                    continue
+                pop = int(row[14] or 0)
+                if pop <= 0:
+                    continue
+                glat, glon = float(row[4]), float(row[5])
+                names = [row[1]] + [alias for alias in row[3].split(',') if alias]
+                best_seat = None
+                for candidate in names:
+                    for loc_id, slat, slon in by_norm.get(normalize(candidate), []):
+                        dist = math.hypot(glat - slat, glon - slon)
+                        if dist <= 1.2 and (best_seat is None or dist < best_seat[0]):
+                            best_seat = (dist, loc_id)
+                if best_seat is not None:
+                    loc_id = best_seat[1]
+                    if pop > best_pop.get(loc_id, 0):
+                        best_pop[loc_id] = pop
+
+    if best_pop:
+        db.executemany(
+            'UPDATE locations SET population = ? WHERE id = ?',
+            [(pop, loc_id) for loc_id, pop in best_pop.items()],
+        )
+    return len(best_pop)
 
 
 def build(ibge_path, municipalities_path, geonames_path, countries_path, admin_path, output, *, dtb_path):
@@ -138,6 +180,7 @@ def build(ibge_path, municipalities_path, geonames_path, countries_path, admin_p
                                 aliases.setdefault(normalized, alias)
                         db.executemany('INSERT INTO aliases VALUES (?, ?, ?)',
                                        [('geonames:' + ident, normalized, alias) for normalized, alias in aliases.items()])
+            apply_brazil_populations(db, geonames_path)
             db.execute('CREATE INDEX location_name ON locations(normalized)')
             db.execute('CREATE INDEX aliases_name ON aliases(normalized)')
             db.execute('CREATE INDEX location_municipality ON locations(municipality_code)')

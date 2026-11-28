@@ -46,6 +46,62 @@ def available_blocks(chart):
     return result
 
 
+def _build_edit_context(store, chart_id, *, error=None):
+    saved = store.get_chart(chart_id)
+    appointment = store.get_appointment(saved['appointment_id'])
+    chart = saved['data']
+    dictionary = json.loads((Path(__file__).resolve().parent.parent / 'signs_dictionary.json').read_text(encoding='utf-8'))
+    sign_names = {item['id']: item['sign_name_pt'] for item in dictionary['signs']}
+
+    def position_text(longitude):
+        longitude %= 360
+        minutes = int((longitude % 30) * 60)
+        return f"{sign_names[sign_for_longitude(longitude)]} {minutes // 60}°{minutes % 60:02d}′"
+
+    positions = []
+    for key, _, label in POINT_LABELS:
+        value = chart['points'].get(key)
+        if not value:
+            continue
+        if value['longitude'] is None:
+            sign = sign_names[value['sign']] if value['sign'] else ' / '.join(sign_names[item] for item in value['possible_signs'])
+            if key in ('north_node', 'south_node') and chart.get('uncertainty'):
+                sign = 'Pendente (amostras: ' + sign + ')'
+            span = position_text(value['range']['minimum']) + ' a ' + position_text(value['range']['maximum'])
+            positions.append((label, sign, None, None, span))
+        else:
+            positions.append((label, sign_names[value['sign']], int((value['longitude'] % 30) * 60), value['retrograde'], None))
+
+    house_ranges = [position_text(item['minimum']) + ' a ' + position_text(item['maximum'])
+                    for item in chart.get('house_ranges') or []]
+    scores = element_score({key: value['sign'] for key, value in chart['points'].items() if value})
+    point_names = {key: label for key, _, label in POINT_LABELS}
+    pending_labels = [point_names[key] for key in scores['pending']]
+    latest = store.latest_revision(chart_id)
+    data = latest['data'] if latest else None
+    if data is None:
+        node = chart['points'].get('north_node')
+        entry = tikun_for_sign(node['sign']) if node else None
+        data = {'comments': [{'title': label, 'text': ''} for key, _, label in POINT_LABELS
+                             if key in ('sun', 'moon', 'ascendant') and chart['points'].get(key)],
+                'tikun': entry['tikun_correction']['spiritual_mission'] if entry else '',
+                'question': appointment['question'], 'answer': ''}
+    return {
+        'chart': chart,
+        'chart_id': chart_id,
+        'appointment': appointment,
+        'revision': data,
+        'version': latest['number'] if latest else 0,
+        'points': available_blocks(chart),
+        'positions': positions,
+        'house_ranges': house_ranges,
+        'scores': scores,
+        'pending_labels': pending_labels,
+        'exports': store.list_exports(saved['appointment_id']),
+        'error': error,
+    }
+
+
 def split_corrections(form, start, end):
     split = datetime.fromisoformat(form['split_local'])
     return {'kind': 'corrections', 'segments': [
@@ -141,49 +197,10 @@ def create_app(data_dir=None):
     @app.get('/mapas/<int:chart_id>')
     def edit(chart_id):
         try:
-            saved = store.get_chart(chart_id)
-            appointment = store.get_appointment(saved['appointment_id'])
+            context = _build_edit_context(store, chart_id, error=request.args.get('error'))
         except KeyError:
             abort(404)
-        chart = saved['data']
-        dictionary = json.loads((Path(__file__).resolve().parent.parent / 'signs_dictionary.json').read_text(encoding='utf-8'))
-        sign_names = {item['id']: item['sign_name_pt'] for item in dictionary['signs']}
-        def position_text(longitude):
-            longitude %= 360
-            minutes = int((longitude % 30) * 60)
-            return f"{sign_names[sign_for_longitude(longitude)]} {minutes // 60}°{minutes % 60:02d}′"
-        positions = []
-        for key, _, label in POINT_LABELS:
-            value = chart['points'].get(key)
-            if not value:
-                continue
-            if value['longitude'] is None:
-                sign = sign_names[value['sign']] if value['sign'] else ' / '.join(sign_names[item] for item in value['possible_signs'])
-                if key in ('north_node', 'south_node') and chart.get('uncertainty'):
-                    sign = 'Pendente (amostras: ' + sign + ')'
-                span = position_text(value['range']['minimum']) + ' a ' + position_text(value['range']['maximum'])
-                positions.append((label, sign, None, None, span))
-            else:
-                positions.append((label, sign_names[value['sign']], int((value['longitude'] % 30) * 60), value['retrograde'], None))
-        house_ranges = [position_text(item['minimum']) + ' a ' + position_text(item['maximum'])
-                        for item in chart.get('house_ranges') or []]
-        scores = element_score({key: value['sign'] for key, value in chart['points'].items() if value})
-        point_names = {key: label for key, _, label in POINT_LABELS}
-        pending_labels = [point_names[key] for key in scores['pending']]
-        latest = store.latest_revision(chart_id)
-        data = latest['data'] if latest else None
-        if data is None:
-            node = chart['points'].get('north_node')
-            entry = tikun_for_sign(node['sign']) if node else None
-            data = {'comments': [{'title': label, 'text': ''} for key, _, label in POINT_LABELS
-                                 if key in ('sun', 'moon', 'ascendant') and chart['points'].get(key)],
-                    'tikun': entry['tikun_correction']['spiritual_mission'] if entry else '',
-                    'question': appointment['question'], 'answer': ''}
-        return render_template('edit.html', chart=chart, chart_id=chart_id, appointment=appointment,
-                               revision=data, version=latest['number'] if latest else 0,
-                               points=available_blocks(chart),
-                               positions=positions, house_ranges=house_ranges, scores=scores, pending_labels=pending_labels,
-                               exports=store.list_exports(saved['appointment_id']), error=request.args.get('error'))
+        return render_template('edit.html', **context)
 
     @app.post('/mapas/<int:chart_id>/conferir-fuso')
     def confirm_timezone(chart_id):
@@ -273,24 +290,12 @@ def create_app(data_dir=None):
             abort(404)
         chart = saved['data']
         if chart.get('uncertainty'):
-            return (
-                render_template(
-                    'edit.html',
-                    chart=chart,
-                    chart_id=chart_id,
-                    appointment=appointment,
-                    revision={'comments': [], 'tikun': '', 'question': appointment.get('question', ''), 'answer': ''},
-                    version=0,
-                    points=available_blocks(chart),
-                    positions=[],
-                    house_ranges=[],
-                    scores=element_score({key: value['sign'] for key, value in chart['points'].items() if value}),
-                    pending_labels=[],
-                    exports=store.list_exports(saved['appointment_id']),
-                    error='A astrocartografia exige horário exato de nascimento.',
-                ),
-                400,
+            context = _build_edit_context(
+                store,
+                chart_id,
+                error='A astrocartografia exige horário exato de nascimento.',
             )
+            return render_template('edit.html', **context), 400
 
         draft_id_param = request.args.get('draft_id', '').strip()
         active_draft = None
@@ -320,9 +325,9 @@ def create_app(data_dir=None):
         inspect_location_id = request.args.get('inspect_location_id', '').strip() or None
         raw_bodies = request.args.getlist('bodies')
         if use_draft_defaults:
-            selected_bodies = list(draft_data.get('bodies') or DEFAULT_BODIES)
+            selected_bodies = list(dict.fromkeys(draft_data.get('bodies') or DEFAULT_BODIES))
         elif request.args.get('filter_applied') == '1' or 'bodies' in request.args:
-            selected_bodies = [item for item in raw_bodies if item]
+            selected_bodies = list(dict.fromkeys(item for item in raw_bodies if item))
         else:
             selected_bodies = list(DEFAULT_BODIES)
 
@@ -381,6 +386,7 @@ def create_app(data_dir=None):
                 root / 'catalog.sqlite',
                 radius_km=radius_km,
                 country=country,
+                bbox=None if country else REGIONS[region]['bbox'],
             )
             inspected_city = None
             if inspect_location_id:
@@ -441,7 +447,7 @@ def create_app(data_dir=None):
 
         method = request.form.get('method', 'in_mundo')
         region = request.form.get('region', DEFAULT_REGION)
-        bodies = [item for item in request.form.getlist('bodies') if item]
+        bodies = list(dict.fromkeys(item for item in request.form.getlist('bodies') if item))
         country = request.form.get('country', '').strip()
         notes = request.form.get('notes', '')
         raw_radius = request.form.get('radius_km', str(DEFAULT_RADIUS_KM)).strip()

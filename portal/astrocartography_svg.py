@@ -44,6 +44,7 @@ def _load_map_json(path_str):
 
 
 def load_map_data(maps_dir, scale='110m'):
+    """Carrega geometria offline; recortes 50m fazem fallback explícito para world_110m.json."""
     maps_path = Path(maps_dir)
     if scale == '110m':
         return _load_map_json(str(maps_path / 'world_110m.json'))

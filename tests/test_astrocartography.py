@@ -93,12 +93,27 @@ class AstrocartographyS1Tests(unittest.TestCase):
         for certainty in ('approximate', 'unknown'):
             extra = {'end_time': '12:30'} if certainty == 'approximate' else {}
             uncertain_url = self.create_case(client, token, time_certainty=certainty, **extra)
+            chart_id = int(uncertain_url.rsplit('/', 1)[-1])
+            client.post(
+                f'{uncertain_url}/revisar',
+                data={'csrf': token, 'version': '0', 'points': ['sun'], 'answer': 'Texto preservado no fallback'},
+            )
             uncertain_html = client.get(uncertain_url).get_data(as_text=True)
             self.assertIn('exige horário exato', uncertain_html)
             self.assertNotIn(f'href="{uncertain_url}/astrocartografia"', uncertain_html)
             resp = client.get(f'{uncertain_url}/astrocartografia')
             self.assertEqual(resp.status_code, 400)
-            self.assertIn('exige horário exato', resp.get_data(as_text=True))
+            resp_html = resp.get_data(as_text=True)
+            self.assertIn('exige horário exato', resp_html)
+            self.assertIn('Texto preservado no fallback', resp_html)
+            self.assertIn('Posições', resp_html)
+            self.assertEqual(
+                client.post(
+                    f'/mapas/{chart_id}/astrocartografia/rascunho',
+                    data={'csrf': token, 'method': 'in_mundo', 'region': 'south_america', 'bodies': ['sun']},
+                ).status_code,
+                400,
+            )
 
     def test_criteria_3_and_4_defaults_and_method_descriptions(self):
         client, token, _ = self.app_client()
@@ -107,6 +122,8 @@ class AstrocartographyS1Tests(unittest.TestCase):
         self.assertIn('método <code>in_mundo</code>', html)
         self.assertIn('Astro.com', html)
         self.assertIn('mapa relocado', html)
+        for angle in ('MC', 'IC', 'ASC', 'DSC'):
+            self.assertIn(f'<title>Sol · {angle}</title>', html)
         self.assertRegex(html, r'name="method" value="in_mundo"\s+checked')
         for body in DEFAULT_BODIES:
             self.assertRegex(html, f'name="bodies" value="{body}"\\s+checked')
@@ -139,18 +156,30 @@ class AstrocartographyS1Tests(unittest.TestCase):
         client, token, _ = self.app_client()
         url = self.create_case(client, token)
 
-        filtered = client.get(f'{url}/astrocartografia?method=in_mundo&bodies=sun&bodies=north_node&filter_applied=1')
+        filtered = client.get(
+            f'{url}/astrocartografia?method=in_mundo&bodies=sun&bodies=sun&bodies=south_node&filter_applied=1'
+        )
         self.assertEqual(filtered.status_code, 200)
         html = filtered.get_data(as_text=True)
-        self.assertIn('Sol · MC', html)
-        self.assertIn('Nodo Norte · MC', html)
-        self.assertNotIn('Plutão · MC', html)
+        world_section = html.split('Mapa-múndi astrocartográfico', 1)[1].split('Recorte regional', 1)[0]
+        self.assertEqual(world_section.count('<title>Sol · MC</title>'), 1)
+        self.assertIn('Nodo Sul · MC', world_section)
+        self.assertNotIn('Plutão · MC', world_section)
 
         empty_bodies = client.get(f'{url}/astrocartografia?method=in_mundo&filter_applied=1')
         self.assertEqual(empty_bodies.status_code, 400)
 
         invalid_method = client.get(f'{url}/astrocartografia?method=invalid')
         self.assertEqual(invalid_method.status_code, 400)
+
+        chart_id = int(url.rsplit('/', 1)[-1])
+        self.assertEqual(
+            client.post(
+                f'/mapas/{chart_id}/astrocartografia/rascunho',
+                data={'csrf': token, 'method': 'invalid', 'region': 'south_america', 'bodies': ['sun']},
+            ).status_code,
+            400,
+        )
 
     def test_criterion_7_offline_svg_and_missing_map_error(self):
         astro_data = calculate_astrocartography(self.exact_chart, EPHE, method='in_mundo', bodies=['sun'])
@@ -246,6 +275,11 @@ class AstrocartographyS2Tests(unittest.TestCase):
             )
             self.assertIn('<svg', svg_fallback)
 
+        with tempfile.TemporaryDirectory() as empty_dir:
+            with self.assertRaises(FileNotFoundError) as ctx:
+                render_map_svg(astro_data, empty_dir, bbox=REGIONS['europe']['bbox'], scale='50m')
+            self.assertIn('scripts/build_maps.py', str(ctx.exception))
+
     def test_criterion_11_city_radar_filtering_sorting_and_empty_state(self):
         astro_data = calculate_astrocartography(self.exact_chart, EPHE, bodies=['sun'])
         sun_mc = next(line for line in astro_data['lines'] if line['body'] == 'sun' and line['angle'] == 'MC')
@@ -268,8 +302,45 @@ class AstrocartographyS2Tests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 find_nearby_cities(astro_data, DATA / 'catalog.sqlite', radius_km=bad_radius)
 
+        full_astro = calculate_astrocartography(self.exact_chart, EPHE)
+        nearby_br = find_nearby_cities(
+            full_astro,
+            DATA / 'catalog.sqlite',
+            radius_km=150,
+            country='Brasil',
+        )
+        self.assertTrue(nearby_br)
+        self.assertTrue(all(item['country'] == 'Brasil' for item in nearby_br))
+
+        # Steep high-latitude ASC/DSC segment midpoint must not be skipped by pre-filter
+        steep_line = {
+            'lines': [{
+                'body': 'moon',
+                'angle': 'ASC',
+                'points': [[64.0, 0.0], [65.0, 40.0]],
+            }]
+        }
+        with tempfile.TemporaryDirectory() as tmp_db_dir:
+            tmp_catalog = Path(tmp_db_dir) / 'cat.sqlite'
+            import sqlite3
+            with sqlite3.connect(tmp_catalog) as db:
+                db.execute('''CREATE TABLE locations (id TEXT PRIMARY KEY, name TEXT, municipality TEXT,
+                    municipality_code TEXT, is_seat INTEGER, population INTEGER, region TEXT, country TEXT,
+                    latitude REAL, longitude REAL, timezone TEXT, timezone_source TEXT, source TEXT,
+                    source_version TEXT, normalized TEXT)''')
+                db.execute(
+                    'INSERT INTO locations VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                    ('test-hi', 'Arctic Town', '', None, 1, 150000, 'North', 'Testland', 64.5, 20.0, 'UTC', 't', 't', '1', 'arctic town'),
+                )
+            hi_hits = find_nearby_cities(steep_line, tmp_catalog, radius_km=100)
+            self.assertEqual([h['name'] for h in hi_hits], ['Arctic Town'])
+
         client, token = self.app_client()
         url = self.create_case(client, token)
+        default_radar = client.get(f'{url}/astrocartografia')
+        self.assertEqual(default_radar.status_code, 200)
+        default_radar_html = default_radar.get_data(as_text=True)
+        self.assertIn('Brasil', default_radar_html.split('Radar de cidades', 1)[1].split('Consultar distância', 1)[0])
         self.assertEqual(client.get(f'{url}/astrocartografia?radius_km=0').status_code, 400)
         self.assertEqual(client.get(f'{url}/astrocartografia?radius_km=1500').status_code, 400)
 
@@ -482,6 +553,9 @@ class AstrocartographyS4Tests(unittest.TestCase):
         preview0_html = preview0.get_data(as_text=True)
         self.assertIn('size: A4 landscape', preview0_html)
         self.assertIn('Nota autoral sem relocação.', preview0_html)
+        self.assertIn('Zodiacal', preview0_html)
+        self.assertIn('Recorte regional · Europa', preview0_html)
+        self.assertIn('Radar de cidades próximas às linhas', preview0_html)
 
         # Page counts via WeasyPrint: 0 -> 2, 1 -> 3, 3 -> 5
         store = Storage(path / 'atendimentos.sqlite')

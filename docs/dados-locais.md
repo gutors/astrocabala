@@ -17,6 +17,8 @@ Fontes usadas pelo importador:
   --output-dir data/maps
 ```
 
+No carregamento offline, o mapa-múndi usa `data/maps/world_110m.json` e os recortes regionais usam `data/maps/world_50m.json`, com fallback automático para `data/maps/world_110m.json` se `world_50m.json` estiver ausente; se ambos faltarem, a renderização falha indicando `scripts/build_maps.py`.
+
 Depois de instalar `requirements.txt`, extrair o GeoPackage do IBGE e obter os arquivos acima, gerar o índice:
 
 ```sh

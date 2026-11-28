@@ -59,9 +59,14 @@ class LocationsTests(unittest.TestCase):
         countries.write_text('PT\tPRT\t620\tPO\tPortugal\n')
         admin.write_text('PT.14\tLisboa\n')
         with zipfile.ZipFile(archive, 'w') as z:
-            z.writestr('allCountries.txt', '123\tAldeia Pequena\tAldeia Pequena\tAldeia Antiga\t38.7\t-9.1\tP\tPPL\tPT\t\t14\t\t\t\t120\t\t\tEurope/Lisbon\t2020-01-01\n')
+            z.writestr(
+                'allCountries.txt',
+                '123\tAldeia Pequena\tAldeia Pequena\tAldeia Antiga\t38.7\t-9.1\tP\tPPL\tPT\t\t14\t\t\t\t120\t\t\tEurope/Lisbon\t2020-01-01\n'
+                '456\tSão Paulo\tSao Paulo\t\t-23.547\t-46.636\tP\tPPLA\tBR\t\t27\t\t\t\t12400232\t\t\tAmerica/Sao_Paulo\t2020-01-01\n',
+            )
         build(ibge, municipalities, archive, countries, admin, output, dtb_path=dtb)
         self.assertEqual(municipality_seat(output, '3550308')['name'], 'São Paulo')
+        self.assertEqual(municipality_seat(output, '3550308')['population'], 12400232)
         self.assertEqual(search(output, 'distrito pequeno')[0]['source'], 'IBGE')
         self.assertEqual(search(output, 'aldeia pequena')[0]['timezone'], 'Europe/Lisbon')
         self.assertEqual(search(output, 'aldeia antiga')[0]['name'], 'Aldeia Antiga')

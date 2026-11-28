@@ -100,7 +100,11 @@
 </section>
 
 <section class="panel" style="margin-bottom:24px">
-  <h2>Radar de cidades (população &ge; 100.000 · raio de {{ radius_km }} km)</h2>
+  <h2>
+    Radar de cidades ·
+    {% if country %}País: {{ country }}{% else %}{{ regions[region].label }}{% endif %}
+    (população &ge; 100.000 · raio de {{ radius_km }} km)
+  </h2>
   {% if nearby_cities %}
   <table style="width:100%;border-collapse:collapse;margin-top:12px">
     <thead>

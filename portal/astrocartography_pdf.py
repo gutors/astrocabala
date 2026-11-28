@@ -150,6 +150,7 @@ def render_astrocartography_pdf(chart, appointment, draft_data, maps_dir, catalo
         catalog_path,
         radius_km=radius_km,
         country=country,
+        bbox=None if country else REGIONS[region]['bbox'],
     )
     relocated_charts = [
         calculate_relocated_chart(chart, loc, ephemeris_path, astro_data)
