@@ -9,7 +9,14 @@ from unittest.mock import patch
 from xml.etree import ElementTree as ET
 
 from portal.app import create_app
-from portal.astrocartography import DEFAULT_BODIES, calculate_astrocartography, normalize_longitude
+from portal.astrocartography import (
+    DEFAULT_BODIES,
+    REGIONS,
+    calculate_astrocartography,
+    find_nearby_cities,
+    inspect_city_lines,
+    normalize_longitude,
+)
 from portal.astrocartography_svg import render_map_svg
 from portal.locations import search
 from portal.service import calculate_exact
@@ -160,3 +167,125 @@ class AstrocartographyS1Tests(unittest.TestCase):
         resp = client.get(f'{url}/astrocartografia')
         self.assertEqual(resp.status_code, 400)
         self.assertIn('scripts/build_maps.py', resp.get_data(as_text=True))
+
+
+class AstrocartographyS2Tests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if not (DATA / 'catalog.sqlite').exists() or not (EPHE / 'sepl_18.se1').exists():
+            raise unittest.SkipTest('catálogo e efemérides locais não configurados')
+        cls.exact_chart = calculate_exact(datetime(1990, 7, 15, 10, 30), MACEIO, EPHE)
+
+    def app_client(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        path = Path(tmp.name)
+        (path / 'catalog.sqlite').symlink_to(DATA / 'catalog.sqlite')
+        (path / 'ephe').symlink_to(EPHE)
+        (path / 'maps').symlink_to(MAPS)
+        app = create_app(path)
+        app.testing = True
+        client = app.test_client()
+        initial = client.get('/')
+        token = re.search(rb'name="csrf" value="([^"]+)"', initial.data).group(1).decode()
+        return client, token
+
+    def create_case(self, client, token):
+        place = next(
+            item
+            for item in search(DATA / 'catalog.sqlite', 'maceio')
+            if item['source'] == 'IBGE' and item['region'] == 'AL'
+        )
+        response = client.post(
+            '/calcular',
+            data={
+                'csrf': token,
+                'name': 'Pessoa Regional',
+                'birth_date': '1990-07-15',
+                'birth_time': '10:30',
+                'location_id': place['id'],
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        return response.location
+
+    def test_criteria_9_and_10_default_region_switch_and_fallback(self):
+        client, token = self.app_client()
+        url = self.create_case(client, token)
+
+        default_resp = client.get(f'{url}/astrocartografia')
+        self.assertEqual(default_resp.status_code, 200)
+        default_html = default_resp.get_data(as_text=True)
+        self.assertIn('Recorte regional · América do Sul / Brasil', default_html)
+        for region_key in ('south_america', 'europe', 'north_america', 'asia_oceania'):
+            self.assertIn(f'value="{region_key}"', default_html)
+        self.assertIn('class="birth-marker"', default_html)
+
+        europe_resp = client.get(f'{url}/astrocartografia?region=europe')
+        self.assertEqual(europe_resp.status_code, 200)
+        europe_html = europe_resp.get_data(as_text=True)
+        self.assertIn('Recorte regional · Europa', europe_html)
+        regional_section = europe_html.split('Recorte regional · Europa', 1)[1].split('Radar de cidades', 1)[0]
+        self.assertNotIn('class="birth-marker"', regional_section)
+
+        self.assertEqual(client.get(f'{url}/astrocartografia?region=invalid').status_code, 400)
+
+        astro_data = calculate_astrocartography(self.exact_chart, EPHE, bodies=['sun'])
+        with tempfile.TemporaryDirectory() as fallback_dir:
+            shutil.copy(MAPS / 'world_110m.json', Path(fallback_dir) / 'world_110m.json')
+            svg_fallback = render_map_svg(
+                astro_data,
+                fallback_dir,
+                bbox=REGIONS['europe']['bbox'],
+                scale='50m',
+            )
+            self.assertIn('<svg', svg_fallback)
+
+    def test_criterion_11_city_radar_filtering_sorting_and_empty_state(self):
+        astro_data = calculate_astrocartography(self.exact_chart, EPHE, bodies=['sun'])
+        sun_mc = next(line for line in astro_data['lines'] if line['body'] == 'sun' and line['angle'] == 'MC')
+        mc_lon = sun_mc['points'][0][1]
+
+        exact_on_mc = inspect_city_lines(
+            {'lines': [sun_mc]},
+            {'latitude': -23.55, 'longitude': mc_lon},
+        )
+        self.assertLess(exact_on_mc[0]['distance_km'], 1.0)
+
+        nearby = find_nearby_cities(astro_data, DATA / 'catalog.sqlite', radius_km=150)
+        self.assertTrue(nearby)
+        self.assertTrue(all(item['population'] >= 100000 for item in nearby))
+        self.assertTrue(all(item['distance_km'] <= 150.0 for item in nearby))
+        distances = [item['distance_km'] for item in nearby]
+        self.assertEqual(distances, sorted(distances))
+
+        for bad_radius in (0, 9, 1001, 1500):
+            with self.assertRaises(ValueError):
+                find_nearby_cities(astro_data, DATA / 'catalog.sqlite', radius_km=bad_radius)
+
+        client, token = self.app_client()
+        url = self.create_case(client, token)
+        self.assertEqual(client.get(f'{url}/astrocartografia?radius_km=0').status_code, 400)
+        self.assertEqual(client.get(f'{url}/astrocartografia?radius_km=1500').status_code, 400)
+
+        empty_resp = client.get(f'{url}/astrocartografia?radius_km=10&country=Atlantis')
+        self.assertEqual(empty_resp.status_code, 200)
+        self.assertIn('Nenhuma cidade com população', empty_resp.get_data(as_text=True))
+
+    def test_criterion_12_inspect_small_city_regardless_of_population(self):
+        client, token = self.app_client()
+        url = self.create_case(client, token)
+        small_places = client.get('/localidades?q=Laufnitzgraben').get_json()
+        self.assertTrue(small_places)
+        small = small_places[0]
+
+        resp = client.get(f'{url}/astrocartografia?inspect_location_id={small["id"]}')
+        self.assertEqual(resp.status_code, 200)
+        html = resp.get_data(as_text=True)
+        self.assertIn('Laufnitzgraben', html)
+        self.assertIn('km', html)
+
+        self.assertEqual(
+            client.get(f'{url}/astrocartografia?inspect_location_id=nonexistent-city-id').status_code,
+            400,
+        )

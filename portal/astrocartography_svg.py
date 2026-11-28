@@ -114,6 +114,7 @@ def render_map_svg(
     birth_point=None,
     relocated_points=None,
     title='Mapa astrocartográfico mundial',
+    clip_id='map-clip',
 ):
     """Renderiza SVG vetorial offline a partir das linhas calculadas e geometria Natural Earth."""
     map_data = load_map_data(maps_dir, scale=scale)
@@ -215,9 +216,9 @@ def render_map_svg(
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
         f'width="100%" role="img" aria-label="{escape(title)}">'
-        f'<defs><clipPath id="map-clip"><rect x="0" y="0" width="{width}" height="{height}"/></clipPath></defs>'
+        f'<defs><clipPath id="{escape(clip_id)}"><rect x="0" y="0" width="{width}" height="{height}"/></clipPath></defs>'
         f'<rect x="0" y="0" width="{width}" height="{height}" fill="#e9f2f5" stroke="#b9cbc3" stroke-width="1"/>'
-        f'<g clip-path="url(#map-clip)">'
+        f'<g clip-path="url(#{escape(clip_id)})">'
         f'{"".join(grid_lines)}'
         f'<path d="{" ".join(land_paths)}" fill="#f7f5ec" stroke="#9ab0a6" stroke-width="0.7"/>'
         f'{"".join(line_elements)}'

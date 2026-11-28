@@ -12,8 +12,15 @@ from portal.astrocartography import (
     ALL_BODIES,
     BODY_LABELS,
     DEFAULT_BODIES,
+    DEFAULT_RADIUS_KM,
+    DEFAULT_REGION,
     METHOD_DESCRIPTIONS,
+    REGIONS,
     calculate_astrocartography,
+    find_nearby_cities,
+    inspect_city_lines,
+    validate_radius_km,
+    validate_region,
 )
 from portal.astrocartography_svg import render_map_svg
 from portal.domain import element_score, sign_for_longitude, tikun_for_sign
@@ -282,6 +289,10 @@ def create_app(data_dir=None):
             )
 
         method = request.args.get('method', 'in_mundo')
+        region = request.args.get('region', DEFAULT_REGION)
+        country = request.args.get('country', '').strip() or None
+        raw_radius = request.args.get('radius_km', str(DEFAULT_RADIUS_KM)).strip()
+        inspect_location_id = request.args.get('inspect_location_id', '').strip() or None
         raw_bodies = request.args.getlist('bodies')
         if request.args.get('filter_applied') == '1' or 'bodies' in request.args:
             selected_bodies = [item for item in raw_bodies if item]
@@ -289,6 +300,13 @@ def create_app(data_dir=None):
             selected_bodies = list(DEFAULT_BODIES)
 
         try:
+            validate_region(region)
+            try:
+                radius_km = int(raw_radius)
+            except ValueError as exc:
+                raise ValueError('O raio em km deve ser um número inteiro') from exc
+            validate_radius_km(radius_km)
+
             astro_data = calculate_astrocartography(
                 chart,
                 root / 'ephe',
@@ -301,7 +319,35 @@ def create_app(data_dir=None):
                 root / 'maps',
                 scale='110m',
                 birth_point=birth_loc,
+                clip_id='map-clip-world',
             )
+            regional_svg = render_map_svg(
+                astro_data,
+                root / 'maps',
+                bbox=REGIONS[region]['bbox'],
+                scale='50m',
+                width=760,
+                height=440,
+                birth_point=birth_loc,
+                title=f"Recorte regional · {REGIONS[region]['label']}",
+                clip_id='map-clip-region',
+            )
+            nearby_cities = find_nearby_cities(
+                astro_data,
+                root / 'catalog.sqlite',
+                radius_km=radius_km,
+                country=country,
+            )
+            inspected_city = None
+            if inspect_location_id:
+                try:
+                    inspected_loc = get_location(root / 'catalog.sqlite', inspect_location_id)
+                except KeyError as exc:
+                    raise ValueError(f'Localidade não encontrada: {inspect_location_id}') from exc
+                inspected_city = {
+                    'location': inspected_loc,
+                    'lines': inspect_city_lines(astro_data, inspected_loc, limit=10),
+                }
         except (ValueError, EphemerisError, FileNotFoundError) as exc:
             return str(exc), 400
 
@@ -315,8 +361,16 @@ def create_app(data_dir=None):
             all_bodies=ALL_BODIES,
             body_labels=BODY_LABELS,
             selected_bodies=selected_bodies,
+            region=region,
+            regions=REGIONS,
+            radius_km=radius_km,
+            country=country or '',
+            inspect_location_id=inspect_location_id or '',
+            inspected_city=inspected_city,
+            nearby_cities=nearby_cities,
             conventions=astro_data['conventions'],
             world_svg=world_svg,
+            regional_svg=regional_svg,
             error=request.args.get('error'),
         )
 

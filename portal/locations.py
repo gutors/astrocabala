@@ -3,6 +3,8 @@
 import sqlite3
 import unicodedata
 from contextlib import closing
+from functools import lru_cache
+from pathlib import Path
 
 
 def normalize(value):
@@ -51,3 +53,43 @@ def get_location(path, location_id):
         if row is None:
             raise KeyError(location_id)
         return dict(row)
+
+
+@lru_cache(maxsize=8)
+def _cached_cities_by_population(resolved_path, mtime_ns, size, min_population, country_norm):
+    with closing(sqlite3.connect(f'file:{resolved_path}?mode=ro', uri=True)) as db:
+        db.row_factory = sqlite3.Row
+        if country_norm:
+            rows = db.execute(
+                '''SELECT id, name, municipality, region, country, latitude, longitude, population, timezone
+                   FROM locations
+                   WHERE population >= ? AND lower(country) = ?
+                   ORDER BY population DESC, name, region''',
+                (min_population, country_norm),
+            ).fetchall()
+        else:
+            rows = db.execute(
+                '''SELECT id, name, municipality, region, country, latitude, longitude, population, timezone
+                   FROM locations
+                   WHERE population >= ?
+                   ORDER BY population DESC, name, region, country''',
+                (min_population,),
+            ).fetchall()
+        return tuple(dict(row) for row in rows)
+
+
+def list_cities_by_population(path, min_population=100000, country=None):
+    if min_population < 0:
+        raise ValueError('População mínima deve ser não negativa')
+    target = Path(path).resolve()
+    stat = target.stat()
+    country_norm = country.strip().lower() if country else ''
+    return list(
+        _cached_cities_by_population(
+            str(target),
+            stat.st_mtime_ns,
+            stat.st_size,
+            int(min_population),
+            country_norm,
+        )
+    )

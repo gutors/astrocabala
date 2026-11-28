@@ -3,6 +3,7 @@
 import math
 from datetime import datetime, timezone
 
+from portal.locations import list_cities_by_population
 from portal.natal import EphemerisError
 
 DEFAULT_BODIES = (
@@ -55,6 +56,30 @@ METHOD_DESCRIPTIONS = {
         ),
     },
 }
+
+DEFAULT_REGION = 'south_america'
+REGIONS = {
+    'south_america': {
+        'label': 'América do Sul / Brasil',
+        'bbox': (-85.0, -30.0, -58.0, 15.0),
+    },
+    'europe': {
+        'label': 'Europa',
+        'bbox': (-15.0, 45.0, 34.0, 72.0),
+    },
+    'north_america': {
+        'label': 'América do Norte',
+        'bbox': (-135.0, -55.0, 14.0, 62.0),
+    },
+    'asia_oceania': {
+        'label': 'Ásia / Oceania',
+        'bbox': (60.0, 180.0, -48.0, 56.0),
+    },
+}
+EARTH_RADIUS_KM = 6371.0
+DEFAULT_RADIUS_KM = 150
+MIN_RADIUS_KM = 10
+MAX_RADIUS_KM = 1000
 
 
 def normalize_longitude(lon):
@@ -183,3 +208,155 @@ def calculate_astrocartography(chart, ephemeris_path, *, method='in_mundo', bodi
         'bodies': selected_bodies,
         'lines': lines,
     }
+
+
+def validate_region(region):
+    if region not in REGIONS:
+        raise ValueError(f'Região inválida: {region}')
+    return region
+
+
+def validate_radius_km(radius_km):
+    if isinstance(radius_km, bool) or not isinstance(radius_km, int):
+        raise ValueError('O raio em km deve ser um número inteiro')
+    if not MIN_RADIUS_KM <= radius_km <= MAX_RADIUS_KM:
+        raise ValueError(f'O raio deve estar entre {MIN_RADIUS_KM} e {MAX_RADIUS_KM} km')
+    return radius_km
+
+
+def haversine_km(lat1, lon1, lat2, lon2):
+    """Distância geodésica aproximada (esfera média) em quilômetros."""
+    phi1 = math.radians(lat1)
+    phi2 = math.radians(lat2)
+    dphi = math.radians(lat2 - lat1)
+    dlam = math.radians(normalize_longitude(lon2 - lon1))
+    a = math.sin(dphi / 2.0) ** 2 + math.cos(phi1) * math.cos(phi2) * math.sin(dlam / 2.0) ** 2
+    return 2.0 * EARTH_RADIUS_KM * math.asin(min(1.0, math.sqrt(a)))
+
+
+def _closest_point_on_segment(lat, lon, lat1, lon1, lat2, lon2):
+    cos_lat = max(0.1, math.cos(math.radians(lat)))
+    dx = normalize_longitude(lon2 - lon1) * cos_lat
+    dy = lat2 - lat1
+    denom = dx * dx + dy * dy
+    if denom == 0.0:
+        return lat1, lon1
+    px = normalize_longitude(lon - lon1) * cos_lat
+    py = lat - lat1
+    t = max(0.0, min(1.0, (px * dx + py * dy) / denom))
+    proj_lat = lat1 + t * (lat2 - lat1)
+    proj_lon = normalize_longitude(lon1 + t * normalize_longitude(lon2 - lon1))
+    return proj_lat, proj_lon
+
+
+def distance_to_line_km(lat, lon, line, *, max_deg_lat=None):
+    """Menor distância em km de (lat, lon) até os segmentos da linha astrocartográfica."""
+    points = line.get('points') or []
+    if not points:
+        return float('inf')
+    if len(points) == 1:
+        return haversine_km(lat, lon, points[0][0], points[0][1])
+
+    best = float('inf')
+    for idx in range(len(points) - 1):
+        lat1, lon1 = points[idx]
+        lat2, lon2 = points[idx + 1]
+        if abs(lon2 - lon1) > 180.0:
+            continue
+        if max_deg_lat is not None:
+            if max(lat1, lat2) < lat - max_deg_lat or min(lat1, lat2) > lat + max_deg_lat:
+                continue
+        proj_lat, proj_lon = _closest_point_on_segment(lat, lon, lat1, lon1, lat2, lon2)
+        dist = haversine_km(lat, lon, proj_lat, proj_lon)
+        if dist < best:
+            best = dist
+    return best
+
+
+def _line_label(body, angle):
+    return f'{BODY_LABELS.get(body, body)} · {angle}'
+
+
+def inspect_city_lines(astro_data, location, *, limit=10):
+    """Calcula a distância de uma cidade específica até todas as linhas ativas."""
+    lat = float(location['latitude'])
+    lon = float(location['longitude'])
+    matches = []
+    for line in astro_data.get('lines', []):
+        dist = distance_to_line_km(lat, lon, line)
+        if math.isfinite(dist):
+            matches.append({
+                'body': line['body'],
+                'angle': line['angle'],
+                'line_label': _line_label(line['body'], line['angle']),
+                'distance_km': round(dist, 1),
+            })
+    matches.sort(key=lambda item: (item['distance_km'], item['body'], item['angle']))
+    return matches[:limit] if limit else matches
+
+
+def find_nearby_cities(astro_data, catalog_path, *, radius_km=DEFAULT_RADIUS_KM, min_population=100000, country=None):
+    """Encontra cidades do catálogo dentro de radius_km das linhas ativas, ordenadas por distância."""
+    validate_radius_km(radius_km)
+    cities = list_cities_by_population(catalog_path, min_population=min_population, country=country)
+    lines = astro_data.get('lines', [])
+    deg_lat_margin = radius_km / 111.0 + 1.5
+
+    prepared = []
+    for line in lines:
+        points = line.get('points') or []
+        if not points:
+            continue
+        is_meridian = line['angle'] in ('MC', 'IC')
+        lat_map = {} if is_meridian else {int(round(pt[0])): pt[1] for pt in points}
+        prepared.append((line, is_meridian, points[0][0], points[-1][0], points[0][1], lat_map))
+
+    results = []
+    for city in cities:
+        clat = float(city['latitude'])
+        clon = float(city['longitude'])
+        cos_lat = max(0.1, math.cos(math.radians(clat)))
+        deg_lon_margin = radius_km / (111.0 * cos_lat) + 2.0
+        lat_lo = int(math.floor(clat - deg_lat_margin))
+        lat_hi = int(math.ceil(clat + deg_lat_margin))
+
+        best_dist = float('inf')
+        best_line = None
+        for line, is_meridian, min_lat, max_lat, meridian_lon, lat_map in prepared:
+            if clat < min_lat - deg_lat_margin or clat > max_lat + deg_lat_margin:
+                continue
+            if is_meridian:
+                if abs(normalize_longitude(clon - meridian_lon)) > deg_lon_margin:
+                    continue
+            else:
+                if not any(
+                    abs(normalize_longitude(clon - lat_map[lat_key])) <= deg_lon_margin
+                    for lat_key in range(lat_lo, lat_hi + 1)
+                    if lat_key in lat_map
+                ):
+                    continue
+            dist = distance_to_line_km(clat, clon, line, max_deg_lat=deg_lat_margin)
+            if dist < best_dist:
+                best_dist = dist
+                best_line = line
+
+        if best_line is not None and best_dist <= radius_km:
+            results.append({
+                'id': city['id'],
+                'name': city['name'],
+                'region': city['region'] or '',
+                'country': city['country'] or '',
+                'population': city['population'] or 0,
+                'latitude': clat,
+                'longitude': clon,
+                'body': best_line['body'],
+                'angle': best_line['angle'],
+                'line_label': _line_label(best_line['body'], best_line['angle']),
+                'distance_km': round(best_dist, 1),
+                '_raw_distance': best_dist,
+            })
+
+    results.sort(key=lambda item: (item['_raw_distance'], -item['population'], item['name'], item['region']))
+    for item in results:
+        item.pop('_raw_distance', None)
+    return results

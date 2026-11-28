@@ -13,7 +13,7 @@
 {% endif %}
 
 <section class="panel" style="margin-bottom:24px">
-  <form method="get" action="/mapas/{{ chart_id }}/astrocartografia">
+  <form method="get" action="/mapas/{{ chart_id }}/astrocartografia" id="astro-filter-form">
     <input type="hidden" name="filter_applied" value="1">
     <div class="grid">
       <div>
@@ -40,14 +40,36 @@
           {% endfor %}
         </div>
       </div>
+      <div>
+        <label>Recorte regional
+          <select name="region">
+            {% for region_key, region_info in regions.items() %}
+            <option value="{{ region_key }}" {% if region == region_key %}selected{% endif %}>
+              {{ region_info.label }}
+            </option>
+            {% endfor %}
+          </select>
+        </label>
+      </div>
+      <div class="grid">
+        <label>Raio do radar (km)
+          <input type="number" name="radius_km" min="10" max="1000" value="{{ radius_km }}" required>
+        </label>
+        <label>Filtrar país (opcional)
+          <input type="text" name="country" value="{{ country }}" placeholder="Ex.: Brasil, Portugal">
+        </label>
+      </div>
     </div>
+    {% if inspect_location_id %}
+    <input type="hidden" name="inspect_location_id" value="{{ inspect_location_id }}">
+    {% endif %}
     <div class="actions">
-      <button type="submit">Atualizar mapa</button>
+      <button type="submit">Atualizar mapa e radar</button>
     </div>
   </form>
 </section>
 
-<section class="panel">
+<section class="panel" style="margin-bottom:24px">
   <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:12px">
     <h2>Mapa-múndi astrocartográfico</h2>
     <p class="hint">
@@ -62,4 +84,115 @@
     <strong>ASC</strong> (Ascendente, sólida), <strong>DSC</strong> (Descendente, pontilhada).
   </p>
 </section>
+
+<section class="panel" style="margin-bottom:24px">
+  <h2>Recorte regional · {{ regions[region].label }}</h2>
+  <p class="hint">O ponto verde escuro marca a cidade natal quando dentro do recorte selecionado.</p>
+  <div style="margin-top:12px">
+    {{ regional_svg | safe }}
+  </div>
+</section>
+
+<section class="panel" style="margin-bottom:24px">
+  <h2>Radar de cidades (população &ge; 100.000 · raio de {{ radius_km }} km)</h2>
+  {% if nearby_cities %}
+  <table style="width:100%;border-collapse:collapse;margin-top:12px">
+    <thead>
+      <tr style="text-align:left;border-bottom:2px solid var(--line)">
+        <th style="padding:8px 6px">Cidade</th>
+        <th style="padding:8px 6px">Região / País</th>
+        <th style="padding:8px 6px">Linha mais próxima</th>
+        <th style="padding:8px 6px;text-align:right">Distância</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for city in nearby_cities[:80] %}
+      <tr style="border-bottom:1px solid var(--line)">
+        <td style="padding:7px 6px">{{ city.name }}</td>
+        <td style="padding:7px 6px">{{ [city.region, city.country] | select | join(', ') }}</td>
+        <td style="padding:7px 6px">{{ city.line_label }}</td>
+        <td style="padding:7px 6px;text-align:right;font-variant-numeric:tabular-nums">{{ '%.1f'|format(city.distance_km) }} km</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% if nearby_cities | length > 80 %}
+  <p class="hint" style="margin-top:8px">Exibindo as 80 cidades mais próximas de {{ nearby_cities | length }} encontradas.</p>
+  {% endif %}
+  {% else %}
+  <p class="hint">Nenhuma cidade com população &ge; 100.000 encontrada dentro de {{ radius_km }} km para os astros e filtros atuais.</p>
+  {% endif %}
+</section>
+
+<section class="panel">
+  <h2>Consultar distância de qualquer cidade</h2>
+  <p class="hint">Busque qualquer localidade do catálogo (de qualquer população) para medir a distância até as linhas ativas.</p>
+  <form method="get" action="/mapas/{{ chart_id }}/astrocartografia">
+    <input type="hidden" name="filter_applied" value="1">
+    <input type="hidden" name="method" value="{{ method }}">
+    <input type="hidden" name="region" value="{{ region }}">
+    <input type="hidden" name="radius_km" value="{{ radius_km }}">
+    {% if country %}<input type="hidden" name="country" value="{{ country }}">{% endif %}
+    {% for body_key in selected_bodies %}
+    <input type="hidden" name="bodies" value="{{ body_key }}">
+    {% endfor %}
+    <div class="grid">
+      <label>Buscar cidade ou localidade
+        <input id="inspect-search" autocomplete="off" placeholder="Digite pelo menos duas letras">
+      </label>
+      <label>Selecionar localidade
+        <select name="inspect_location_id" id="inspect-select" required>
+          <option value="">Busque e selecione uma cidade</option>
+        </select>
+      </label>
+    </div>
+    <div class="actions">
+      <button type="submit" class="secondary">Consultar linhas da cidade</button>
+    </div>
+  </form>
+
+  {% if inspected_city %}
+  <div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--line)">
+    <h3>{{ inspected_city.location.name }}{% if inspected_city.location.region %}, {{ inspected_city.location.region }}{% endif %}{% if inspected_city.location.country %} · {{ inspected_city.location.country }}{% endif %}</h3>
+    <table style="width:100%;border-collapse:collapse;margin-top:8px">
+      <thead>
+        <tr style="text-align:left;border-bottom:2px solid var(--line)">
+          <th style="padding:6px">Linha</th>
+          <th style="padding:6px;text-align:right">Distância</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in inspected_city.lines %}
+        <tr style="border-bottom:1px solid var(--line)">
+          <td style="padding:6px">{{ item.line_label }}</td>
+          <td style="padding:6px;text-align:right;font-variant-numeric:tabular-nums">{{ '%.1f'|format(item.distance_km) }} km</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</section>
+
+<script>
+(function () {
+  const input = document.getElementById('inspect-search');
+  const select = document.getElementById('inspect-select');
+  if (!input || !select) return;
+  let serial = 0;
+  input.addEventListener('input', async () => {
+    const current = ++serial;
+    select.replaceChildren(new Option('Busque e selecione uma cidade', ''));
+    if (input.value.trim().length < 2) return;
+    const response = await fetch('/localidades?q=' + encodeURIComponent(input.value));
+    if (!response.ok || current !== serial) return;
+    for (const row of await response.json()) {
+      const label = [row.name, row.municipality && row.municipality !== row.name ? row.municipality : '', row.region, row.country]
+        .filter(Boolean)
+        .join(' · ');
+      select.add(new Option(label, row.id));
+    }
+  });
+})();
+</script>
 {% endblock %}
