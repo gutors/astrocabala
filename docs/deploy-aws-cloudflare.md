@@ -1,0 +1,256 @@
+# Guia de Deploy: AWS (EC2 + S3 + IAM) + Cloudflare (Tunnel + Access)
+
+Este guia coloca o Portal de Autoconhecimento no ar em **`https://app.rotainterna.com.br`** com:
+
+- **Painel administrativo** protegido pelo **Cloudflare Access** (acessível pelo celular e PC de qualquer lugar).
+- **Links de geocartografia do cliente** (`/cliente/astrocartografia/<token>`) públicos apenas para quem tiver o link secreto.
+- **Zero portas HTTP/HTTPS abertas na EC2** (todo o tráfego entra via **Cloudflare Tunnel**).
+- **Backup diário automático** do `atendimentos.sqlite` em um bucket **AWS S3** usando **IAM Role** (sem chaves fixas da AWS no servidor).
+
+---
+
+## Visão geral da arquitetura
+
+```text
+Você (celular/PC) ──▶ https://app.rotainterna.com.br/
+                           │
+                  [Cloudflare Access]  ← exige seu e-mail / Google
+                           │
+                  [Cloudflare Tunnel]  ← conexão criptografada de saída da EC2
+                           │
+Cliente ───────────▶ https://app.rotainterna.com.br/cliente/astrocartografia/<token>
+                           │
+                  [Cloudflare Access]  ← Bypass nas rotas de cliente e /static
+                           │
+                           ▼
+        [AWS EC2 (Docker: cloudflared -> portal:8000)]
+                           │
+           [Disco local: /opt/portal/data/]
+             ├── catalog.sqlite (1,6 GB)
+             ├── atendimentos.sqlite (WAL)
+             ├── ephe/
+             └── maps/
+                           │
+            (cron diário) ─┴─▶ [AWS S3 (backups .sqlite.gz)]
+```
+
+---
+
+## Parte 1 — Conectar `rotainterna.com.br` (Hostinger) na Cloudflare
+
+1. Crie uma conta gratuita em **dash.cloudflare.com**.
+2. Clique em **Add a domain** e informe `rotainterna.com.br`.
+3. Escolha o plano **Free (US$ 0)**.
+4. A Cloudflare vai exibir **2 nameservers** (ex: `aria.ns.cloudflare.com` e `bob.ns.cloudflare.com`).
+5. No painel da **Hostinger**:
+   - Vá em **Domínios → `rotainterna.com.br` → DNS / Nameservers**.
+   - Clique em **Alterar nameservers**, selecione **Alterar nameservers personalizados** e cole os 2 nameservers da Cloudflare.
+   - Salve e aguarde a propagação (normalmente 5 a 30 minutos).
+
+> Se você já usa e-mail ou outro site em `rotainterna.com.br`, confira se a Cloudflare importou os registros DNS existentes (MX, TXT, A) antes de trocar os nameservers na Hostinger.
+
+---
+
+## Parte 2 — Configurar Cloudflare Tunnel e Cloudflare Access
+
+### 2.1 Criar o Tunnel
+
+1. No menu lateral da Cloudflare, abra **Zero Trust** (ative o plano **Free** de até 50 usuários).
+2. Vá em **Networks → Tunnels → Create a tunnel → Cloudflared**.
+3. Dê um nome (ex: `portal-rotainterna`) e clique em **Save tunnel**.
+4. Copie o **token** do tunnel (o valor longo depois de `--token`) — ele irá para `CLOUDFLARE_TUNNEL_TOKEN` no arquivo `.env` da EC2.
+5. Na aba **Public Hostname**, clique em **Add a public hostname**:
+   - **Subdomain**: `app`
+   - **Domain**: `rotainterna.com.br`
+   - **Service Type**: `HTTP`
+   - **URL**: `portal:8000`
+6. Salve. A Cloudflare cria automaticamente o registro DNS CNAME de `app.rotainterna.com.br`.
+
+### 2.2 Configurar o Cloudflare Access (proteção do painel + liberação do cliente)
+
+Vá em **Access → Applications → Add an application → Self-hosted** e crie **4 aplicações** (uma para proteger o domínio inteiro e 3 de *Bypass* para as rotas públicas do cliente):
+
+1. **Painel do Astrólogo (protegido)**:
+   - **Application name**: `Portal - Painel Admin`
+   - **Subdomain**: `app` | **Domain**: `rotainterna.com.br` | **Path**: *(deixe vazio)*
+   - **Policy**: Action = `Allow` | Include → **Emails** → coloque o(s) seu(s) e-mail(s).
+2. **Página do Cliente (pública por token)**:
+   - **Application name**: `Portal - Cliente Astrocartografia`
+   - **Subdomain**: `app` | **Domain**: `rotainterna.com.br` | **Path**: `cliente/astrocartografia/*`
+   - **Policy**: Action = `Bypass` | Include → **Everyone**.
+3. **API do Cliente (pública por token)**:
+   - **Application name**: `Portal - API Cliente`
+   - **Subdomain**: `app` | **Domain**: `rotainterna.com.br` | **Path**: `api/cliente/astrocartografia/*`
+   - **Policy**: Action = `Bypass` | Include → **Everyone**.
+4. **Arquivos Estáticos (CSS/JS/imagens)**:
+   - **Application name**: `Portal - Static`
+   - **Subdomain**: `app` | **Domain**: `rotainterna.com.br` | **Path**: `static/*`
+   - **Policy**: Action = `Bypass` | Include → **Everyone**.
+
+---
+
+## Parte 3 — Configurar AWS (Budget, S3, IAM e EC2)
+
+### 3.1 Criar alerta de custo (AWS Budgets)
+
+1. No Console AWS, abra **Billing and Cost Management → Budgets → Create budget**.
+2. Escolha **Zero spend budget** ou um limite mensal (ex: US$ 15) com seu e-mail para alertas.
+
+### 3.2 Criar o bucket S3 para backups
+
+1. Abra **S3 → Create bucket**.
+2. Nome: ex. `rotainterna-portal-backups` (nome globalmente único).
+3. Região: `sa-east-1` (São Paulo) ou `us-east-1` (N. Virginia — mais barata).
+4. Mantenha **Block all public access** ativado e crie o bucket.
+5. *(Opcional recomendado)* Em **Management → Lifecycle rules**, crie uma regra para apagar backups com mais de **90 dias** automaticamente.
+
+### 3.3 Criar a IAM Role para a EC2
+
+1. Abra **IAM → Roles → Create role**.
+2. **Trusted entity**: `AWS service` → **Use case**: `EC2`.
+3. Crie/anexe uma política inline permitindo apenas gravar no seu bucket:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": ["s3:PutObject"],
+      "Resource": "arn:aws:s3:::rotainterna-portal-backups/atendimentos/*"
+    }
+  ]
+}
+```
+
+4. Dê o nome `portal-ec2-backup-role` e salve.
+
+### 3.4 Criar a instância EC2
+
+1. Abra **EC2 → Launch instance** (na mesma região do bucket S3, ex: `sa-east-1` para menor latência no Brasil ou `us-east-1` para menor custo).
+2. **Name**: `portal-rotainterna`
+3. **AMI**: `Ubuntu Server 24.04 LTS` (**64-bit Arm** se usar `t4g.small`, ou **64-bit x86** se usar `t3.small`).
+4. **Instance type**: `t4g.small` (2 vCPU, 2 GB RAM — excelente custo-benefício).
+5. **Key pair**: crie uma chave `.pem` (para acessar via SSH) e guarde com segurança.
+6. **Network settings (Security Group)**:
+   - Permita **SSH (porta 22)** apenas para **My IP** (ou use AWS Systems Manager Session Manager).
+   - **Não abra portas 80 nem 443** — o Cloudflare Tunnel cuida disso!
+7. **Storage**: `20 GB gp3` (espaço de sobra para SO, Docker, `catalog.sqlite` de 1,6 GB e backups temporários).
+8. **Advanced details → IAM instance profile**: selecione `portal-ec2-backup-role`.
+9. Clique em **Launch instance**.
+
+---
+
+## Parte 4 — Preparar a EC2 e subir a aplicação
+
+### 4.1 Conectar na EC2 e instalar Docker + utilitários
+
+```bash
+ssh -i sua-chave.pem ubuntu@IP_DA_EC2
+```
+
+Dentro da EC2:
+
+```bash
+sudo apt-get update
+sudo apt-get install -y docker.io docker-compose-v2 sqlite3 awscli git
+sudo usermod -aG docker $USER
+newgrp docker
+```
+
+*(Opcional, recomendado em instâncias de 2 GB RAM para dar folga ao WeasyPrint)* — criar 2 GB de swap:
+
+```bash
+sudo fallocate -l 2G /swapfile
+sudo chmod 600 /swapfile
+sudo mkswap /swapfile
+sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+```
+
+### 4.2 Clonar o repositório na EC2
+
+```bash
+sudo mkdir -p /opt/portal
+sudo chown -R $USER:$USER /opt/portal
+git clone URL_DO_SEU_REPOSITORIO /opt/portal
+cd /opt/portal
+```
+
+### 4.3 Enviar a pasta `data/` do seu Mac para a EC2 (sem `data/sources/`)
+
+No seu **Mac** (na pasta do projeto), rode:
+
+```bash
+rsync -avz --progress \
+  --exclude 'sources/' \
+  -e "ssh -i sua-chave.pem" \
+  ./data/ ubuntu@IP_DA_EC2:/opt/portal/data/
+```
+
+Isso transfere apenas `catalog.sqlite`, `atendimentos.sqlite`, `ephe/` e `maps/`, pulando os 433 MB de `data/sources/`.
+
+### 4.4 Configurar o `.env` e subir os containers
+
+Na **EC2**, dentro de `/opt/portal`:
+
+```bash
+cp .env.example .env
+python3 -c "import secrets; print(secrets.token_hex(32))"
+```
+
+Edite `.env` (`nano .env`) e preencha:
+
+- `PORTAL_SECRET_KEY` com a chave gerada acima.
+- `CLOUDFLARE_TUNNEL_TOKEN` com o token do tunnel criado na Parte 2.1.
+- `BACKUP_S3_BUCKET` com o nome do seu bucket S3.
+
+Suba a aplicação:
+
+```bash
+docker compose up -d --build
+```
+
+Verifique se os dois containers estão saudáveis:
+
+```bash
+docker compose ps
+docker compose logs --tail=50
+```
+
+---
+
+## Parte 5 — Ativar o backup diário automático no S3
+
+Na **EC2**, teste o script uma vez:
+
+```bash
+/opt/portal/scripts/backup_sqlite_s3.sh
+```
+
+Se aparecer `Backup concluido: s3://...`, agende no `cron` para rodar todo dia às 03:00 (UTC):
+
+```bash
+crontab -e
+```
+
+Adicione a linha:
+
+```cron
+0 3 * * * /opt/portal/scripts/backup_sqlite_s3.sh >> /var/log/portal-backup.log 2>&1
+```
+
+---
+
+## Como atualizar o código no futuro
+
+Quando você fizer novas alterações no projeto e der `git push`:
+
+```bash
+ssh -i sua-chave.pem ubuntu@IP_DA_EC2
+cd /opt/portal
+git pull
+docker compose up -d --build
+```
+
+Seus dados em `/opt/portal/data/` permanecem intactos fora do container.
