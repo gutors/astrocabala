@@ -45,7 +45,7 @@ class AcceptanceTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         if not (DATA / 'catalog.sqlite').exists() or not (EPHE / 'sepl_18.se1').exists():
-            raise RuntimeError('Prepare o catálogo e as efemérides locais para executar as provas')
+            raise unittest.SkipTest('catálogo e efemérides locais não configurados')
         cls.chart = calculate_exact(datetime(1990, 7, 15, 10, 30), MACEIO, EPHE)
 
     def app_client(self):
