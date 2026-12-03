@@ -1,3 +1,4 @@
+import json
 import os
 import re
 import shutil
@@ -15,14 +16,18 @@ from portal.astrocartography import (
     REGIONS,
     calculate_astrocartography,
     calculate_relocated_chart,
+    find_line_crossings,
     find_nearby_cities,
     inspect_city_lines,
+    inspect_latitude_crossings,
+    inspect_point_lines,
+    inspect_point_zeniths,
     normalize_longitude,
     resolve_relocated_locations,
 )
 from portal.astrocartography_pdf import render_astrocartography_pdf
 from portal.astrocartography_svg import render_map_svg
-from portal.locations import get_location, search
+from portal.locations import get_location, list_cities_in_bbox, search
 from portal.service import calculate_exact
 from portal.storage import Storage
 
@@ -119,11 +124,16 @@ class AstrocartographyS1Tests(unittest.TestCase):
         client, token, _ = self.app_client()
         url = self.create_case(client, token)
         html = client.get(f'{url}/astrocartografia').get_data(as_text=True)
-        self.assertIn('método <code>in_mundo</code>', html)
+        self.assertIn('Método: <code>in_mundo</code>', html)
         self.assertIn('Astro.com', html)
         self.assertIn('mapa relocado', html)
+        self.assertIn('id="astro-leaflet-map"', html)
+        map_json = json.loads(
+            re.search(r'<script id="astro-map-data" type="application/json">(.*?)</script>', html, re.S).group(1)
+        )
+        labels = {item['label'] for item in map_json['lines']}
         for angle in ('MC', 'IC', 'ASC', 'DSC'):
-            self.assertIn(f'<title>Sol · {angle}</title>', html)
+            self.assertIn(f'Sol · {angle}', labels)
         self.assertRegex(html, r'name="method" value="in_mundo"\s+checked')
         for body in DEFAULT_BODIES:
             self.assertRegex(html, f'name="bodies" value="{body}"\\s+checked')
@@ -150,7 +160,7 @@ class AstrocartographyS1Tests(unittest.TestCase):
         resp = client.get(f'{url}/astrocartografia?method=zodiacal&bodies=sun&bodies=pluto&filter_applied=1')
         self.assertEqual(resp.status_code, 200)
         html = resp.get_data(as_text=True)
-        self.assertIn('método <code>zodiacal</code>', html)
+        self.assertIn('Método: <code>zodiacal</code>', html)
 
     def test_criteria_6_and_8_filter_bodies_and_validation(self):
         client, token, _ = self.app_client()
@@ -161,10 +171,13 @@ class AstrocartographyS1Tests(unittest.TestCase):
         )
         self.assertEqual(filtered.status_code, 200)
         html = filtered.get_data(as_text=True)
-        world_section = html.split('Mapa-múndi astrocartográfico', 1)[1].split('Recorte regional', 1)[0]
-        self.assertEqual(world_section.count('<title>Sol · MC</title>'), 1)
-        self.assertIn('Nodo Sul · MC', world_section)
-        self.assertNotIn('Plutão · MC', world_section)
+        map_json = json.loads(
+            re.search(r'<script id="astro-map-data" type="application/json">(.*?)</script>', html, re.S).group(1)
+        )
+        labels = [item['label'] for item in map_json['lines']]
+        self.assertEqual(labels.count('Sol · MC'), 1)
+        self.assertIn('Nodo Sul · MC', labels)
+        self.assertNotIn('Plutão · MC', labels)
 
         empty_bodies = client.get(f'{url}/astrocartografia?method=in_mundo&filter_applied=1')
         self.assertEqual(empty_bodies.status_code, 400)
@@ -250,17 +263,21 @@ class AstrocartographyS2Tests(unittest.TestCase):
         default_resp = client.get(f'{url}/astrocartografia')
         self.assertEqual(default_resp.status_code, 200)
         default_html = default_resp.get_data(as_text=True)
-        self.assertIn('Recorte regional · América do Sul / Brasil', default_html)
+        default_map = json.loads(
+            re.search(r'<script id="astro-map-data" type="application/json">(.*?)</script>', default_html, re.S).group(1)
+        )
+        self.assertEqual(default_map['region'], 'south_america')
         for region_key in ('south_america', 'europe', 'north_america', 'asia_oceania'):
             self.assertIn(f'value="{region_key}"', default_html)
-        self.assertIn('class="birth-marker"', default_html)
+        self.assertEqual(default_map['birth_point']['name'], 'Maceió')
 
         europe_resp = client.get(f'{url}/astrocartografia?region=europe')
         self.assertEqual(europe_resp.status_code, 200)
         europe_html = europe_resp.get_data(as_text=True)
-        self.assertIn('Recorte regional · Europa', europe_html)
-        regional_section = europe_html.split('Recorte regional · Europa', 1)[1].split('Radar de cidades', 1)[0]
-        self.assertNotIn('class="birth-marker"', regional_section)
+        europe_map = json.loads(
+            re.search(r'<script id="astro-map-data" type="application/json">(.*?)</script>', europe_html, re.S).group(1)
+        )
+        self.assertEqual(europe_map['region'], 'europe')
 
         self.assertEqual(client.get(f'{url}/astrocartografia?region=invalid').status_code, 400)
 
@@ -340,7 +357,7 @@ class AstrocartographyS2Tests(unittest.TestCase):
         default_radar = client.get(f'{url}/astrocartografia')
         self.assertEqual(default_radar.status_code, 200)
         default_radar_html = default_radar.get_data(as_text=True)
-        self.assertIn('Brasil', default_radar_html.split('Radar de cidades', 1)[1].split('Consultar distância', 1)[0])
+        self.assertIn('Brasil', default_radar_html.split('Radar de cidades', 1)[1].split('Mapas relocados', 1)[0])
         self.assertEqual(client.get(f'{url}/astrocartografia?radius_km=0').status_code, 400)
         self.assertEqual(client.get(f'{url}/astrocartografia?radius_km=1500').status_code, 400)
 
@@ -351,18 +368,24 @@ class AstrocartographyS2Tests(unittest.TestCase):
     def test_criterion_12_inspect_small_city_regardless_of_population(self):
         client, token = self.app_client()
         url = self.create_case(client, token)
+        chart_id = int(url.rsplit('/', 1)[-1])
         small_places = client.get('/localidades?q=Laufnitzgraben').get_json()
         self.assertTrue(small_places)
         small = small_places[0]
 
-        resp = client.get(f'{url}/astrocartografia?inspect_location_id={small["id"]}')
+        resp = client.get(
+            f'/api/mapas/{chart_id}/astrocartografia/inspecionar?location_id={small["id"]}'
+        )
         self.assertEqual(resp.status_code, 200)
-        html = resp.get_data(as_text=True)
-        self.assertIn('Laufnitzgraben', html)
-        self.assertIn('km', html)
+        payload = resp.get_json()
+        self.assertEqual(payload['location']['name'], 'Laufnitzgraben')
+        self.assertTrue(payload['lines'])
+        self.assertGreaterEqual(payload['lines'][0]['distance_km'], 0.0)
 
         self.assertEqual(
-            client.get(f'{url}/astrocartografia?inspect_location_id=nonexistent-city-id').status_code,
+            client.get(
+                f'/api/mapas/{chart_id}/astrocartografia/inspecionar?location_id=nonexistent-city-id'
+            ).status_code,
             400,
         )
 
@@ -444,33 +467,34 @@ class AstrocartographyS3Tests(unittest.TestCase):
         self.assertIn('Leão 04°', added_html)
 
         lisbon_canonical = get_location(DATA / 'catalog.sqlite', lisbon['id'])['name']
-        world_section = added_html.split('Mapa-múndi astrocartográfico', 1)[1].split('Recorte regional', 1)[0]
-        regional_section = added_html.split('Recorte regional', 1)[1].split('Radar de cidades', 1)[0]
-        self.assertIn('class="relocated-marker"', world_section)
-        self.assertIn(lisbon_canonical, world_section)
-        self.assertIn('class="relocated-marker"', regional_section)
-        self.assertIn(lisbon_canonical, regional_section)
+        added_map = json.loads(
+            re.search(r'<script id="astro-map-data" type="application/json">(.*?)</script>', added_html, re.S).group(1)
+        )
+        relocated_names = [item['name'] for item in added_map['relocated_points']]
+        self.assertIn(lisbon_canonical, relocated_names)
 
         removed = client.get(
             f'{url}/astrocartografia?region=europe&relocated_location_ids={lisbon["id"]}&remove_relocated_id={lisbon["id"]}'
         )
         self.assertEqual(removed.status_code, 200)
-        self.assertIn('Nenhuma cidade relocada selecionada', removed.get_data(as_text=True))
+        self.assertIn('Nenhuma cidade adicionada à curadoria ainda', removed.get_data(as_text=True))
         self.assertEqual(client.get(url).get_data(as_text=True), natal_before)
 
-        three_ok = client.get(
-            f'{url}/astrocartografia?relocated_location_ids={lisbon["id"]}'
-            f'&relocated_location_ids={tokyo["id"]}&relocated_location_ids={sao_paulo["id"]}'
-        )
-        self.assertEqual(three_ok.status_code, 200)
-
-        four_bad = client.get(
+        madrid = search(DATA / 'catalog.sqlite', 'Madrid')[0]
+        four_ok = client.get(
             f'{url}/astrocartografia?relocated_location_ids={lisbon["id"]}'
             f'&relocated_location_ids={tokyo["id"]}&relocated_location_ids={sao_paulo["id"]}'
             f'&relocated_location_ids={paris["id"]}'
         )
-        self.assertEqual(four_bad.status_code, 400)
-        self.assertIn('máximo 3', four_bad.get_data(as_text=True))
+        self.assertEqual(four_ok.status_code, 200)
+
+        five_bad = client.get(
+            f'{url}/astrocartografia?relocated_location_ids={lisbon["id"]}'
+            f'&relocated_location_ids={tokyo["id"]}&relocated_location_ids={sao_paulo["id"]}'
+            f'&relocated_location_ids={paris["id"]}&relocated_location_ids={madrid["id"]}'
+        )
+        self.assertEqual(five_bad.status_code, 400)
+        self.assertIn('máximo 4', five_bad.get_data(as_text=True))
 
         nonexistent = client.get(f'{url}/astrocartografia?relocated_location_ids=missing-city-999')
         self.assertEqual(nonexistent.status_code, 400)
@@ -479,7 +503,7 @@ class AstrocartographyS3Tests(unittest.TestCase):
         with self.assertRaises(ValueError):
             resolve_relocated_locations(
                 DATA / 'catalog.sqlite',
-                [lisbon['id'], tokyo['id'], sao_paulo['id'], paris['id']],
+                [lisbon['id'], tokyo['id'], sao_paulo['id'], paris['id'], madrid['id']],
             )
 
 
@@ -557,7 +581,8 @@ class AstrocartographyS4Tests(unittest.TestCase):
         self.assertIn('Recorte regional · Europa', preview0_html)
         self.assertIn('Radar de cidades próximas às linhas', preview0_html)
 
-        # Page counts via WeasyPrint: 0 -> 2, 1 -> 3, 3 -> 5
+        # Page counts via WeasyPrint (inclui Página 2 de Curadoria quando há notas ou cidades):
+        # 0 cidades + 1 região + notas -> 3 páginas; 1 cidade + 1 região -> 4; 3 cidades + 1 região -> 6
         store = Storage(path / 'atendimentos.sqlite')
         saved_chart = store.get_chart(chart_id)
         appointment = store.get_appointment(saved_chart['appointment_id'])
@@ -569,7 +594,7 @@ class AstrocartographyS4Tests(unittest.TestCase):
             DATA / 'catalog.sqlite',
             EPHE,
         )
-        self.assertEqual(len(doc0.pages), 2)
+        self.assertEqual(len(doc0.pages), 3)
 
         _, doc1 = render_astrocartography_pdf(
             saved_chart['data'],
@@ -586,7 +611,7 @@ class AstrocartographyS4Tests(unittest.TestCase):
             DATA / 'catalog.sqlite',
             EPHE,
         )
-        self.assertEqual(len(doc1.pages), 3)
+        self.assertEqual(len(doc1.pages), 4)
 
         draft3_resp = client.post(
             f'/mapas/{chart_id}/astrocartografia/rascunho',
@@ -610,7 +635,7 @@ class AstrocartographyS4Tests(unittest.TestCase):
             DATA / 'catalog.sqlite',
             EPHE,
         )
-        self.assertEqual(len(doc3.pages), 5)
+        self.assertEqual(len(doc3.pages), 6)
 
         # Offline export via WeasyPrint + _safe_fetch
         with patch('socket.socket.connect', side_effect=AssertionError('rede proibida')):
@@ -626,7 +651,7 @@ class AstrocartographyS4Tests(unittest.TestCase):
             f.write(pdf_resp.data)
             f.flush()
             info = subprocess.check_output(['pdfinfo', f.name], text=True)
-        self.assertRegex(info, r'Pages:\s+5')
+        self.assertRegex(info, r'Pages:\s+6')
         self.assertRegex(info, r'Page size:\s+841\.89 x 595\.2\d+ pts \(A4\)')
 
         # Export listed separately in Astrocartography, NOT in natal edit PDF list
@@ -667,3 +692,535 @@ class AstrocartographyS4Tests(unittest.TestCase):
         blocked = client.post(f'/astrocartografia/{draft_id}/exportar', data={'csrf': token})
         self.assertEqual(blocked.status_code, 400)
         self.assertIn('Confirme o horário histórico', blocked.get_data(as_text=True))
+
+
+class AstrocartographyInteractiveMapTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if not (DATA / 'catalog.sqlite').exists() or not (EPHE / 'sepl_18.se1').exists():
+            raise unittest.SkipTest('catálogo e efemérides locais não configurados')
+        cls.exact_chart = calculate_exact(datetime(1990, 7, 15, 10, 30), MACEIO, EPHE)
+
+    def app_client(self, with_maps=True):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        path = Path(tmp.name)
+        (path / 'catalog.sqlite').symlink_to(DATA / 'catalog.sqlite')
+        (path / 'ephe').symlink_to(EPHE)
+        if with_maps and MAPS.exists():
+            (path / 'maps').symlink_to(MAPS)
+        app = create_app(path)
+        app.testing = True
+        client = app.test_client()
+        initial = client.get('/')
+        token = re.search(rb'name="csrf" value="([^"]+)"', initial.data).group(1).decode()
+        return client, token
+
+    def create_case(self, client, token):
+        place = next(
+            item
+            for item in search(DATA / 'catalog.sqlite', 'maceio')
+            if item['source'] == 'IBGE' and item['region'] == 'AL'
+        )
+        response = client.post(
+            '/calcular',
+            data={
+                'csrf': token,
+                'name': 'Pessoa Mapa Interativo',
+                'birth_date': '1990-07-15',
+                'birth_time': '10:30',
+                'location_id': place['id'],
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        return int(response.location.rsplit('/', 1)[-1])
+
+    def test_list_cities_in_bbox_and_antimeridian_wrap(self):
+        br_cities = list_cities_in_bbox(
+            DATA / 'catalog.sqlite',
+            lon_min=-50.0,
+            lon_max=-40.0,
+            lat_min=-25.0,
+            lat_max=-20.0,
+            min_population=500000,
+            limit=20,
+        )
+        self.assertTrue(br_cities)
+        names = [city['name'] for city in br_cities]
+        self.assertIn('São Paulo', names)
+        pops = [city['population'] for city in br_cities]
+        self.assertEqual(pops, sorted(pops, reverse=True))
+
+        pacific_wrap = list_cities_in_bbox(
+            DATA / 'catalog.sqlite',
+            lon_min=170.0,
+            lon_max=195.0,
+            lat_min=-45.0,
+            lat_max=25.0,
+            min_population=100000,
+            limit=20,
+        )
+        self.assertTrue(pacific_wrap)
+        for city in pacific_wrap:
+            lon = float(city['longitude'])
+            self.assertTrue(lon >= 170.0 or lon <= -165.0)
+
+        with self.assertRaises(ValueError):
+            list_cities_in_bbox(
+                DATA / 'catalog.sqlite',
+                lon_min=-10,
+                lon_max=10,
+                lat_min=-10,
+                lat_max=10,
+                limit=0,
+            )
+
+    def test_inspect_point_lines_validation_and_accuracy(self):
+        astro_data = calculate_astrocartography(self.exact_chart, EPHE, bodies=['sun'])
+        sun_mc = next(line for line in astro_data['lines'] if line['body'] == 'sun' and line['angle'] == 'MC')
+        mc_lon = sun_mc['points'][0][1]
+
+        matches = inspect_point_lines(astro_data, -23.55, mc_lon + 360.0, limit=4)
+        self.assertEqual(matches[0]['body'], 'sun')
+        self.assertEqual(matches[0]['angle'], 'MC')
+        self.assertLess(matches[0]['distance_km'], 1.0)
+
+        with self.assertRaises(ValueError):
+            inspect_point_lines(astro_data, 95.0, 0.0)
+
+    def test_interactive_api_endpoints_and_static_assets(self):
+        client, token = self.app_client()
+        chart_id = self.create_case(client, token)
+
+        data_resp = client.get(f'/api/mapas/{chart_id}/astrocartografia/dados?method=zodiacal&bodies=sun&bodies=venus')
+        self.assertEqual(data_resp.status_code, 200)
+        payload = data_resp.get_json()
+        self.assertEqual(payload['method'], 'zodiacal')
+        self.assertEqual(payload['bodies'], ['sun', 'venus'])
+        self.assertEqual(len(payload['lines']), 8)
+        self.assertEqual(payload['birth_point']['name'], 'Maceió')
+
+        self.assertEqual(
+            client.get(f'/api/mapas/{chart_id}/astrocartografia/dados?method=invalid').status_code,
+            400,
+        )
+
+        cities_world = client.get('/api/astrocartografia/cidades?min_lat=-60&max_lat=60&min_lon=-180&max_lon=180&zoom=2')
+        self.assertEqual(cities_world.status_code, 200)
+        world_json = cities_world.get_json()
+        self.assertEqual(world_json['min_population'], 1000000)
+        self.assertTrue(world_json['cities'])
+
+        cities_local = client.get('/api/astrocartografia/cidades?min_lat=-24.5&max_lat=-22.5&min_lon=-47.5&max_lon=-45.5&zoom=10')
+        self.assertEqual(cities_local.status_code, 200)
+        local_json = cities_local.get_json()
+        self.assertEqual(local_json['min_population'], 5000)
+        self.assertTrue(local_json['cities'])
+
+        inspect_free = client.get(
+            f'/api/mapas/{chart_id}/astrocartografia/inspecionar?lat=-23.55&lon=-46.63&bodies=sun&bodies=venus'
+        )
+        self.assertEqual(inspect_free.status_code, 200)
+        free_json = inspect_free.get_json()
+        self.assertIsNone(free_json['location'])
+        self.assertTrue(free_json['lines'])
+
+        lisbon = next(item for item in client.get('/localidades?q=Lisboa').get_json() if item['country'] == 'Portugal')
+        inspect_city = client.get(
+            f'/api/mapas/{chart_id}/astrocartografia/inspecionar?location_id={lisbon["id"]}'
+        )
+        self.assertEqual(inspect_city.status_code, 200)
+        city_json = inspect_city.get_json()
+        self.assertEqual(city_json['location']['id'], lisbon['id'])
+        self.assertTrue(city_json['lines'])
+
+        self.assertEqual(
+            client.get(f'/api/mapas/{chart_id}/astrocartografia/inspecionar').status_code,
+            400,
+        )
+        self.assertEqual(
+            client.get(f'/api/mapas/{chart_id}/astrocartografia/inspecionar?lat=120&lon=0').status_code,
+            400,
+        )
+
+        world_geom = client.get('/api/mapas/geometria/world')
+        self.assertEqual(world_geom.status_code, 200)
+        self.assertTrue(world_geom.get_json()['features'])
+
+        for asset in (
+            '/static/vendor/leaflet/leaflet.js',
+            '/static/vendor/leaflet/leaflet.css',
+            '/static/astro_map.js',
+            '/static/astro_map.css',
+        ):
+            with client.get(asset) as asset_resp:
+                self.assertEqual(asset_resp.status_code, 200)
+
+        self.assertEqual(
+            client.get(
+                f'/api/mapas/{chart_id}/astrocartografia/dados',
+                headers={'Host': 'evil.example'},
+            ).status_code,
+            403,
+        )
+
+    def test_page_layout_order_header_actions_relocated_autocomplete_and_dynamic_radar_api(self):
+        client, token = self.app_client()
+        chart_id = self.create_case(client, token)
+
+        html = client.get(f'/mapas/{chart_id}/astrocartografia').get_data(as_text=True)
+
+        header_html = html.split('<header class="site">', 1)[1].split('</header>', 1)[0]
+        self.assertIn(f'href="/mapas/{chart_id}"', header_html)
+        self.assertIn('Voltar ao mapa natal', header_html)
+        self.assertIn('Atendimentos', header_html)
+
+        self.assertNotIn('Consultar distância de qualquer cidade', html)
+        self.assertNotIn('Atualizar mapa e configurações do PDF', html)
+        self.assertIn('id="astro-radar-details"', html)
+        self.assertIn('id="astro-relocated-details"', html)
+        self.assertIn('id="exportar-pdf"', html)
+        self.assertIn('Entrega para o Cliente', html)
+        self.assertIn('id="astro-pdf-form"', html)
+        self.assertIn('id="pdf-country-search"', html)
+        self.assertIn('id="pdf-country-results"', html)
+        self.assertIn('id="relocated-search"', html)
+        self.assertIn('id="relocated-search-results"', html)
+        self.assertIn('id="relocated-selected-id"', html)
+        self.assertNotIn('id="relocated-select"', html)
+
+        countries_br = client.get('/api/paises?q=br').get_json()
+        self.assertIn('Brasil', countries_br)
+        countries_pt = client.get('/api/paises?q=port').get_json()
+        self.assertIn('Portugal', countries_pt)
+        countries_de = client.get('/api/paises?q=alem').get_json()
+        self.assertIn('Alemanha', countries_de)
+        countries_us = client.get('/api/paises?q=estados').get_json()
+        self.assertIn('Estados Unidos', countries_us)
+        countries_ch = client.get('/api/paises?q=suica').get_json()
+        self.assertIn('Suíça', countries_ch)
+        countries_nl = client.get('/api/paises?q=holanda').get_json()
+        self.assertIn('Países Baixos', countries_nl)
+        self.assertEqual(client.get('/api/paises?q=b').get_json(), [])
+
+        radar_pt_country = client.get(
+            f'/api/mapas/{chart_id}/astrocartografia/radar?country=Estados%20Unidos&radius_km=400'
+        )
+        self.assertEqual(radar_pt_country.status_code, 200)
+        us_radar_json = radar_pt_country.get_json()
+        self.assertEqual(us_radar_json['title_scope'], 'País: Estados Unidos')
+        self.assertTrue(us_radar_json['cities'])
+
+        pos_title = html.index('<h1>Astrocartografia de')
+        pos_map = html.index('id="mapa-interativo"')
+        pos_radar = html.index('id="radar-cidades"')
+        pos_relocated = html.index('id="mapas-relocados"')
+        pos_config = html.index('id="configuracoes-pdf"')
+        pos_pdf = html.index('Síntese geral e ações de entrega')
+        self.assertTrue(pos_title < pos_map < pos_radar < pos_relocated < pos_config < pos_pdf)
+
+        radar_point = client.get(
+            f'/api/mapas/{chart_id}/astrocartografia/radar?lat=-23.55&lon=-46.63&label=São%20Paulo&radius_km=250'
+        )
+        self.assertEqual(radar_point.status_code, 200)
+        point_json = radar_point.get_json()
+        self.assertEqual(point_json['title_scope'], 'Arredores de São Paulo')
+        self.assertEqual(point_json['radius_km'], 250)
+        self.assertIsInstance(point_json['cities'], list)
+
+        radar_region = client.get(
+            f'/api/mapas/{chart_id}/astrocartografia/radar?region=europe&radius_km=250'
+        )
+        self.assertEqual(radar_region.status_code, 200)
+        region_json = radar_region.get_json()
+        self.assertEqual(region_json['title_scope'], 'Europa')
+        self.assertIsInstance(region_json['cities'], list)
+
+        radar_empty_angles = client.get(
+            f'/api/mapas/{chart_id}/astrocartografia/radar?region=europe&angles_applied=1'
+        )
+        self.assertEqual(radar_empty_angles.status_code, 200)
+        self.assertEqual(radar_empty_angles.get_json()['cities'], [])
+
+        self.assertEqual(
+            client.get(
+                f'/api/mapas/{chart_id}/astrocartografia/radar?lat=120&lon=0'
+            ).status_code,
+            400,
+        )
+
+    def test_zeniths_pdf_svg_crossings_and_inspector_interpretations(self):
+        astro_data = calculate_astrocartography(self.exact_chart, EPHE, method='in_mundo')
+        zeniths = astro_data['zeniths']
+        self.assertEqual(len(zeniths), len(DEFAULT_BODIES))
+
+        sun_zenith = next(item for item in zeniths if item['body'] == 'sun')
+        sun_mc = next(line for line in astro_data['lines'] if line['body'] == 'sun' and line['angle'] == 'MC')
+        sun_asc = next(line for line in astro_data['lines'] if line['body'] == 'sun' and line['angle'] == 'ASC')
+        sun_dsc = next(line for line in astro_data['lines'] if line['body'] == 'sun' and line['angle'] == 'DSC')
+        self.assertEqual(sun_mc['points'][0][0], -85.0)
+        self.assertEqual(sun_mc['points'][-1][0], 85.0)
+        self.assertAlmostEqual(sun_asc['points'][0][0], sun_dsc['points'][0][0], places=3)
+        self.assertAlmostEqual(sun_asc['points'][0][1], sun_dsc['points'][0][1], places=3)
+        self.assertAlmostEqual(sun_asc['points'][-1][0], sun_dsc['points'][-1][0], places=3)
+        self.assertAlmostEqual(sun_asc['points'][-1][1], sun_dsc['points'][-1][1], places=3)
+        self.assertAlmostEqual(sun_zenith['longitude'], sun_mc['points'][0][1], places=3)
+        self.assertTrue(-25.0 <= sun_zenith['latitude'] <= 25.0)
+
+        svg = render_map_svg(astro_data, MAPS, scale='110m')
+        self.assertIn('class="zenith-marker"', svg)
+        self.assertIn('Zênite de Sol', svg)
+
+        crossings = find_line_crossings(astro_data)
+        self.assertTrue(crossings)
+        sample_cross = crossings[0]
+        matched_crossings = inspect_latitude_crossings(astro_data, sample_cross['latitude'], max_lat_diff=0.5)
+        self.assertTrue(any(item['label'] == sample_cross['label'] for item in matched_crossings))
+
+        nearby_z = inspect_point_zeniths(
+            astro_data,
+            sun_zenith['latitude'],
+            sun_zenith['longitude'],
+            max_distance_km=50.0,
+        )
+        self.assertTrue(nearby_z)
+        self.assertEqual(nearby_z[0]['body'], 'sun')
+        self.assertLess(nearby_z[0]['distance_km'], 1.0)
+
+        client, token = self.app_client()
+        chart_id = self.create_case(client, token)
+
+        data_json = client.get(f'/api/mapas/{chart_id}/astrocartografia/dados').get_json()
+        self.assertEqual(len(data_json['zeniths']), len(DEFAULT_BODIES))
+
+        inspect_z = client.get(
+            f'/api/mapas/{chart_id}/astrocartografia/inspecionar'
+            f'?lat={sun_zenith["latitude"]}&lon={sun_zenith["longitude"]}'
+        )
+        self.assertEqual(inspect_z.status_code, 200)
+        z_json = inspect_z.get_json()
+        self.assertTrue(z_json['lines'])
+        self.assertIn('interpretation', z_json['lines'][0])
+        self.assertTrue(z_json['lines'][0]['interpretation']['summary'])
+        self.assertTrue(z_json['zeniths'])
+        self.assertEqual(z_json['zeniths'][0]['body'], 'sun')
+        self.assertIn('Zênite de Sol', z_json['zeniths'][0]['interpretation']['title'])
+
+        inspect_c = client.get(
+            f'/api/mapas/{chart_id}/astrocartografia/inspecionar'
+            f'?lat={sample_cross["latitude"]}&lon=0.0'
+        )
+        self.assertEqual(inspect_c.status_code, 200)
+        c_json = inspect_c.get_json()
+        self.assertTrue(c_json['crossings'])
+        self.assertTrue(c_json['crossings'][0]['interpretation'])
+
+    def test_multiple_regions_selection_and_pdf_pages(self):
+        client, token = self.app_client()
+        chart_id = self.create_case(client, token)
+
+        empty_regions = client.post(
+            f'/mapas/{chart_id}/astrocartografia/rascunho',
+            data={
+                'csrf': token,
+                'method': 'in_mundo',
+                'regions_submitted': '1',
+                'bodies': ['sun', 'moon'],
+                'radius_km': '250',
+            },
+        )
+        self.assertEqual(empty_regions.status_code, 302)
+        empty_draft_id = int(re.search(r'draft_id=(\d+)', empty_regions.location).group(1))
+        empty_preview = client.get(f'/astrocartografia/{empty_draft_id}/previa')
+        self.assertEqual(empty_preview.status_code, 200)
+        self.assertNotIn('Recorte regional ·', empty_preview.get_data(as_text=True))
+
+        all_region_keys = list(REGIONS.keys())
+        resp = client.post(
+            f'/mapas/{chart_id}/astrocartografia/rascunho',
+            data={
+                'csrf': token,
+                'method': 'in_mundo',
+                'regions_submitted': '1',
+                'regions': all_region_keys,
+                'bodies': ['sun', 'moon'],
+                'radius_km': '250',
+                'notes': 'Leitura multirregional.',
+            },
+        )
+        self.assertEqual(resp.status_code, 302)
+        draft_id = int(re.search(r'draft_id=(\d+)', resp.location).group(1))
+
+        page_html = client.get(resp.location).get_data(as_text=True)
+        for key in all_region_keys:
+            self.assertRegex(
+                page_html,
+                rf'name="regions"\s+value="{key}"\s+checked',
+            )
+
+        preview_resp = client.get(f'/astrocartografia/{draft_id}/previa')
+        self.assertEqual(preview_resp.status_code, 200)
+        preview_html = preview_resp.get_data(as_text=True)
+        for info in REGIONS.values():
+            self.assertIn(f'Recorte regional · {info["label"]}', preview_html)
+
+        _, document = render_astrocartography_pdf(
+            self.exact_chart,
+            {'name': 'Pessoa Multi', 'birth_label': '15/07/1990 10:30', 'location_label': 'Maceió, AL, Brasil'},
+            {
+                'method': 'in_mundo',
+                'regions': ['south_america', 'europe'],
+                'bodies': ['sun'],
+                'radius_km': 250,
+                'notes': 'Teste 2 regiões',
+            },
+            MAPS,
+            DATA / 'catalog.sqlite',
+            EPHE,
+        )
+        self.assertEqual(len(document.pages), 4)
+
+
+class AstrocartographyDualInterfaceTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if not (DATA / 'catalog.sqlite').exists() or not (EPHE / 'sepl_18.se1').exists():
+            raise unittest.SkipTest('catálogo e efemérides locais não configurados')
+        cls.exact_chart = calculate_exact(datetime(1990, 7, 15, 10, 30), MACEIO, EPHE)
+
+    def app_client(self):
+        tmpdir = tempfile.TemporaryDirectory()
+        self.addCleanup(tmpdir.cleanup)
+        path = Path(tmpdir.name)
+        shutil.copy(DATA / 'catalog.sqlite', path / 'catalog.sqlite')
+        os.symlink(EPHE, path / 'ephe')
+        os.symlink(MAPS, path / 'maps')
+        client = create_app(path).test_client()
+        client.get('/')
+        with client.session_transaction() as sess:
+            token = sess['csrf']
+        return client, token, path
+
+    def create_case(self, client, token):
+        maceio_loc = search(DATA / 'catalog.sqlite', 'Maceio')[0]
+        resp = client.post(
+            '/calcular',
+            data={
+                'csrf': token,
+                'name': 'Marina Silva',
+                'time_certainty': 'exact',
+                'birth_date': '1990-07-15',
+                'birth_time': '10:30',
+                'location_id': maceio_loc['id'],
+            },
+        )
+        return int(resp.location.rsplit('/', 1)[-1])
+
+    def test_layer2_natal_context_and_methodology_nodes(self):
+        from portal.astrocartography_methodology import (
+            CLIENT_ASTRO_GLOSSARY,
+            GOALS,
+            build_natal_context,
+        )
+
+        ctx = build_natal_context(self.exact_chart)
+        self.assertIn(ctx['sect'], ('diurnal', 'nocturnal'))
+        self.assertIn('sun', ctx['by_body'])
+        self.assertIn('north_node', ctx['by_body'])
+        self.assertIn('south_node', ctx['by_body'])
+        self.assertEqual(len(GOALS), 7)
+
+        glossary_bodies = {
+            item['body']
+            for group in CLIENT_ASTRO_GLOSSARY
+            for item in group['items']
+        }
+        self.assertIn('north_node', glossary_bodies)
+        self.assertIn('south_node', glossary_bodies)
+
+    def test_curation_4_cities_share_link_isolation_and_pdf_bridge(self):
+        client, token, path = self.app_client()
+        chart_id = self.create_case(client, token)
+
+        lisbon = search(DATA / 'catalog.sqlite', 'Lisbon')[0]
+        tokyo = search(DATA / 'catalog.sqlite', 'Tokyo')[0]
+        paris = search(DATA / 'catalog.sqlite', 'Paris')[0]
+        madrid = search(DATA / 'catalog.sqlite', 'Madrid')[0]
+
+        save_resp = client.post(
+            f'/mapas/{chart_id}/astrocartografia/rascunho',
+            data={
+                'csrf': token,
+                'method': 'in_mundo',
+                'regions_submitted': '1',
+                'bodies': list(DEFAULT_BODIES) + ['north_node', 'south_node'],
+                'radius_km': '200',
+                'relocated_location_ids': [lisbon['id'], tokyo['id'], paris['id'], madrid['id']],
+                f'curated_goal_{lisbon["id"]}': 'lar',
+                f'curated_horizon_{lisbon["id"]}': 'moradia',
+                f'curated_note_{lisbon["id"]}': 'Excelente equilíbrio para construir raízes com leveza.',
+                f'curated_goal_{tokyo["id"]}': 'carreira',
+                f'curated_horizon_{tokyo["id"]}': 'temporada',
+                f'curated_note_{tokyo["id"]}': 'Ritmo forte de crescimento profissional por 1 a 2 anos.',
+                'notes': 'Síntese geral do atendimento.',
+                'generate_share': '1',
+            },
+        )
+        self.assertEqual(save_resp.status_code, 302)
+        draft_id = int(re.search(r'draft_id=(\d+)', save_resp.location).group(1))
+
+        studio_html = client.get(save_resp.location).get_data(as_text=True)
+        self.assertIn('Contexto Natal · Camada 2', studio_html)
+        self.assertIn('Guia do Astrólogo (4 Camadas)', studio_html)
+        self.assertIn('/cliente/astrocartografia/', studio_html)
+
+        store = Storage(path / 'atendimentos.sqlite')
+        share = store.get_astrocartography_share_for_chart(chart_id)
+        self.assertIsNotNone(share)
+        share_token = share['token']
+
+        client_resp = client.get(
+            f'/cliente/astrocartografia/{share_token}',
+            headers={'Host': 'portal.externo.example'},
+        )
+        self.assertEqual(client_resp.status_code, 200)
+        client_html = client_resp.get_data(as_text=True)
+        self.assertIn('Cidades Selecionadas para Você', client_html)
+        self.assertIn('Excelente equilíbrio para construir raízes com leveza.', client_html)
+        self.assertIn('O que você quer explorar?', client_html)
+        self.assertIn('Nodo Norte', client_html)
+        self.assertIn('Nodo Sul', client_html)
+        self.assertNotIn(f'/mapas/{chart_id}', client_html)
+        self.assertNotIn('Atendimentos', client_html)
+
+        inspect_resp = client.get(
+            f'/api/cliente/astrocartografia/{share_token}/inspecionar?location_id={lisbon["id"]}&goal=lar',
+            headers={'Host': 'portal.externo.example'},
+        )
+        self.assertEqual(inspect_resp.status_code, 200)
+        inspect_json = inspect_resp.get_json()
+        self.assertTrue(inspect_json['is_curated'])
+        self.assertEqual(
+            inspect_json['curated_note'],
+            'Excelente equilíbrio para construir raízes com leveza.',
+        )
+        self.assertIn('profile_label', inspect_json['lines'][0]['interpretation'])
+
+        self.assertEqual(
+            client.get('/cliente/astrocartografia/token-invalido', headers={'Host': 'portal.externo.example'}).status_code,
+            404,
+        )
+        self.assertEqual(
+            client.get(f'/mapas/{chart_id}/astrocartografia', headers={'Host': 'portal.externo.example'}).status_code,
+            403,
+        )
+
+        preview_resp = client.get(f'/astrocartografia/{draft_id}/previa')
+        self.assertEqual(preview_resp.status_code, 200)
+        preview_html = preview_resp.get_data(as_text=True)
+        self.assertIn('Os 4 Cenários da Vida', preview_html)
+        self.assertIn('Os 3 Ritmos', preview_html)
+        self.assertIn('Curadoria do Astrólogo', preview_html)
+        self.assertIn('Excelente equilíbrio para construir raízes com leveza.', preview_html)
+        self.assertIn(f'/cliente/astrocartografia/{share_token}', preview_html)
+        self.assertNotIn('Recorte regional ·', preview_html)

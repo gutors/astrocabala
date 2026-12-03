@@ -1,8 +1,10 @@
 """Persistência local de atendimentos, mapas, revisões e PDFs imutáveis."""
 
 import json
+import secrets
 import sqlite3
 from contextlib import contextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 
 
@@ -14,6 +16,7 @@ class Storage:
     def __init__(self, path):
         self.path = Path(path)
         with self._connect() as db:
+            db.execute("PRAGMA journal_mode = WAL")
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS appointments (
                     id INTEGER PRIMARY KEY, data TEXT NOT NULL
@@ -37,6 +40,14 @@ class Storage:
                 CREATE TABLE IF NOT EXISTS astrocartography_exports (
                     id INTEGER PRIMARY KEY, draft_id INTEGER NOT NULL REFERENCES astrocartography_drafts(id),
                     template_version TEXT NOT NULL, pdf BLOB NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS astrocartography_shares (
+                    id INTEGER PRIMARY KEY,
+                    chart_id INTEGER NOT NULL UNIQUE REFERENCES charts(id),
+                    draft_id INTEGER NOT NULL REFERENCES astrocartography_drafts(id),
+                    token TEXT NOT NULL UNIQUE,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
                 );
             """)
 
@@ -217,5 +228,83 @@ class Storage:
                 "template_version": row[2],
                 "method": draft_data.get("method", "in_mundo"),
                 "region": draft_data.get("region", "south_america"),
+                "regions": (
+                    draft_data["regions"]
+                    if "regions" in draft_data
+                    else [draft_data.get("region", "south_america")]
+                ),
             })
         return results
+
+    def upsert_astrocartography_share(self, chart_id, draft_id):
+        """Cria ou atualiza o link exclusivo da Visão do Cliente para um mapa."""
+        now = datetime.now(timezone.utc).isoformat()
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            existing = db.execute(
+                "SELECT id, token, created_at FROM astrocartography_shares WHERE chart_id = ?",
+                (chart_id,),
+            ).fetchone()
+            if existing:
+                db.execute(
+                    "UPDATE astrocartography_shares SET draft_id = ?, updated_at = ? WHERE id = ?",
+                    (draft_id, now, existing[0]),
+                )
+                return {
+                    "id": existing[0],
+                    "chart_id": chart_id,
+                    "draft_id": draft_id,
+                    "token": existing[1],
+                    "created_at": existing[2],
+                    "updated_at": now,
+                }
+            token = secrets.token_urlsafe(24)
+            cursor = db.execute(
+                """INSERT INTO astrocartography_shares(chart_id, draft_id, token, created_at, updated_at)
+                   VALUES (?, ?, ?, ?, ?)""",
+                (chart_id, draft_id, token, now, now),
+            )
+            return {
+                "id": cursor.lastrowid,
+                "chart_id": chart_id,
+                "draft_id": draft_id,
+                "token": token,
+                "created_at": now,
+                "updated_at": now,
+            }
+
+    def get_astrocartography_share_for_chart(self, chart_id):
+        with self._connect() as db:
+            row = db.execute(
+                """SELECT id, chart_id, draft_id, token, created_at, updated_at
+                   FROM astrocartography_shares WHERE chart_id = ?""",
+                (chart_id,),
+            ).fetchone()
+        if row is None:
+            return None
+        return {
+            "id": row[0],
+            "chart_id": row[1],
+            "draft_id": row[2],
+            "token": row[3],
+            "created_at": row[4],
+            "updated_at": row[5],
+        }
+
+    def get_astrocartography_share_by_token(self, token):
+        with self._connect() as db:
+            row = db.execute(
+                """SELECT id, chart_id, draft_id, token, created_at, updated_at
+                   FROM astrocartography_shares WHERE token = ?""",
+                (token,),
+            ).fetchone()
+        if row is None:
+            raise KeyError(token)
+        return {
+            "id": row[0],
+            "chart_id": row[1],
+            "draft_id": row[2],
+            "token": row[3],
+            "created_at": row[4],
+            "updated_at": row[5],
+        }

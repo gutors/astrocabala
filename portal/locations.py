@@ -6,6 +6,12 @@ from contextlib import closing
 from functools import lru_cache
 from pathlib import Path
 
+from portal.countries_pt import (
+    COUNTRY_ALIASES_TO_EN,
+    country_to_catalog_key,
+    country_to_pt,
+)
+
 
 def normalize(value):
     return ''.join(c for c in unicodedata.normalize('NFKD', value.casefold()) if not unicodedata.combining(c)).strip()
@@ -63,7 +69,7 @@ def _cached_cities_by_population(resolved_path, mtime_ns, size, min_population, 
             rows = db.execute(
                 '''SELECT id, name, municipality, region, country, latitude, longitude, population, timezone
                    FROM locations
-                   WHERE population >= ? AND lower(country) = ?
+                   WHERE population >= ? AND lower(TRIM(country)) = ?
                    ORDER BY population DESC, name, region''',
                 (min_population, country_norm),
             ).fetchall()
@@ -83,7 +89,7 @@ def list_cities_by_population(path, min_population=100000, country=None):
         raise ValueError('População mínima deve ser não negativa')
     target = Path(path).resolve()
     stat = target.stat()
-    country_norm = country.strip().lower() if country else ''
+    country_norm = country_to_catalog_key(country) if country else ''
     return list(
         _cached_cities_by_population(
             str(target),
@@ -93,3 +99,104 @@ def list_cities_by_population(path, min_population=100000, country=None):
             country_norm,
         )
     )
+
+
+def _normalize_lon(lon):
+    return ((lon + 180.0) % 360.0) - 180.0
+
+
+def list_cities_in_bbox(
+    path,
+    *,
+    lon_min,
+    lon_max,
+    lat_min,
+    lat_max,
+    min_population=100000,
+    limit=100,
+):
+    """Retorna as cidades mais populosas dentro da janela geográfica informada."""
+    if not 1 <= int(limit) <= 500:
+        raise ValueError('Limite deve estar entre 1 e 500')
+    lat_lo = max(-90.0, min(float(lat_min), float(lat_max)))
+    lat_hi = min(90.0, max(float(lat_min), float(lat_max)))
+    span = float(lon_max) - float(lon_min)
+    full_world = span >= 360.0
+    if not full_world:
+        norm_min = _normalize_lon(float(lon_min))
+        norm_max = _normalize_lon(float(lon_max))
+        wraps_antimeridian = norm_min > norm_max
+    else:
+        norm_min = -180.0
+        norm_max = 180.0
+        wraps_antimeridian = False
+
+    cities = list_cities_by_population(path, min_population=min_population)
+    matched = []
+    max_items = int(limit)
+    for city in cities:
+        clat = float(city['latitude'])
+        if clat < lat_lo or clat > lat_hi:
+            continue
+        if not full_world:
+            clon = _normalize_lon(float(city['longitude']))
+            if wraps_antimeridian:
+                if not (clon >= norm_min or clon <= norm_max):
+                    continue
+            else:
+                if not (norm_min <= clon <= norm_max):
+                    continue
+        matched.append(city)
+        if len(matched) >= max_items:
+            break
+    return matched
+
+
+@lru_cache(maxsize=4)
+def _cached_countries(resolved_path, mtime_ns, size):
+    with closing(sqlite3.connect(f'file:{resolved_path}?mode=ro', uri=True)) as db:
+        rows = db.execute(
+            '''SELECT DISTINCT TRIM(country) AS country
+               FROM locations
+               WHERE country IS NOT NULL AND TRIM(country) != ''
+               ORDER BY country'''
+        ).fetchall()
+    alias_by_en = {}
+    for alias_norm, en_name in COUNTRY_ALIASES_TO_EN.items():
+        alias_by_en.setdefault(en_name.lower(), []).append(alias_norm)
+
+    seen = {}
+    for (raw_country,) in rows:
+        pt_name = country_to_pt(raw_country)
+        pt_norm = normalize(pt_name)
+        if pt_norm in seen:
+            continue
+        extra_keys = tuple(alias_by_en.get(raw_country.strip().lower(), []))
+        seen[pt_norm] = (pt_name, pt_norm, extra_keys)
+
+    return tuple(sorted(seen.values(), key=lambda item: item[1]))
+
+
+def search_countries(path, query, limit=15):
+    """Busca países distintos em português (PT-BR) no catálogo offline, sem sensibilidade a acentos."""
+    needle = normalize(query or '')
+    if len(needle) < 2:
+        return []
+    if not 1 <= int(limit) <= 50:
+        raise ValueError('Limite deve estar entre 1 e 50')
+    target = Path(path).resolve()
+    stat = target.stat()
+    countries = _cached_countries(str(target), stat.st_mtime_ns, stat.st_size)
+
+    prefix_matches = []
+    contains_matches = []
+    alias_matches = []
+    for pt_name, pt_norm, extra_keys in countries:
+        if pt_norm.startswith(needle):
+            prefix_matches.append(pt_name)
+        elif needle in pt_norm:
+            contains_matches.append(pt_name)
+        elif any(alias.startswith(needle) or needle in alias for alias in extra_keys):
+            alias_matches.append(pt_name)
+
+    return (prefix_matches + contains_matches + alias_matches)[: int(limit)]

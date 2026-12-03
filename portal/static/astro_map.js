@@ -1,0 +1,1514 @@
+(function () {
+  'use strict';
+
+  const dataEl = document.getElementById('astro-map-data');
+  const mapEl = document.getElementById('astro-leaflet-map');
+  if (!dataEl || !mapEl || typeof window.L === 'undefined') {
+    return;
+  }
+
+  const mapData = JSON.parse(dataEl.textContent);
+  const isClientMode = mapData.mode === 'client';
+  const apiUrls = mapData.api_urls || {
+    inspect: '/api/mapas/' + mapData.chart_id + '/astrocartografia/inspecionar',
+    radar: '/api/mapas/' + mapData.chart_id + '/astrocartografia/radar',
+    cities: '/api/astrocartografia/cidades',
+    search: '/localidades',
+    geometry: '/api/mapas/geometria/world',
+  };
+  const goalsById = {};
+  for (const g of mapData.goals || []) {
+    goalsById[g.id] = g;
+  }
+
+  const WORLD_OFFSETS = [-720, -360, 0, 360, 720];
+
+  const GLYPHS = {
+    sun: '\u2609',
+    moon: '\u263D',
+    mercury: '\u263F',
+    venus: '\u2640',
+    mars: '\u2642',
+    jupiter: '\u2643',
+    saturn: '\u2644',
+    uranus: '\u2645',
+    neptune: '\u2646',
+    pluto: '\u2647',
+    north_node: '\u260A',
+    south_node: '\u260B',
+  };
+
+  const state = {
+    baseMode: 'tiles',
+    activeAngles: new Set(['MC', 'IC', 'ASC', 'DSC']),
+    activeBodies: new Set(mapData.bodies || []),
+    activeGoalId: null,
+    allowedLineKeys: isClientMode ? new Set() : null,
+    offlineGeometryLoaded: false,
+    offlineGeometryLoading: false,
+    tileErrorCount: 0,
+    cityRequestSerial: 0,
+    inspectSerial: 0,
+    radarSerial: 0,
+    radarScope: {
+      type: 'initial',
+      region: mapData.region || 'south_america',
+      country: mapData.country || '',
+    },
+    lastInspect: null,
+    relocatedIds: new Set((mapData.relocated_points || []).map((item) => item.id)),
+  };
+
+  function isLineVisible(body, angle) {
+    if (state.allowedLineKeys !== null) {
+      return state.allowedLineKeys.has(body + ':' + angle);
+    }
+    return state.activeBodies.has(body) && state.activeAngles.has(angle);
+  }
+
+  const map = window.L.map(mapEl, {
+    center: [-15, -52],
+    zoom: 4,
+    minZoom: 2,
+    maxZoom: 13,
+    worldCopyJump: true,
+    maxBounds: [
+      [-82, -100000],
+      [82, 100000],
+    ],
+    maxBoundsViscosity: 1.0,
+    preferCanvas: true,
+  });
+
+  const tileLayer = window.L.tileLayer(
+    'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    {
+      maxZoom: 19,
+      className: 'astro-osm-tiles',
+      attribution: '&copy; OpenStreetMap contributors',
+    }
+  );
+
+  const offlineVectorGroup = window.L.layerGroup();
+  const linesGroup = window.L.layerGroup().addTo(map);
+  const zenithsGroup = window.L.layerGroup().addTo(map);
+  const lineLabelsGroup = window.L.layerGroup().addTo(map);
+  const citiesGroup = window.L.layerGroup().addTo(map);
+  const specialMarkersGroup = window.L.layerGroup().addTo(map);
+  const clickPinGroup = window.L.layerGroup().addTo(map);
+
+  const statusLodEl = document.getElementById('astro-map-lod');
+  const statusBaseEl = document.getElementById('astro-map-base-status');
+  const inspectorTitleEl = document.getElementById('astro-inspector-title');
+  const inspectorMetaEl = document.getElementById('astro-inspector-meta');
+  const inspectorReadingEl = document.getElementById('astro-inspector-reading');
+  const inspectorListEl = document.getElementById('astro-inspector-list');
+  const inspectorCrossingsEl = document.getElementById('astro-inspector-crossings');
+  const inspectorActionsEl = document.getElementById('astro-inspector-actions');
+  const radarHeadingEl = document.getElementById('astro-radar-heading');
+  const radarTableWrapEl = document.getElementById('astro-radar-table-wrap');
+  const radarBodyEl = document.getElementById('astro-radar-body');
+  const radarNoteEl = document.getElementById('astro-radar-note');
+  const radarEmptyEl = document.getElementById('astro-radar-empty');
+
+  function escapeHtml(value) {
+    return String(value == null ? '' : value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function normalizeLon(lon) {
+    return ((((lon + 180) % 360) + 360) % 360) - 180;
+  }
+
+  function unwrapLinePoints(points) {
+    if (!points || points.length < 2) {
+      return [];
+    }
+    const unwrapped = [];
+    let shift = 0;
+    let prevRawLon = null;
+    for (const pt of points) {
+      const lat = pt[0];
+      const rawLon = pt[1];
+      if (prevRawLon !== null) {
+        const diff = rawLon - prevRawLon;
+        if (diff > 180) {
+          shift -= 360;
+        } else if (diff < -180) {
+          shift += 360;
+        }
+      }
+      prevRawLon = rawLon;
+      unwrapped.push([lat, rawLon + shift]);
+    }
+    return unwrapped;
+  }
+
+  function fitRegion(regionKey) {
+    if (regionKey === 'world') {
+      map.setView([15, 0], 2);
+      return;
+    }
+    const info = mapData.regions && mapData.regions[regionKey];
+    if (!info || !info.bbox) {
+      return;
+    }
+    const [lonMin, lonMax, latMin, latMax] = info.bbox;
+    map.fitBounds(
+      [
+        [latMin, lonMin],
+        [latMax, lonMax],
+      ],
+      { padding: [16, 16] }
+    );
+  }
+
+  function setBaseMode(mode) {
+    state.baseMode = mode;
+    const btnTiles = document.getElementById('astro-base-tiles');
+    const btnOffline = document.getElementById('astro-base-offline');
+    if (btnTiles) {
+      btnTiles.classList.toggle('is-active', mode === 'tiles');
+    }
+    if (btnOffline) {
+      btnOffline.classList.toggle('is-active', mode === 'offline');
+    }
+
+    if (mode === 'tiles') {
+      if (map.hasLayer(offlineVectorGroup)) {
+        map.removeLayer(offlineVectorGroup);
+      }
+      if (!map.hasLayer(tileLayer)) {
+        tileLayer.addTo(map);
+      }
+      if (statusBaseEl) {
+        statusBaseEl.textContent = 'Mapa detalhado (OpenStreetMap)';
+      }
+    } else {
+      if (map.hasLayer(tileLayer)) {
+        map.removeLayer(tileLayer);
+      }
+      ensureOfflineGeometry();
+      if (!map.hasLayer(offlineVectorGroup)) {
+        offlineVectorGroup.addTo(map);
+      }
+      if (statusBaseEl) {
+        statusBaseEl.textContent = 'Mapa vetorial 100% offline (Natural Earth 50m)';
+      }
+    }
+  }
+
+  async function ensureOfflineGeometry() {
+    if (state.offlineGeometryLoaded || state.offlineGeometryLoading) {
+      return;
+    }
+    state.offlineGeometryLoading = true;
+    try {
+      const response = await fetch(apiUrls.geometry);
+      if (!response.ok) {
+        return;
+      }
+      const data = await response.json();
+      const offsets = WORLD_OFFSETS;
+      const features = [];
+      for (const feature of data.features || []) {
+        for (const polygon of feature.polygons || []) {
+          for (const offset of offsets) {
+            const latlngs = polygon.map((coord) => [coord[1], coord[0] + offset]);
+            features.push(latlngs);
+          }
+        }
+      }
+      window.L.polygon(features, {
+        color: '#9ab0a6',
+        weight: 0.9,
+        fillColor: '#f7f5ec',
+        fillOpacity: 1,
+        interactive: false,
+      }).addTo(offlineVectorGroup);
+      state.offlineGeometryLoaded = true;
+    } finally {
+      state.offlineGeometryLoading = false;
+    }
+  }
+
+  tileLayer.on('tileerror', () => {
+    state.tileErrorCount += 1;
+    if (state.tileErrorCount >= 6 && state.baseMode === 'tiles') {
+      setBaseMode('offline');
+      if (statusBaseEl) {
+        statusBaseEl.textContent = 'Sem acesso aos tiles — alternado automaticamente para vetorial offline';
+      }
+    }
+  });
+
+  function renderLines() {
+    linesGroup.clearLayers();
+    const offsets = WORLD_OFFSETS;
+
+    for (const line of mapData.lines || []) {
+      if (!isLineVisible(line.body, line.angle)) {
+        continue;
+      }
+      const unwrapped = unwrapLinePoints(line.points);
+      if (unwrapped.length < 2) {
+        continue;
+      }
+      const tooltipHtml = isClientMode
+        ? '<strong>' + escapeHtml(line.human_label || line.label) + '</strong>'
+        : '<strong>' +
+          escapeHtml(line.label) +
+          '</strong> · ' +
+          escapeHtml(line.angle_label) +
+          ' (' +
+          escapeHtml(line.profile_label || '') +
+          ')';
+      for (const offset of offsets) {
+        const latlngs = unwrapped.map((pt) => [pt[0], pt[1] + offset]);
+        const polyline = window.L.polyline(latlngs, {
+          color: line.color,
+          weight: Math.max(1.8, line.width * 1.25),
+          dashArray: line.dash || null,
+          opacity: 0.9,
+          interactive: true,
+        });
+        polyline.bindTooltip(tooltipHtml, { sticky: true });
+        polyline.on('mouseover', () => {
+          polyline.setStyle({ weight: 4, opacity: 1 });
+        });
+        polyline.on('mouseout', () => {
+          polyline.setStyle({ weight: Math.max(1.8, line.width * 1.25), opacity: 0.9 });
+        });
+        polyline.addTo(linesGroup);
+      }
+    }
+
+    renderZeniths();
+    renderLineLabels();
+  }
+
+  function renderZeniths() {
+    zenithsGroup.clearLayers();
+    if (isClientMode) {
+      return;
+    }
+    const offsets = WORLD_OFFSETS;
+    for (const zenith of mapData.zeniths || []) {
+      if (!isLineVisible(zenith.body, 'MC')) {
+        continue;
+      }
+      const glyph = GLYPHS[zenith.body] || '\u25CE';
+      const color = zenith.color || '#245c4a';
+      for (const offset of offsets) {
+        const latlng = [zenith.latitude, zenith.longitude + offset];
+        const icon = window.L.divIcon({
+          className: '',
+          html:
+            '<span class="astro-zenith-pin" style="color:' +
+            escapeHtml(color) +
+            '" title="' +
+            escapeHtml(zenith.label) +
+            '">' +
+            escapeHtml(glyph) +
+            '</span>',
+          iconSize: [24, 24],
+          iconAnchor: [12, 12],
+        });
+        const marker = window.L.marker(latlng, { icon: icon, zIndexOffset: 250 });
+        marker.bindTooltip(
+          '<strong>' +
+            escapeHtml(zenith.label) +
+            '</strong> · pico da linha MC (' +
+            Number(zenith.latitude).toFixed(2) +
+            '°, ' +
+            Number(zenith.longitude).toFixed(2) +
+            '°)'
+        );
+        marker.on('click', (ev) => {
+          window.L.DomEvent.stopPropagation(ev);
+          inspectPoint(zenith.latitude, zenith.longitude, null, zenith.label, {
+            updateRadar: true,
+          });
+        });
+        marker.addTo(zenithsGroup);
+      }
+    }
+  }
+
+  function renderLineLabels() {
+    lineLabelsGroup.clearLayers();
+    const bounds = map.getBounds();
+    const south = bounds.getSouth();
+    const north = bounds.getNorth();
+    const west = bounds.getWest();
+    const east = bounds.getEast();
+    const offsets = WORLD_OFFSETS;
+
+    let idx = 0;
+    for (const line of mapData.lines || []) {
+      idx += 1;
+      if (!isLineVisible(line.body, line.angle)) {
+        continue;
+      }
+      for (const offset of offsets) {
+        const inside = [];
+        for (const pt of line.points || []) {
+          const lat = pt[0];
+          const lon = pt[1] + offset;
+          if (lat >= south && lat <= north && lon >= west && lon <= east) {
+            inside.push([lat, lon]);
+          }
+        }
+        if (inside.length === 0) {
+          continue;
+        }
+        const pickIndex = Math.min(
+          inside.length - 1,
+          Math.max(0, Math.floor((inside.length * ((idx % 5) + 2)) / 8))
+        );
+        const chosen = inside[pickIndex];
+        const glyph = GLYPHS[line.body] || '';
+        const badgeText = isClientMode
+          ? (line.body_label || line.body) + ' · ' + (line.scenario_short || line.angle)
+          : (glyph ? glyph + ' ' : '') + line.angle;
+        const icon = window.L.divIcon({
+          className: '',
+          html:
+            '<span class="astro-line-badge" style="color:' +
+            escapeHtml(line.color) +
+            '">' +
+            escapeHtml(badgeText) +
+            '</span>',
+          iconSize: null,
+        });
+        window.L.marker(chosen, { icon: icon, interactive: false }).addTo(lineLabelsGroup);
+      }
+    }
+  }
+
+  function renderSpecialMarkers() {
+    specialMarkersGroup.clearLayers();
+    const offsets = WORLD_OFFSETS;
+
+    if (mapData.birth_point) {
+      const bp = mapData.birth_point;
+      for (const offset of offsets) {
+        const latlng = [bp.latitude, bp.longitude + offset];
+        const marker = window.L.circleMarker(latlng, {
+          radius: 6,
+          color: '#ffffff',
+          weight: 2,
+          fillColor: '#183e33',
+          fillOpacity: 1,
+        });
+        marker.bindTooltip('Nascimento: ' + escapeHtml(bp.name));
+        marker.on('click', (ev) => {
+          window.L.DomEvent.stopPropagation(ev);
+          inspectPoint(bp.latitude, bp.longitude, null, bp.name + ' (Nascimento)', {
+            updateRadar: true,
+          });
+        });
+        marker.addTo(specialMarkersGroup);
+
+        const labelIcon = window.L.divIcon({
+          className: '',
+          html: '<span class="astro-city-label is-natal">' + escapeHtml(bp.name) + '</span>',
+          iconAnchor: [-8, 6],
+        });
+        window.L.marker(latlng, { icon: labelIcon, interactive: false }).addTo(specialMarkersGroup);
+      }
+    }
+
+    for (const rel of mapData.relocated_points || []) {
+      for (const offset of offsets) {
+        const latlng = [rel.latitude, rel.longitude + offset];
+        const marker = window.L.circleMarker(latlng, {
+          radius: 6,
+          color: '#ffffff',
+          weight: 2,
+          fillColor: '#b77b18',
+          fillOpacity: 1,
+        });
+        marker.bindTooltip('Relocada: ' + escapeHtml(rel.name));
+        marker.on('click', (ev) => {
+          window.L.DomEvent.stopPropagation(ev);
+          inspectPoint(rel.latitude, rel.longitude, rel.id, rel.name, {
+            updateRadar: true,
+          });
+        });
+        marker.addTo(specialMarkersGroup);
+
+        const labelIcon = window.L.divIcon({
+          className: '',
+          html: '<span class="astro-city-label is-relocated">' + escapeHtml(rel.name) + '</span>',
+          iconAnchor: [-8, 6],
+        });
+        window.L.marker(latlng, { icon: labelIcon, interactive: false }).addTo(specialMarkersGroup);
+      }
+    }
+  }
+
+  function showClickPin(lat, lon) {
+    clickPinGroup.clearLayers();
+    const offsets = WORLD_OFFSETS;
+    for (const offset of offsets) {
+      window.L.circleMarker([lat, lon + offset], {
+        radius: 6,
+        color: '#ffffff',
+        weight: 2,
+        fillColor: '#b8322a',
+        fillOpacity: 1,
+        interactive: false,
+      }).addTo(clickPinGroup);
+      window.L.circleMarker([lat, lon + offset], {
+        radius: 12,
+        color: '#b8322a',
+        weight: 1.2,
+        fillOpacity: 0.12,
+        interactive: false,
+      }).addTo(clickPinGroup);
+    }
+  }
+
+  function buildAddRelocatedUrl(locationId) {
+    const params = new URLSearchParams();
+    params.set('filter_applied', '1');
+    params.set('method', mapData.method);
+    params.set('region', mapData.region);
+    params.set('radius_km', String(mapData.radius_km));
+    if (mapData.country) {
+      params.set('country', mapData.country);
+    }
+    for (const body of mapData.bodies || []) {
+      params.append('bodies', body);
+    }
+    for (const relId of state.relocatedIds) {
+      params.append('relocated_location_ids', relId);
+    }
+    params.set('add_relocated_id', locationId);
+    return '/mapas/' + mapData.chart_id + '/astrocartografia?' + params.toString();
+  }
+
+  function renderReadingCards(selectedLine, activeZeniths) {
+    if (!inspectorReadingEl) {
+      return;
+    }
+    const cards = [];
+
+    if (!isClientMode) {
+      for (const z of activeZeniths || []) {
+        const interp = z.interpretation || {};
+        const glyph = GLYPHS[z.body] || '\u25CE';
+        cards.push(
+          '<div class="astro-reading-card is-zenith">' +
+            '<h4>' +
+            escapeHtml(glyph + ' ' + (interp.title || z.label)) +
+            ' · ' +
+            Number(z.distance_km).toFixed(0) +
+            ' km</h4>' +
+            '<span class="astro-reading-intensity">' +
+            escapeHtml(interp.intensity || 'Zênite próximo') +
+            '</span>' +
+            '<p>' +
+            escapeHtml(interp.summary || '') +
+            '</p>' +
+            '</div>'
+        );
+      }
+    }
+
+    if (selectedLine && selectedLine.interpretation) {
+      const interp = selectedLine.interpretation;
+      const glyph = GLYPHS[selectedLine.body] || '';
+      const profileId = interp.profile || 'fluxo';
+      const profileLabel = interp.profile_label || 'Fluxo';
+      const cardTitle = isClientMode
+        ? (interp.human_title || selectedLine.line_label)
+        : (glyph ? glyph + ' ' : '') +
+          (interp.title || selectedLine.line_label) +
+          ' · ' +
+          Number(selectedLine.distance_km).toFixed(1) +
+          ' km';
+
+      let natalHtml = '';
+      if (!isClientMode && selectedLine.natal && selectedLine.natal.summary) {
+        const tenseClass = selectedLine.natal.has_tense_aspects ? ' has-tension' : '';
+        natalHtml =
+          '<div class="astro-natal-callout' +
+          tenseClass +
+          '"><strong>Contexto natal:</strong> ' +
+          escapeHtml(selectedLine.natal.summary) +
+          '</div>';
+      }
+
+      cards.push(
+        '<div class="astro-reading-card">' +
+          '<div class="astro-reading-head">' +
+          '<h4>' +
+          escapeHtml(cardTitle) +
+          '</h4>' +
+          '<span class="profile-pill is-' +
+          escapeHtml(profileId) +
+          '">' +
+          escapeHtml(profileLabel) +
+          '</span>' +
+          '</div>' +
+          '<span class="astro-reading-intensity">' +
+          escapeHtml(interp.intensity || '') +
+          '</span>' +
+          '<p>' +
+          escapeHtml(interp.summary || '') +
+          '</p>' +
+          natalHtml +
+          '</div>'
+      );
+    }
+
+    inspectorReadingEl.innerHTML = cards.join('');
+  }
+
+  function renderInspector(payload, fallbackTitle) {
+    if (!inspectorTitleEl || !inspectorMetaEl || !inspectorListEl || !inspectorActionsEl) {
+      return;
+    }
+    state.lastInspect = { payload: payload, fallbackTitle: fallbackTitle };
+
+    const loc = payload.location;
+    if (loc) {
+      const placeParts = [loc.name, loc.region, loc.country].filter(Boolean);
+      inspectorTitleEl.textContent = placeParts.join(' · ');
+      if (isClientMode) {
+        inspectorMetaEl.textContent = payload.is_curated
+          ? 'Cidade selecionada pelo seu astrólogo (validada nas 4 camadas).'
+          : 'Pesquisa livre no mapa · primeiro olhar das linhas mais próximas.';
+      } else {
+        const popText = loc.population
+          ? ' · pop. ' + Number(loc.population).toLocaleString('pt-BR')
+          : '';
+        inspectorMetaEl.textContent =
+          payload.latitude.toFixed(4) + '°, ' + payload.longitude.toFixed(4) + '°' + popText;
+      }
+    } else {
+      inspectorTitleEl.textContent = fallbackTitle || 'Ponto clicado no mapa';
+      inspectorMetaEl.textContent = isClientMode
+        ? 'Ponto explorado no mapa · linhas mais próximas desta região.'
+        : payload.latitude.toFixed(4) + '°, ' + payload.longitude.toFixed(4) + '° · coordenada livre';
+    }
+
+    let filteredLines = payload.lines || [];
+    if (!isClientMode) {
+      filteredLines = filteredLines.filter((item) => isLineVisible(item.body, item.angle));
+    } else if (state.allowedLineKeys && state.allowedLineKeys.size > 0 && state.activeGoalId) {
+      const matchingGoal = filteredLines.filter((item) => isLineVisible(item.body, item.angle));
+      if (matchingGoal.length > 0) {
+        filteredLines = matchingGoal;
+      }
+    }
+
+    const activeZeniths = !isClientMode
+      ? (payload.zeniths || []).filter((item) => isLineVisible(item.body, 'MC'))
+      : payload.zeniths || [];
+
+    renderReadingCards(filteredLines[0] || null, activeZeniths);
+
+    if (filteredLines.length === 0) {
+      inspectorListEl.innerHTML =
+        '<li class="hint">Nenhuma linha ativa selecionada nos filtros atuais.</li>';
+    } else {
+      const visibleLines = filteredLines.slice(0, isClientMode ? 6 : 10);
+      inspectorListEl.innerHTML = visibleLines
+        .map((item, idx) => {
+          const color = (mapData.body_colors && mapData.body_colors[item.body]) || '#245c4a';
+          const glyph = GLYPHS[item.body] || '';
+          const interp = item.interpretation || {};
+          const selectedClass = idx === 0 ? ' class="is-selected"' : '';
+          const lineName = isClientMode
+            ? interp.human_title || item.line_label
+            : glyph
+              ? glyph + ' ' + item.line_label
+              : item.line_label;
+          const rightSide = isClientMode
+            ? '<span class="profile-pill is-' +
+              escapeHtml(interp.profile || 'fluxo') +
+              '">' +
+              escapeHtml(interp.profile_label || 'Fluxo') +
+              '</span>'
+            : '<span class="astro-inspector-dist">' +
+              Number(item.distance_km).toFixed(1) +
+              ' km</span>';
+          return (
+            '<li' +
+            selectedClass +
+            ' data-line-index="' +
+            idx +
+            '" title="Clique para ler a interpretação desta linha">' +
+            '<span class="astro-inspector-line">' +
+            '<span class="astro-chip-dot" style="background:' +
+            escapeHtml(color) +
+            '"></span>' +
+            escapeHtml(lineName) +
+            '</span>' +
+            rightSide +
+            '</li>'
+          );
+        })
+        .join('');
+
+      inspectorListEl.querySelectorAll('li[data-line-index]').forEach((li) => {
+        li.addEventListener('click', () => {
+          const idx = Number(li.getAttribute('data-line-index'));
+          inspectorListEl
+            .querySelectorAll('li[data-line-index]')
+            .forEach((row) => row.classList.remove('is-selected'));
+          li.classList.add('is-selected');
+          renderReadingCards(visibleLines[idx] || null, activeZeniths);
+        });
+      });
+    }
+
+    if (inspectorCrossingsEl) {
+      if (isClientMode) {
+        const techLines = (payload.lines || [])
+          .slice(0, 6)
+          .map(
+            (item) =>
+              '<li>' +
+              escapeHtml(item.line_label) +
+              ' — ' +
+              Number(item.distance_km).toFixed(1) +
+              ' km</li>'
+          )
+          .join('');
+        const crossingsCount = (payload.crossings || []).length;
+        inspectorCrossingsEl.innerHTML =
+          '<details class="client-tech-details">' +
+          '<summary>Ver detalhes técnicos</summary>' +
+          '<p class="astro-crossings-hint">' +
+          'Coordenadas: ' +
+          payload.latitude.toFixed(3) +
+          '°, ' +
+          payload.longitude.toFixed(3) +
+          '°' +
+          (crossingsCount > 0 ? ' · ' + crossingsCount + ' cruzamento(s) na latitude' : '') +
+          '</p>' +
+          '<ul class="client-tech-list">' +
+          techLines +
+          '</ul>' +
+          '</details>';
+      } else {
+        const activeCrossings = (payload.crossings || []).filter(
+          (item) =>
+            isLineVisible(item.body_a, item.angle_a) && isLineVisible(item.body_b, item.angle_b)
+        );
+        if (activeCrossings.length === 0) {
+          inspectorCrossingsEl.innerHTML = '';
+        } else {
+          inspectorCrossingsEl.innerHTML =
+            '<div class="astro-crossings-box">' +
+            '<h4>Cruzamentos na mesma latitude (Parans)</h4>' +
+            '<p class="astro-crossings-hint">' +
+            'Os cruzamentos abaixo ocorrem na mesma faixa de latitude (' +
+            payload.latitude.toFixed(1) +
+            '°) e exercem influência contínua neste local:' +
+            '</p>' +
+            activeCrossings
+              .slice(0, 5)
+              .map((item) => {
+                return (
+                  '<div class="astro-crossing-item">' +
+                  '<div class="astro-crossing-head">' +
+                  '<span>' +
+                  escapeHtml(item.label) +
+                  '</span>' +
+                  '<span class="astro-crossing-meta">' +
+                  Number(item.latitude).toFixed(1) +
+                  '° (Δ ' +
+                  Number(item.lat_diff_km).toFixed(0) +
+                  ' km)</span>' +
+                  '</div>' +
+                  '<p>' +
+                  escapeHtml(item.interpretation || '') +
+                  '</p>' +
+                  '</div>'
+                );
+              })
+              .join('') +
+            '</div>';
+        }
+      }
+    }
+
+    inspectorActionsEl.innerHTML = '';
+    if (isClientMode) {
+      if (payload.is_curated && payload.curated_note) {
+        inspectorActionsEl.innerHTML =
+          '<div class="client-curated-note-box">' +
+          '<strong>Nota do seu astrólogo</strong>' +
+          '<p>' +
+          escapeHtml(payload.curated_note) +
+          '</p>' +
+          '</div>';
+      } else if (!payload.is_curated) {
+        inspectorActionsEl.innerHTML =
+          '<div class="client-gentle-note">' +
+          'Esta é uma exploração livre das linhas próximas. Para decisões grandes, como morar fora ou projetos longos, vale validar com seu astrólogo o Mapa Natal e o Mapa Relocado deste destino.' +
+          '</div>';
+      }
+    } else if (loc && loc.id) {
+      if (state.relocatedIds.has(loc.id)) {
+        inspectorActionsEl.innerHTML =
+          '<p class="hint" style="margin:0;font-size:12.5px">Esta cidade já está fixada na curadoria.</p>';
+      } else if (state.relocatedIds.size < mapData.max_relocated_cities) {
+        const link = document.createElement('a');
+        link.className = 'button';
+        link.style.fontSize = '13.5px';
+        link.style.padding = '8px 12px';
+        link.href = buildAddRelocatedUrl(loc.id);
+        link.textContent =
+          '+ Fixar na curadoria (' +
+          state.relocatedIds.size +
+          '/' +
+          mapData.max_relocated_cities +
+          ')';
+        inspectorActionsEl.appendChild(link);
+      } else {
+        inspectorActionsEl.innerHTML =
+          '<p class="hint" style="margin:0;font-size:12.5px">Limite de ' +
+          mapData.max_relocated_cities +
+          ' cidades na curadoria atingido.</p>';
+      }
+    }
+  }
+
+  function renderRadar(payload) {
+    if (!radarHeadingEl || !radarBodyEl || !radarTableWrapEl || !radarEmptyEl) {
+      return;
+    }
+    const scopeLabel = payload.title_scope || 'Região selecionada';
+    const radius = payload.radius_km || mapData.radius_km;
+    radarHeadingEl.textContent =
+      'Radar de cidades · ' +
+      scopeLabel +
+      ' (população \u2265 100.000 · raio de ' +
+      radius +
+      ' km)';
+
+    const cities = payload.cities || [];
+    if (cities.length === 0) {
+      radarTableWrapEl.style.display = 'none';
+      radarEmptyEl.style.display = '';
+      radarEmptyEl.textContent =
+        'Nenhuma cidade com população \u2265 100.000 encontrada dentro de ' +
+        radius +
+        ' km para os astros e filtros atuais.';
+      return;
+    }
+
+    radarEmptyEl.style.display = 'none';
+    radarTableWrapEl.style.display = '';
+    radarBodyEl.innerHTML = cities
+      .map((city) => {
+        const regionCountry = [city.region, city.country].filter(Boolean).join(', ');
+        return (
+          '<tr style="border-bottom:1px solid var(--line)">' +
+          '<td style="padding:7px 6px">' +
+          '<button type="button" class="astro-radar-focus" ' +
+          'data-radar-id="' + escapeHtml(city.id) + '" ' +
+          'data-radar-lat="' + escapeHtml(city.latitude) + '" ' +
+          'data-radar-lon="' + escapeHtml(city.longitude) + '">' +
+          escapeHtml(city.name) +
+          '</button>' +
+          '</td>' +
+          '<td style="padding:7px 6px">' + escapeHtml(regionCountry) + '</td>' +
+          '<td style="padding:7px 6px">' + escapeHtml(city.line_label) + '</td>' +
+          '<td style="padding:7px 6px;text-align:right;font-variant-numeric:tabular-nums">' +
+          Number(city.distance_km).toFixed(1) +
+          ' km</td>' +
+          '</tr>'
+        );
+      })
+      .join('');
+
+    if (radarNoteEl) {
+      const total = Number(payload.total || cities.length);
+      if (total > 80) {
+        radarNoteEl.style.display = '';
+        radarNoteEl.textContent =
+          'Exibindo as 80 cidades mais próximas de ' + total + ' encontradas.';
+      } else {
+        radarNoteEl.style.display = 'none';
+        radarNoteEl.textContent = '';
+      }
+    }
+  }
+
+  async function refreshRadar(scope) {
+    if (!radarBodyEl) {
+      return;
+    }
+    const targetScope = scope || state.radarScope;
+    state.radarScope = targetScope;
+    const serial = ++state.radarSerial;
+
+    const params = new URLSearchParams();
+    params.set('method', mapData.method);
+    params.set('radius_km', String(mapData.radius_km));
+    params.set('filter_applied', '1');
+    for (const body of state.activeBodies) {
+      params.append('bodies', body);
+    }
+    params.set('angles_applied', '1');
+    for (const angle of state.activeAngles) {
+      params.append('angles', angle);
+    }
+
+    if (targetScope.type === 'point') {
+      params.set('lat', String(targetScope.lat));
+      params.set('lon', String(normalizeLon(targetScope.lon)));
+      if (targetScope.label) {
+        params.set('label', targetScope.label);
+      }
+    } else if (targetScope.type === 'region') {
+      params.set('region', targetScope.region);
+    } else {
+      if (targetScope.country) {
+        params.set('country', targetScope.country);
+      } else {
+        params.set('region', targetScope.region || 'south_america');
+      }
+    }
+
+    if (!apiUrls.radar) {
+      return;
+    }
+    const response = await fetch(apiUrls.radar + '?' + params.toString());
+    if (!response.ok || serial !== state.radarSerial) {
+      return;
+    }
+    const payload = await response.json();
+    renderRadar(payload);
+  }
+
+  async function inspectPoint(lat, lon, locationId, fallbackTitle, options) {
+    const opts = options || {};
+    const serial = ++state.inspectSerial;
+    const normLon = normalizeLon(lon);
+    showClickPin(lat, normLon);
+
+    if (inspectorMetaEl) {
+      inspectorMetaEl.textContent = 'Calculando distâncias...';
+    }
+
+    const params = new URLSearchParams();
+    if (!isClientMode) {
+      params.set('method', mapData.method);
+      params.set('filter_applied', '1');
+      for (const body of mapData.bodies || []) {
+        params.append('bodies', body);
+      }
+    }
+    if (state.activeGoalId) {
+      params.set('goal', state.activeGoalId);
+    }
+    if (locationId) {
+      params.set('location_id', locationId);
+    } else {
+      params.set('lat', String(lat));
+      params.set('lon', String(normLon));
+    }
+
+    const response = await fetch(apiUrls.inspect + '?' + params.toString());
+    if (!response.ok || serial !== state.inspectSerial) {
+      return;
+    }
+    const payload = await response.json();
+    renderInspector(payload, fallbackTitle);
+
+    if (opts.updateRadar) {
+      const loc = payload.location;
+      const pointLabel = loc
+        ? [loc.name, loc.region, loc.country].filter(Boolean).join(' · ')
+        : fallbackTitle && fallbackTitle !== 'Ponto clicado no mapa'
+          ? fallbackTitle
+          : '';
+      refreshRadar({
+        type: 'point',
+        lat: payload.latitude,
+        lon: payload.longitude,
+        label: pointLabel,
+      });
+    }
+  }
+
+  async function refreshCities() {
+    const serial = ++state.cityRequestSerial;
+    const bounds = map.getBounds();
+    const zoom = map.getZoom();
+    const params = new URLSearchParams({
+      min_lat: bounds.getSouth().toFixed(4),
+      max_lat: bounds.getNorth().toFixed(4),
+      min_lon: bounds.getWest().toFixed(4),
+      max_lon: bounds.getEast().toFixed(4),
+      zoom: String(zoom),
+    });
+
+    const response = await fetch(apiUrls.cities + '?' + params.toString());
+    if (!response.ok || serial !== state.cityRequestSerial) {
+      return;
+    }
+    const payload = await response.json();
+    citiesGroup.clearLayers();
+
+    if (statusLodEl) {
+      statusLodEl.textContent =
+        'Zoom ' +
+        zoom +
+        ' · ' +
+        payload.cities.length +
+        ' cidades visíveis (pop. \u2265 ' +
+        Number(payload.min_population).toLocaleString('pt-BR') +
+        ')';
+    }
+
+    const placedBoxes = [];
+    const offsets = WORLD_OFFSETS;
+
+    for (const city of payload.cities || []) {
+      const isMajor = city.population >= 1000000;
+      const radius = isMajor ? 4.2 : city.population >= 250000 ? 3.2 : 2.5;
+      for (const offset of offsets) {
+        const lon = city.longitude + offset;
+        if (lon < bounds.getWest() - 2 || lon > bounds.getEast() + 2) {
+          continue;
+        }
+        const latlng = [city.latitude, lon];
+        const marker = window.L.circleMarker(latlng, {
+          radius: radius,
+          color: '#ffffff',
+          weight: 1.2,
+          fillColor: isMajor ? '#1d3557' : '#3d5a6c',
+          fillOpacity: 0.9,
+        });
+        marker.on('click', (ev) => {
+          window.L.DomEvent.stopPropagation(ev);
+          inspectPoint(city.latitude, city.longitude, city.id, city.name, {
+            updateRadar: true,
+          });
+        });
+        marker.addTo(citiesGroup);
+
+        const pt = map.latLngToContainerPoint(latlng);
+        const box = {
+          x1: pt.x + 4,
+          y1: pt.y - 8,
+          x2: pt.x + Math.min(130, city.name.length * 6.8 + 14),
+          y2: pt.y + 8,
+        };
+        const overlaps = placedBoxes.some(
+          (other) =>
+            !(box.x2 < other.x1 || box.x1 > other.x2 || box.y2 < other.y1 || box.y1 > other.y2)
+        );
+        if (!overlaps) {
+          placedBoxes.push(box);
+          const labelClass = isMajor ? 'astro-city-label is-major' : 'astro-city-label';
+          const labelIcon = window.L.divIcon({
+            className: '',
+            html: '<span class="' + labelClass + '">' + escapeHtml(city.name) + '</span>',
+            iconAnchor: [-6, 6],
+          });
+          window.L.marker(latlng, { icon: labelIcon, interactive: false }).addTo(citiesGroup);
+        }
+      }
+    }
+  }
+
+  let viewportTimer = null;
+  function scheduleViewportUpdate() {
+    if (viewportTimer) {
+      clearTimeout(viewportTimer);
+    }
+    viewportTimer = setTimeout(() => {
+      renderLineLabels();
+      refreshCities();
+    }, 180);
+  }
+
+  map.on('moveend zoomend', scheduleViewportUpdate);
+  map.on('click', (ev) => {
+    inspectPoint(ev.latlng.lat, ev.latlng.lng, null, 'Ponto clicado no mapa', {
+      updateRadar: true,
+    });
+  });
+
+  // Bind base layer toggle
+  const btnTiles = document.getElementById('astro-base-tiles');
+  const btnOffline = document.getElementById('astro-base-offline');
+  if (btnTiles) {
+    btnTiles.addEventListener('click', () => setBaseMode('tiles'));
+  }
+  if (btnOffline) {
+    btnOffline.addEventListener('click', () => setBaseMode('offline'));
+  }
+
+  // Bind region jump buttons
+  document.querySelectorAll('[data-astro-region]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = btn.getAttribute('data-astro-region');
+      if (target === 'birth' && mapData.birth_point) {
+        map.setView([mapData.birth_point.latitude, mapData.birth_point.longitude], 7);
+        inspectPoint(
+          mapData.birth_point.latitude,
+          mapData.birth_point.longitude,
+          null,
+          mapData.birth_point.name + ' (Nascimento)',
+          { updateRadar: true }
+        );
+      } else {
+        fitRegion(target);
+        refreshRadar({ type: 'region', region: target });
+      }
+    });
+  });
+
+  // Bind angle filter chips (returns to manual mode if a goal was active)
+  document.querySelectorAll('[data-astro-angle]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (state.allowedLineKeys !== null) {
+        state.activeGoalId = null;
+        state.allowedLineKeys = null;
+        syncGoalButtons('');
+      }
+      const angle = btn.getAttribute('data-astro-angle');
+      if (state.activeAngles.has(angle)) {
+        state.activeAngles.delete(angle);
+        btn.classList.remove('is-active');
+        btn.classList.add('is-muted');
+      } else {
+        state.activeAngles.add(angle);
+        btn.classList.add('is-active');
+        btn.classList.remove('is-muted');
+      }
+      renderLines();
+      if (state.lastInspect) {
+        renderInspector(state.lastInspect.payload, state.lastInspect.fallbackTitle);
+      }
+      refreshRadar(state.radarScope);
+    });
+  });
+
+  // Bind planet quick filter chips
+  document.querySelectorAll('[data-astro-body]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (state.allowedLineKeys !== null) {
+        state.activeGoalId = null;
+        state.allowedLineKeys = null;
+        syncGoalButtons('');
+      }
+      const body = btn.getAttribute('data-astro-body');
+      if (state.activeBodies.has(body)) {
+        state.activeBodies.delete(body);
+        btn.classList.remove('is-active');
+        btn.classList.add('is-muted');
+      } else {
+        state.activeBodies.add(body);
+        btn.classList.add('is-active');
+        btn.classList.remove('is-muted');
+      }
+      renderLines();
+      if (state.lastInspect) {
+        renderInspector(state.lastInspect.payload, state.lastInspect.fallbackTitle);
+      }
+      refreshRadar(state.radarScope);
+    });
+  });
+
+  // Goal filter (Layer 1 for Astrologer & Guided Mode for Client)
+  const goalProfilesEl = document.getElementById('studio-goal-profiles');
+  function syncGoalButtons(selectedGoalId) {
+    document.querySelectorAll('[data-astro-goal]').forEach((el) => {
+      const gid = el.getAttribute('data-astro-goal') || '';
+      el.classList.toggle('is-active', gid === selectedGoalId);
+    });
+    if (!goalProfilesEl) {
+      return;
+    }
+    const goal = goalsById[selectedGoalId];
+    if (!goal) {
+      goalProfilesEl.hidden = true;
+      goalProfilesEl.innerHTML = '';
+      return;
+    }
+    const profileOrder = ['fluxo', 'construcao', 'transformacao'];
+    goalProfilesEl.innerHTML = profileOrder
+      .map((profileId) => {
+        const info = (mapData.energy_profiles && mapData.energy_profiles[profileId]) || {
+          label: profileId,
+        };
+        const items = (goal.profiles && goal.profiles[profileId]) || [];
+        const tags = items
+          .map((item) => {
+            const color = (mapData.body_colors && mapData.body_colors[item.body]) || '#245c4a';
+            const text = isClientMode ? item.human_label : item.label;
+            return (
+              '<span class="studio-goal-line-tag">' +
+              '<span class="astro-chip-dot" style="background:' +
+              escapeHtml(color) +
+              '"></span>' +
+              escapeHtml(text) +
+              '</span>'
+            );
+          })
+          .join('');
+        return (
+          '<div class="studio-goal-profile-col">' +
+          '<span class="profile-pill is-' +
+          escapeHtml(profileId) +
+          '">' +
+          escapeHtml(info.label) +
+          '</span>' +
+          '<div class="studio-goal-profile-lines">' +
+          (tags || '<span class="hint" style="font-size:12px">—</span>') +
+          '</div>' +
+          '</div>'
+        );
+      })
+      .join('');
+    goalProfilesEl.hidden = false;
+  }
+
+  function applyGoal(goalId) {
+    if (!goalId) {
+      state.activeGoalId = null;
+      state.allowedLineKeys = isClientMode ? new Set() : null;
+      syncGoalButtons('');
+    } else {
+      const goal = goalsById[goalId];
+      if (!goal) {
+        return;
+      }
+      state.activeGoalId = goalId;
+      state.allowedLineKeys = new Set((goal.lines || []).map((item) => item.key));
+      syncGoalButtons(goalId);
+    }
+    renderLines();
+    if (state.lastInspect) {
+      renderInspector(state.lastInspect.payload, state.lastInspect.fallbackTitle);
+    }
+    if (!isClientMode) {
+      refreshRadar(state.radarScope);
+    }
+  }
+
+  document.querySelectorAll('[data-astro-goal]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const goalId = btn.getAttribute('data-astro-goal') || '';
+      applyGoal(goalId);
+    });
+  });
+
+  // Horizon selector guidance (Astrologer Studio)
+  const horizonTipEl = document.getElementById('studio-horizon-tip');
+  document.querySelectorAll('[data-astro-horizon]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-astro-horizon]').forEach((el) => {
+        el.classList.toggle('is-active', el === btn);
+      });
+      if (horizonTipEl) {
+        horizonTipEl.textContent = btn.getAttribute('data-horizon-tip') || '';
+      }
+    });
+  });
+
+  // Client View: "Ver no mapa" curated city cards
+  document.querySelectorAll('[data-client-focus-city]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const cityId = btn.getAttribute('data-client-focus-city');
+      const lat = Number(btn.getAttribute('data-city-lat'));
+      const lon = Number(btn.getAttribute('data-city-lon'));
+      const name = btn.getAttribute('data-city-name') || '';
+      const rel = (mapData.relocated_points || []).find((item) => item.id === cityId);
+
+      state.activeGoalId = null;
+      if (rel && rel.nearest_line_keys && rel.nearest_line_keys.length) {
+        state.allowedLineKeys = new Set(rel.nearest_line_keys);
+      } else {
+        state.allowedLineKeys = new Set();
+      }
+      syncGoalButtons('');
+      renderLines();
+
+      mapEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      map.setView([lat, lon], 6);
+      inspectPoint(lat, lon, cityId, name, { updateRadar: false });
+    });
+  });
+
+  // Guide Drawer (Astrologer or Client)
+  function bindDrawer(openBtnId, closeBtnId, backdropId) {
+    const openBtn = document.getElementById(openBtnId);
+    const closeBtn = document.getElementById(closeBtnId);
+    const backdrop = document.getElementById(backdropId);
+    if (!backdrop) {
+      return;
+    }
+    const close = () => {
+      backdrop.hidden = true;
+    };
+    const open = () => {
+      backdrop.hidden = false;
+      if (closeBtn) {
+        closeBtn.focus();
+      }
+    };
+    if (openBtn) {
+      openBtn.addEventListener('click', open);
+    }
+    if (closeBtn) {
+      closeBtn.addEventListener('click', close);
+    }
+    backdrop.addEventListener('click', (ev) => {
+      if (ev.target === backdrop) {
+        close();
+      }
+    });
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape' && !backdrop.hidden) {
+        close();
+      }
+    });
+  }
+  bindDrawer('open-astrologer-guide', 'close-astrologer-guide', 'astrologer-guide-drawer');
+  bindDrawer('open-client-guide', 'close-client-guide', 'client-guide-drawer');
+
+  // Copy exclusive client link buttons
+  document.querySelectorAll('[data-copy-url]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const url = btn.getAttribute('data-copy-url');
+      if (!url) {
+        return;
+      }
+      const original = btn.textContent;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(url);
+        } else {
+          const input = document.getElementById('client-share-url-input');
+          if (input) {
+            input.select();
+            document.execCommand('copy');
+          }
+        }
+        btn.textContent = 'Link copiado!';
+        setTimeout(() => {
+          btn.textContent = original;
+        }, 2000);
+      } catch (_err) {
+        btn.textContent = original;
+      }
+    });
+  });
+
+  // Reusable city autocomplete component
+  function bindCityAutocomplete(inputEl, resultsEl, onSelect) {
+    if (!inputEl || !resultsEl) {
+      return;
+    }
+    let searchSerial = 0;
+
+    inputEl.addEventListener('input', async () => {
+      const current = ++searchSerial;
+      const query = inputEl.value.trim();
+      resultsEl.innerHTML = '';
+      if (query.length < 2) {
+        resultsEl.classList.remove('is-open');
+        return;
+      }
+      const response = await fetch(apiUrls.search + '?q=' + encodeURIComponent(query));
+      if (!response.ok || current !== searchSerial) {
+        return;
+      }
+      const rows = await response.json();
+      if (!rows.length) {
+        resultsEl.classList.remove('is-open');
+        return;
+      }
+      for (const row of rows.slice(0, 10)) {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.className = 'astro-map-search-item';
+        const sub = [
+          row.municipality && row.municipality !== row.name ? row.municipality : '',
+          row.region,
+          row.country,
+        ]
+          .filter(Boolean)
+          .join(' · ');
+        item.innerHTML =
+          escapeHtml(row.name) + (sub ? '<small>' + escapeHtml(sub) + '</small>' : '');
+        item.addEventListener('click', () => {
+          resultsEl.classList.remove('is-open');
+          onSelect(row);
+        });
+        resultsEl.appendChild(item);
+      }
+      resultsEl.classList.add('is-open');
+    });
+
+    inputEl.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape') {
+        resultsEl.classList.remove('is-open');
+      }
+    });
+
+    document.addEventListener('click', (ev) => {
+      if (!inputEl.contains(ev.target) && !resultsEl.contains(ev.target)) {
+        resultsEl.classList.remove('is-open');
+      }
+    });
+  }
+
+  // Quick city search on map
+  const mapSearchInput = document.getElementById('astro-map-city-search');
+  const mapSearchResults = document.getElementById('astro-map-city-results');
+  bindCityAutocomplete(mapSearchInput, mapSearchResults, (row) => {
+    mapSearchInput.value = row.name;
+    map.setView([Number(row.latitude), Number(row.longitude)], 8);
+    inspectPoint(Number(row.latitude), Number(row.longitude), row.id, row.name, {
+      updateRadar: true,
+    });
+  });
+
+  // Relocated city autocomplete (auto-submit on city selection)
+  const relocatedForm = document.getElementById('relocated-add-form');
+  const relocatedSearchInput = document.getElementById('relocated-search');
+  const relocatedSearchResults = document.getElementById('relocated-search-results');
+  const relocatedSelectedId = document.getElementById('relocated-selected-id');
+  if (relocatedForm && relocatedSearchInput && relocatedSearchResults && relocatedSelectedId) {
+    bindCityAutocomplete(relocatedSearchInput, relocatedSearchResults, (row) => {
+      relocatedSearchInput.value = row.name;
+      relocatedSelectedId.value = row.id;
+      relocatedForm.submit();
+    });
+
+    relocatedForm.addEventListener('submit', (ev) => {
+      if (!relocatedSelectedId.value) {
+        ev.preventDefault();
+        const firstOption = relocatedSearchResults.querySelector('.astro-map-search-item');
+        if (firstOption) {
+          firstOption.click();
+        }
+      }
+    });
+  }
+
+  // Country autocomplete in PDF settings
+  const countrySearchInput = document.getElementById('pdf-country-search');
+  const countrySearchResults = document.getElementById('pdf-country-results');
+  if (countrySearchInput && countrySearchResults) {
+    let countrySerial = 0;
+
+    countrySearchInput.addEventListener('input', async () => {
+      const current = ++countrySerial;
+      const query = countrySearchInput.value.trim();
+      countrySearchResults.innerHTML = '';
+      if (query.length < 2) {
+        countrySearchResults.classList.remove('is-open');
+        return;
+      }
+      const response = await fetch('/api/paises?q=' + encodeURIComponent(query));
+      if (!response.ok || current !== countrySerial) {
+        return;
+      }
+      const countries = await response.json();
+      if (!countries.length) {
+        countrySearchResults.classList.remove('is-open');
+        return;
+      }
+      for (const countryName of countries) {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.className = 'astro-map-search-item';
+        item.textContent = countryName;
+        item.addEventListener('click', () => {
+          countrySearchInput.value = countryName;
+          countrySearchResults.classList.remove('is-open');
+        });
+        countrySearchResults.appendChild(item);
+      }
+      countrySearchResults.classList.add('is-open');
+    });
+
+    countrySearchInput.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape') {
+        countrySearchResults.classList.remove('is-open');
+      }
+    });
+
+    document.addEventListener('click', (ev) => {
+      if (!countrySearchInput.contains(ev.target) && !countrySearchResults.contains(ev.target)) {
+        countrySearchResults.classList.remove('is-open');
+      }
+    });
+  }
+
+  // Multi-region selection shortcuts (0 to 4 regions allowed in PDF)
+  const pdfForm = document.getElementById('astro-pdf-form');
+  const selectAllRegionsBtn = document.getElementById('pdf-regions-select-all');
+  const clearAllRegionsBtn = document.getElementById('pdf-regions-clear-all');
+  if (pdfForm) {
+    const regionBoxes = Array.from(pdfForm.querySelectorAll('input[name="regions"]'));
+    if (selectAllRegionsBtn && regionBoxes.length) {
+      selectAllRegionsBtn.addEventListener('click', () => {
+        regionBoxes.forEach((box) => {
+          box.checked = true;
+        });
+      });
+    }
+    if (clearAllRegionsBtn && regionBoxes.length) {
+      clearAllRegionsBtn.addEventListener('click', () => {
+        regionBoxes.forEach((box) => {
+          box.checked = false;
+        });
+      });
+    }
+  }
+
+  // Click city name in Radar table to fly on map (delegated for dynamic updates)
+  if (radarBodyEl) {
+    radarBodyEl.addEventListener('click', (ev) => {
+      const btn = ev.target.closest('[data-radar-lat]');
+      if (!btn) {
+        return;
+      }
+      const lat = Number(btn.getAttribute('data-radar-lat'));
+      const lon = Number(btn.getAttribute('data-radar-lon'));
+      const locId = btn.getAttribute('data-radar-id');
+      const name = btn.textContent.trim();
+      mapEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      map.setView([lat, lon], 7);
+      inspectPoint(lat, lon, locId, name, { updateRadar: false });
+    });
+  }
+
+  // Initial render
+  setBaseMode('tiles');
+  renderLines();
+  renderSpecialMarkers();
+  map.invalidateSize();
+  if (isClientMode) {
+    fitRegion('world');
+  } else {
+    fitRegion(mapData.region || 'south_america');
+    if (mapData.birth_point) {
+      inspectPoint(
+        mapData.birth_point.latitude,
+        mapData.birth_point.longitude,
+        null,
+        mapData.birth_point.name + ' (Nascimento)'
+      );
+    }
+  }
+})();

@@ -71,9 +71,25 @@ def _split_antimeridian(points):
     current = []
     for lat, lon in points:
         if current and abs(lon - current[-1][1]) > 180.0:
-            if len(current) >= 2:
-                segments.append(current)
-            current = [(lat, lon)]
+            prev_lat, prev_lon = current[-1]
+            if prev_lon > 0.0 and lon < 0.0:
+                lon_unwrapped = lon + 360.0
+                edge_out, edge_in = 180.0, -180.0
+            else:
+                lon_unwrapped = lon - 360.0
+                edge_out, edge_in = -180.0, 180.0
+            denom = lon_unwrapped - prev_lon
+            if abs(denom) > 1e-9:
+                t = (edge_out - prev_lon) / denom
+                edge_lat = prev_lat + t * (lat - prev_lat)
+                current.append((edge_lat, edge_out))
+                if len(current) >= 2:
+                    segments.append(current)
+                current = [(edge_lat, edge_in), (lat, lon)]
+            else:
+                if len(current) >= 2:
+                    segments.append(current)
+                current = [(lat, lon)]
         else:
             current.append((lat, lon))
     if len(current) >= 2:
@@ -187,6 +203,26 @@ def render_map_svg(
                 f'</g>'
             )
 
+    zenith_elements = []
+    for zenith in astro_data.get('zeniths', []):
+        zlat = float(zenith['latitude'])
+        zlon = float(zenith['longitude'])
+        if lon_min <= zlon <= lon_max and lat_min <= zlat <= lat_max:
+            zx, zy = _project(zlat, zlon, bbox, width, height)
+            body = zenith['body']
+            color = BODY_COLORS.get(body, '#245c4a')
+            zlabel = escape(zenith.get('label', f'Zênite de {BODY_LABELS.get(body, body)}'))
+            zenith_elements.append(
+                f'<g class="zenith-marker" data-body="{escape(body)}">'
+                f'<title>{zlabel}</title>'
+                f'<circle cx="{zx:.1f}" cy="{zy:.1f}" r="10.5" fill="none" stroke="{color}" '
+                f'stroke-width="0.9" stroke-dasharray="2,2" opacity="0.75"/>'
+                f'<circle cx="{zx:.1f}" cy="{zy:.1f}" r="7.5" fill="#ffffff" fill-opacity="0.94" '
+                f'stroke="{color}" stroke-width="1.6"/>'
+                f'{_glyph_svg(body, zx, zy - 0.5, color, size=10.5)}'
+                f'</g>'
+            )
+
     marker_elements = []
     if birth_point:
         blat, blon = birth_point['latitude'], birth_point['longitude']
@@ -223,6 +259,7 @@ def render_map_svg(
         f'{"".join(grid_lines)}'
         f'<path d="{" ".join(land_paths)}" fill="#f7f5ec" stroke="#9ab0a6" stroke-width="0.7"/>'
         f'{"".join(line_elements)}'
+        f'{"".join(zenith_elements)}'
         f'{"".join(label_elements)}'
         f'{"".join(marker_elements)}'
         f'</g>'

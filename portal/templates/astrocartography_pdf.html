@@ -7,36 +7,53 @@
   @page { size: A4 landscape; margin: 10mm 12mm; }
   * { box-sizing: border-box; }
   html { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
-  body { margin: 0; color: #172e2b; font: 9.5pt/1.32 Arial, sans-serif; }
+  body { margin: 0; color: #172e2b; font: 9pt/1.32 Arial, sans-serif; }
   h1, h2, h3, h4, p, ul { margin: 0; }
   .page { page-break-inside: avoid; }
   .page-break { break-before: page; }
-  header { border-bottom: 1px solid #c4d0c8; padding-bottom: 2.5mm; margin-bottom: 3mm; display: flex; justify-content: space-between; align-items: flex-end; gap: 6mm; }
-  h1 { font: 22pt/1.05 Georgia, serif; letter-spacing: -0.02em; }
-  h2 { font: 13.5pt/1.15 Georgia, serif; margin-bottom: 2mm; color: #183e33; }
-  h3 { font: 11pt/1.2 Georgia, serif; margin-bottom: 1.5mm; color: #183e33; }
-  .meta { color: #465e58; font-size: 9pt; margin-top: 1mm; }
-  .conventions { text-align: right; font-size: 8.5pt; color: #465e58; max-width: 115mm; }
-  .world-map { width: 256mm; margin: 0 auto; }
-  .world-map svg { display: block; width: 100%; height: auto; max-height: 122mm; }
-  .legend-box { margin-top: 2.5mm; padding-top: 2mm; border-top: 1px solid #d5e0db; display: flex; justify-content: space-between; align-items: flex-start; gap: 6mm; }
-  .legend-bodies { display: flex; flex-wrap: wrap; gap: 2mm 4.5mm; font-size: 8.5pt; }
-  .legend-body { display: inline-flex; align-items: center; gap: 1.2mm; }
-  .legend-angles { font-size: 8.5pt; color: #465e58; white-space: nowrap; }
+  header { border-bottom: 1px solid #c4d0c8; padding-bottom: 2.2mm; margin-bottom: 2.8mm; display: flex; justify-content: space-between; align-items: flex-end; gap: 6mm; }
+  h1 { font: 21pt/1.05 Georgia, serif; letter-spacing: -0.02em; }
+  h2 { font: 13.5pt/1.15 Georgia, serif; margin-bottom: 1.5mm; color: #183e33; }
+  h3 { font: 10.5pt/1.2 Georgia, serif; margin-bottom: 1.2mm; color: #183e33; }
+  .meta { color: #465e58; font-size: 8.6pt; margin-top: 0.8mm; }
+  .conventions { text-align: right; font-size: 8.2pt; color: #465e58; max-width: 118mm; }
+  .world-map { width: 254mm; margin: 0 auto; }
+  .world-map svg { display: block; width: 100%; height: auto; max-height: 108mm; }
+  .legend-box { margin-top: 2mm; padding-top: 1.8mm; border-top: 1px solid #d5e0db; display: flex; justify-content: space-between; align-items: flex-start; gap: 6mm; }
+  .legend-bodies { display: flex; flex-wrap: wrap; gap: 1.6mm 4mm; font-size: 8.2pt; }
+  .legend-body { display: inline-flex; align-items: center; gap: 1mm; }
+  .legend-angles { font-size: 8pt; color: #465e58; white-space: nowrap; }
+  .mini-guide-band { margin-top: 2.4mm; padding: 2.4mm 3mm; border: 1px solid #cddad3; border-radius: 2mm; background: #f6faf8; display: grid; grid-template-columns: 1.25fr 1fr; gap: 5mm; font-size: 8pt; }
+  .mini-guide-band strong { color: #183e33; }
+  .pill { display: inline-block; padding: 0.6mm 2mm; border-radius: 99mm; font-size: 7.5pt; font-weight: 700; border: 0.6pt solid transparent; }
+  .pill-fluxo { background: #e8f3ee; color: #194d3b; border-color: #b7d7c8; }
+  .pill-construcao { background: #fbf4e4; color: #774e0d; border-color: #e4cf9b; }
+  .pill-transformacao { background: #e8f1f4; color: #204957; border-color: #b6ced6; }
+  .curation-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; margin-top: 1mm; }
+  .curation-card { border: 1px solid #c7d5cf; border-radius: 2mm; padding: 3mm 3.5mm; background: #fbfdfc; }
+  .curation-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 3mm; margin-bottom: 1.2mm; }
+  .curation-tags { display: flex; gap: 1.8mm; margin-bottom: 1.8mm; }
+  .tag { display: inline-block; padding: 0.5mm 2mm; border-radius: 99mm; background: #edf3ef; border: 0.5pt solid #c7d5cf; font-size: 7.5pt; font-weight: 700; color: #214a3c; }
+  .curation-note { font-size: 8.6pt; line-height: 1.38; margin-bottom: 2mm; }
+  .curation-lines { list-style: none; padding: 1.6mm 2mm; background: #f3f7f5; border-radius: 1.2mm; font-size: 8pt; color: #2f4943; }
+  .curation-lines li { padding: 0.35mm 0; }
+  .dist { color: #5b726c; font-variant-numeric: tabular-nums; }
+  .notes-box { margin-top: 3mm; padding: 2.6mm 3mm; background: #f5f8f6; border: 1px solid #c7d5cf; border-radius: 1.8mm; font-size: 8.6pt; overflow-wrap: anywhere; }
+  .share-box { margin-top: 2.5mm; padding: 2mm 3mm; background: #eef6f1; border: 1px solid #b8d5c7; border-radius: 1.8mm; font-size: 8.2pt; color: #183e33; }
+  .curated-summary-bar { margin-bottom: 2.8mm; padding: 2.2mm 3mm; background: #f6faf8; border: 1px solid #c7d5cf; border-radius: 1.8mm; font-size: 8.6pt; }
   .two-col { display: grid; grid-template-columns: 1.15fr 1fr; gap: 6mm; align-items: start; }
-  .regional-map svg { display: block; width: 100%; height: auto; max-height: 88mm; }
-  .notes-box { margin-top: 3mm; padding: 3mm; background: #f5f8f6; border-left: 2.5pt solid #245c4a; font-size: 9pt; overflow-wrap: anywhere; }
-  table { width: 100%; border-collapse: collapse; font-size: 8.5pt; }
+  .regional-map svg { display: block; width: 100%; height: auto; max-height: 112mm; }
+  table { width: 100%; border-collapse: collapse; font-size: 8.4pt; }
   th { text-align: left; border-bottom: 1.5px solid #9ab0a6; padding: 1.4mm 1.5mm; color: #183e33; }
   td { border-bottom: 1px solid #e1e9e5; padding: 1.2mm 1.5mm; }
   td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
-  .relocated-grid { display: grid; grid-template-columns: 112mm 1fr; gap: 6mm; align-items: start; }
-  .wheel-box { width: 108mm; height: 108mm; }
+  .relocated-grid { display: grid; grid-template-columns: 102mm 1fr; gap: 5.5mm; align-items: start; }
+  .wheel-box { width: 100mm; height: 100mm; }
   .wheel-box svg { display: block; width: 100%; height: 100%; }
-  .angles-highlight { background: #f5f8f6; padding: 2.5mm 3mm; border-left: 2.5pt solid #b77b18; margin-bottom: 3mm; font-size: 9.5pt; }
-  .compact-lists { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; font-size: 8.3pt; }
-  .nearest-list { list-style: none; padding: 0; margin-bottom: 3mm; font-size: 8.5pt; }
-  .nearest-list li { padding: 0.6mm 0; border-bottom: 1px solid #e7eeea; }
+  .angles-highlight { background: #f5f8f6; padding: 2.2mm 3mm; border: 1px solid #d2ded8; border-radius: 1.5mm; margin-bottom: 2.5mm; font-size: 9pt; }
+  .compact-lists { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; font-size: 8pt; }
+  .nearest-list { list-style: none; padding: 0; margin-bottom: 2.5mm; font-size: 8.2pt; }
+  .nearest-list li { padding: 0.55mm 0; border-bottom: 1px solid #e7eeea; }
 </style>
 
 <section class="page">
@@ -55,34 +72,31 @@
   <div class="legend-box">
     <div class="legend-bodies">%%BODY_LEGEND%%</div>
     <div class="legend-angles">
-      <strong>MC</strong> Meio do Céu (sólida) · <strong>IC</strong> Fundo do Céu (tracejada) ·
-      <strong>ASC</strong> Ascendente (sólida) · <strong>DSC</strong> Descendente (pontilhada)
+      <strong>MC</strong> sólida · <strong>IC</strong> tracejada ·
+      <strong>ASC</strong> sólida · <strong>DSC</strong> pontilhada ·
+      <strong>◎</strong> Zênite
+    </div>
+  </div>
+  <div class="mini-guide-band">
+    <div>
+      <strong>Os 4 Cenários da Vida:</strong>
+      <strong>MC</strong> Carreira e imagem pública ·
+      <strong>IC</strong> Lar, raízes e pertencimento ·
+      <strong>ASC</strong> Identidade e vitalidade ·
+      <strong>DSC</strong> Amor e parcerias.
+    </div>
+    <div>
+      <strong>Os 3 Ritmos:</strong>
+      <span class="pill pill-fluxo">Fluxo</span> leveza e expansão ·
+      <span class="pill pill-construcao">Construção</span> foco e estrutura ·
+      <span class="pill pill-transformacao">Transformação</span> reinvenção e propósito (inclui Nodos Lunares).
     </div>
   </div>
 </section>
 
-<section class="page page-break">
-  <header>
-    <div>
-      <h2>Recorte regional · %%REGION_LABEL%%</h2>
-      <p class="meta">Raio do radar: %%RADIUS_KM%% km (cidades com população &ge; 100.000)%%COUNTRY_NOTE%%</p>
-    </div>
-    <div class="conventions">Astrocartografia de %%NAME%%</div>
-  </header>
-  <div class="two-col">
-    <div>
-      <div class="regional-map">%%REGIONAL_SVG%%</div>
-      <div class="notes-box">
-        <h3>Notas autorais</h3>
-        <p>%%NOTES%%</p>
-      </div>
-    </div>
-    <div>
-      <h3>Radar de cidades próximas às linhas</h3>
-      %%RADAR_TABLE%%
-    </div>
-  </div>
-</section>
+%%CURATION_PAGE%%
+
+%%REGIONAL_PAGES%%
 
 %%RELOCATED_PAGES%%
 </html>

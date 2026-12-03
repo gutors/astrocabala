@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Mapa Astrocartográfico · {{ client_name }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet/leaflet.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='astro_map.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='astro_client.css') }}">
+</head>
+<body>
+  <header class="client-header">
+    <div class="client-header-brand">
+      <h1>Mapa Astrocartográfico de {{ client_name }}</h1>
+      <p class="client-header-meta">{{ birth_label }} · {{ location_label }}</p>
+    </div>
+    <button type="button" class="client-header-btn" id="open-client-guide">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+        <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+      </svg>
+      Como ler seu mapa
+    </button>
+  </header>
+
+  <main class="client-main">
+    <section class="client-section" id="cidades-selecionadas">
+      <div class="client-section-head">
+        <h2>Cidades Selecionadas para Você</h2>
+        <p>
+          Estas escolhas foram feitas pelo seu astrólogo cruzando o mapa geográfico com o seu Mapa Natal e o Mapa Relocado de cada destino.
+        </p>
+      </div>
+
+      {% if curated_cards %}
+      <div class="client-curated-grid">
+        {% for card in curated_cards %}
+        <article class="client-city-card">
+          <div class="client-city-head">
+            <h3>{{ card.city_label }}</h3>
+            <span class="profile-pill is-{{ card.primary_profile.id }}">
+              {{ card.primary_profile.label }}
+            </span>
+          </div>
+          <div class="client-city-badges">
+            <span class="client-tag">{{ card.goal_short_label }}</span>
+            <span class="client-tag">{{ card.horizon_short_label }}</span>
+          </div>
+          {% if card.note %}
+          <p class="client-city-note">{{ card.note }}</p>
+          {% else %}
+          <p class="client-city-note">
+            Destino selecionado para o foco em <strong>{{ card.goal_label }}</strong> no horizonte de <strong>{{ card.horizon_label }}</strong>.
+          </p>
+          {% endif %}
+          {% if card.nearest_lines %}
+          <ul class="client-city-lines">
+            {% for line in card.nearest_lines[:2] %}
+            <li><strong>{{ line.human_label }}</strong></li>
+            {% endfor %}
+          </ul>
+          {% endif %}
+          <div class="client-city-footer">
+            <button
+              type="button"
+              class="client-focus-btn"
+              data-client-focus-city="{{ card.location_id }}"
+              data-city-lat="{{ card.location.latitude }}"
+              data-city-lon="{{ card.location.longitude }}"
+              data-city-name="{{ card.location.name }}"
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
+                <circle cx="12" cy="10" r="3"/>
+              </svg>
+              Ver no mapa
+            </button>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="client-empty-curated">
+        Seu astrólogo ainda não fixou cidades específicas neste estudo. Você pode explorar livremente qualquer intenção e cidade no mapa interativo abaixo.
+      </div>
+      {% endif %}
+
+      {% if general_notes %}
+      <div class="client-general-note">
+        <h3>Mensagem do seu astrólogo</h3>
+        <p>{{ general_notes }}</p>
+      </div>
+      {% endif %}
+    </section>
+
+    <section class="client-section client-map-panel" id="explorar-mapa">
+      <div class="client-section-head">
+        <h2>Explore seu Mapa por Intenção</h2>
+        <p>
+          O mapa abre limpo para facilitar a leitura. Escolha abaixo o que você deseja explorar ou pesquise qualquer cidade do mundo.
+        </p>
+      </div>
+
+      <div class="client-intent-bar">
+        <div class="client-intent-head">
+          <strong>O que você quer explorar?</strong>
+          <div class="astro-map-search">
+            <input
+              type="search"
+              id="astro-map-city-search"
+              autocomplete="off"
+              placeholder="Pesquisar qualquer cidade do mundo..."
+              aria-label="Pesquisar qualquer cidade do mundo"
+            >
+            <div id="astro-map-city-results" class="astro-map-search-results"></div>
+          </div>
+        </div>
+
+        <div class="astro-map-group" role="group" aria-label="Escolher intenção para destacar no mapa">
+          <button type="button" class="astro-chip is-active" data-astro-goal="">Mapa limpo</button>
+          {% for goal in goals %}
+          <button type="button" class="astro-chip" data-astro-goal="{{ goal.id }}">
+            {{ goal.short_label }}
+          </button>
+          {% endfor %}
+        </div>
+
+        <div id="studio-goal-profiles" class="studio-goal-profiles" hidden></div>
+      </div>
+
+      <div class="astro-map-shell">
+        <div class="astro-map-toolbar">
+          <div class="astro-map-group" role="group" aria-label="Atalhos de região">
+            <button type="button" class="astro-chip" data-astro-region="world">Mundo</button>
+            {% for region_key, region_info in regions.items() %}
+            <button type="button" class="astro-chip" data-astro-region="{{ region_key }}">
+              {{ region_info.label }}
+            </button>
+            {% endfor %}
+            {% if interactive_map_data.birth_point %}
+            <button type="button" class="astro-chip" data-astro-region="birth">Nascimento</button>
+            {% endif %}
+          </div>
+
+          <div class="astro-map-group" role="group" aria-label="Estilo do mapa base">
+            <button type="button" id="astro-base-tiles" class="astro-chip is-active">Mapa detalhado</button>
+            <button type="button" id="astro-base-offline" class="astro-chip">Vetorial offline</button>
+          </div>
+        </div>
+
+        <div class="astro-map-stage">
+          <div class="astro-map-viewport-wrap">
+            <div
+              id="astro-leaflet-map"
+              role="region"
+              aria-label="Mapa astrocartográfico interativo"
+            ></div>
+            <div class="astro-map-status">
+              <span id="astro-map-base-status">Mapa detalhado (OpenStreetMap)</span>
+              <span id="astro-map-lod">Explore o mapa</span>
+            </div>
+          </div>
+
+          <aside class="astro-inspector" aria-live="polite">
+            <h3 id="astro-inspector-title">Escolha uma cidade</h3>
+            <p class="astro-inspector-meta" id="astro-inspector-meta">
+              Clique em "Ver no mapa" em uma das cidades acima, escolha uma intenção ou clique em qualquer lugar do mapa para ler as influências.
+            </p>
+            <div id="astro-inspector-actions"></div>
+            <div id="astro-inspector-reading"></div>
+            <ul class="astro-inspector-list" id="astro-inspector-list"></ul>
+            <div id="astro-inspector-crossings"></div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <section class="client-section client-guide-panel" id="guia-cliente">
+      <div class="client-section-head">
+        <h2>Guia Rápido de Leitura</h2>
+        <p>
+          Você não muda quem é ao viajar ou morar em outro lugar — mas cada cidade coloca um holofote diferente sobre seus talentos, emoções, relações e oportunidades.
+        </p>
+      </div>
+
+      <div class="client-steps-grid">
+        <div class="client-step-box">
+          <h3>1. Comece pelas suas cidades</h3>
+          <p>As cidades no topo já passaram pela análise completa do seu Mapa Natal e do Mapa Relocado de cada destino.</p>
+        </div>
+        <div class="client-step-box">
+          <h3>2. Escolha uma intenção</h3>
+          <p>Para explorar outros lugares, escolha primeiro o tema que deseja viver — evitando olhar dezenas de linhas de uma vez.</p>
+        </div>
+        <div class="client-step-box">
+          <h3>3. Considere o tempo da estadia</h3>
+          <p>Um destino pode ser incrível para férias curtas e intenso para morar (ou ótimo para um projeto de 1 a 2 anos).</p>
+        </div>
+      </div>
+
+      <h3>Os 4 Cenários da Vida</h3>
+      <div class="client-scenarios-grid">
+        <div class="client-scenario-box">
+          <strong>Carreira e Imagem Pública (MC)</strong>
+          <p>Trabalho, vocação, visibilidade e conquistas no mundo.</p>
+        </div>
+        <div class="client-scenario-box">
+          <strong>Lar e Raízes (IC)</strong>
+          <p>Vida íntima, família, descanso e sensação de pertencimento.</p>
+        </div>
+        <div class="client-scenario-box">
+          <strong>Identidade e Vitalidade (ASC)</strong>
+          <p>Energia física, presença, confiança e forma como as pessoas percebem você.</p>
+        </div>
+        <div class="client-scenario-box">
+          <strong>Relações e Parcerias (DSC)</strong>
+          <p>Amor, amizades próximas, sócios e encontros marcantes.</p>
+        </div>
+      </div>
+
+      <h3>Os 3 Ritmos de Energia</h3>
+      <div class="guide-profiles-row">
+        {% for p_key, p_info in energy_profiles.items() %}
+        <div class="guide-profile-box is-{{ p_key }}">
+          <span class="profile-pill is-{{ p_key }}">{{ p_info.label }}</span>
+          <p>{{ p_info.description }}</p>
+        </div>
+        {% endfor %}
+      </div>
+
+      <h3 style="margin-top:26px">O Significado dos Astros e dos Nodos Lunares</h3>
+      {% for group in client_glossary %}
+      <div class="client-glossary-group">
+        <h4>{{ group.group }}</h4>
+        <div class="client-glossary-grid">
+          {% for item in group['items'] %}
+          <div class="client-glossary-item">
+            <div class="client-glossary-item-top">
+              <strong>{{ item.label }}</strong>
+              <span class="profile-pill is-{{ item.profile }}">
+                {{ energy_profiles[item.profile].label }}
+              </span>
+            </div>
+            <p>{{ item.text }}</p>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endfor %}
+    </section>
+  </main>
+
+  <div class="guide-drawer-backdrop" id="client-guide-drawer" hidden>
+    <div class="guide-drawer" role="dialog" aria-modal="true" aria-labelledby="client-guide-drawer-title">
+      <div class="guide-drawer-head">
+        <h2 id="client-guide-drawer-title">Como Ler seu Mapa Astrocartográfico</h2>
+        <button type="button" class="guide-close-btn" id="close-client-guide" aria-label="Fechar guia">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+      <div class="guide-drawer-body">
+        <p style="margin-top:0">
+          Na astrocartografia não existem lugares "bons" ou "ruins" — existem <strong>ritmos diferentes</strong>, cada um útil para uma fase da vida.
+        </p>
+
+        <h3>Os 3 Ritmos de Energia</h3>
+        <div class="guide-layers-list">
+          {% for p_key, p_info in energy_profiles.items() %}
+          <div class="guide-layer-item">
+            <span class="profile-pill is-{{ p_key }}">{{ p_info.label }}</span>
+            <p>{{ p_info.description }}</p>
+          </div>
+          {% endfor %}
+        </div>
+
+        <h3>Distância da Linha</h3>
+        <ul class="guide-plain-list">
+          <li><strong>Até 150 km:</strong> influência direta e muito perceptível.</li>
+          <li><strong>Entre 150 km e 400 km:</strong> influência clara e equilibrada.</li>
+          <li><strong>Acima de 400 km:</strong> influência mais suave, como pano de fundo.</li>
+        </ul>
+
+        <h3>Os Nodos Lunares</h3>
+        <div class="guide-nodes-list">
+          {% for item in client_glossary[-1]['items'] %}
+          <div class="guide-node-item">
+            <strong>{{ item.label }}</strong>
+            <p>{{ item.text }}</p>
+          </div>
+          {% endfor %}
+        </div>
+
+        <h3>Pesquisa Livre</h3>
+        <p>
+          A busca livre mostra o primeiro olhar das linhas que passam perto de qualquer cidade. Se você encontrar um novo destino para <strong>moradia definitiva ou projeto de longo prazo</strong>, vale validar com seu astrólogo o Mapa Natal e o Mapa Relocado daquele lugar.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <script id="astro-map-data" type="application/json">{{ interactive_map_data | tojson }}</script>
+  <script src="{{ url_for('static', filename='vendor/leaflet/leaflet.js') }}"></script>
+  <script src="{{ url_for('static', filename='astro_map.js') }}"></script>
+</body>
+</html>

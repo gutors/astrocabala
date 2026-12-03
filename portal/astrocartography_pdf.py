@@ -16,7 +16,19 @@ from portal.astrocartography import (
     calculate_astrocartography,
     calculate_relocated_chart,
     find_nearby_cities,
+    inspect_city_lines,
     resolve_relocated_locations,
+    validate_region,
+    validate_regions,
+)
+from portal.astrocartography_interpretations import describe_line
+from portal.astrocartography_methodology import (
+    ENERGY_PROFILES,
+    GOALS,
+    GOALS_BY_ID,
+    HORIZONS,
+    human_line_label,
+    normalize_curated_cities,
 )
 from portal.astrocartography_svg import BODY_COLORS, render_map_svg
 from portal.glyphs import planet_icon
@@ -27,7 +39,7 @@ from portal.report import birth_description
 def _text(value):
     cleaned = str(value or '').strip()
     if not cleaned:
-        return 'Nenhuma nota autoral registrada.'
+        return ''
     return escape(cleaned).replace('\n', '<br>')
 
 
@@ -64,13 +76,126 @@ def _radar_table_html(nearby_cities):
     )
 
 
-def _relocated_pages_html(relocated_charts, person_name):
+def _curation_page_html(
+    curated_entries,
+    relocated_locations,
+    astro_data,
+    person_name,
+    notes,
+    client_share_url=None,
+):
+    """Página 2: Curadoria do Astrólogo (até 4 cidades) + síntese geral + link interativo."""
+    loc_by_id = {loc['id']: loc for loc in (relocated_locations or [])}
+    cards_html = []
+    for entry in curated_entries:
+        loc = loc_by_id.get(entry['location_id'])
+        if not loc:
+            continue
+        goal_info = GOALS_BY_ID.get(entry['goal'], GOALS[0])
+        horizon_info = HORIZONS.get(entry['horizon'], HORIZONS['moradia'])
+        loc_title = ', '.join(filter(None, (loc.get('name'), loc.get('region'), loc.get('country'))))
+        nearest = inspect_city_lines(astro_data, loc, limit=3)
+        primary_profile = ENERGY_PROFILES['fluxo']
+        lines_list = []
+        for idx, line in enumerate(nearest):
+            desc = describe_line(
+                line['body'],
+                line['angle'],
+                line['distance_km'],
+                goal_id=goal_info['id'],
+            )
+            if idx == 0:
+                primary_profile = ENERGY_PROFILES[desc['profile']]
+            lines_list.append(
+                f'<li>{escape(human_line_label(line["body"], line["angle"], goal_id=goal_info["id"]))}'
+                f' <span class="dist">({line["distance_km"]:.0f} km)</span></li>'
+            )
+        note_html = _text(entry.get('note', ''))
+        if not note_html:
+            note_html = escape(
+                f'Cidade selecionada para {goal_info["label"]} no horizonte de {horizon_info["label"]}.'
+            )
+        cards_html.append(
+            '<article class="curation-card">'
+            '<div class="curation-card-head">'
+            f'<h3>{escape(loc_title)}</h3>'
+            f'<span class="pill pill-{escape(primary_profile["id"])}">{escape(primary_profile["label"])}</span>'
+            '</div>'
+            '<div class="curation-tags">'
+            f'<span class="tag">{escape(goal_info["short_label"])}</span>'
+            f'<span class="tag">{escape(horizon_info["short_label"])}</span>'
+            '</div>'
+            f'<p class="curation-note">{note_html}</p>'
+            f'<ul class="curation-lines">{"".join(lines_list)}</ul>'
+            '</article>'
+        )
+
+    notes_html = _text(notes)
+    if not cards_html and not notes_html and not client_share_url:
+        return ''
+
+    body_parts = []
+    if cards_html:
+        body_parts.append(f'<div class="curation-grid">{"".join(cards_html)}</div>')
+    else:
+        body_parts.append(
+            '<p class="meta">Nenhuma cidade específica foi fixada na curadoria deste rascunho.</p>'
+        )
+
+    footer_parts = []
+    if notes_html:
+        footer_parts.append(
+            '<div class="notes-box">'
+            '<h3>Síntese geral do astrólogo</h3>'
+            f'<p>{notes_html}</p>'
+            '</div>'
+        )
+    if client_share_url:
+        footer_parts.append(
+            '<div class="share-box">'
+            '<strong>Explore seu mapa interativo:</strong> '
+            f'<span>{escape(client_share_url)}</span>'
+            '</div>'
+        )
+
+    return (
+        '<section class="page page-break">'
+        '<header>'
+        '<div>'
+        '<h2>Curadoria do Astrólogo · Cidades Selecionadas</h2>'
+        '<p class="meta">Seleção validada nas 4 camadas (Intenção, Mapa Natal, Parans e Mapa Relocado)</p>'
+        '</div>'
+        f'<div class="conventions">Astrocartografia de {escape(person_name)}</div>'
+        '</header>'
+        f'{"".join(body_parts)}'
+        f'{"".join(footer_parts)}'
+        '</section>'
+    )
+
+
+def _relocated_pages_html(relocated_charts, person_name, curated_by_id):
     pages = []
     for item in relocated_charts:
         loc = item['location']
         loc_title = ', '.join(filter(None, (loc.get('name'), loc.get('region'), loc.get('country'))))
+        cur = curated_by_id.get(loc['id'])
+        cur_block = ''
+        if cur:
+            goal_info = GOALS_BY_ID.get(cur['goal'], GOALS[0])
+            horizon_info = HORIZONS.get(cur['horizon'], HORIZONS['moradia'])
+            note_text = _text(cur.get('note', ''))
+            note_p = f'<p style="margin-top:1.2mm">{note_text}</p>' if note_text else ''
+            cur_block = (
+                '<div class="curated-summary-bar">'
+                f'<strong>{escape(goal_info["label"])}</strong> · '
+                f'<span>Horizonte: {escape(horizon_info["label"])}</span>'
+                f'{note_p}'
+                '</div>'
+            )
+
         nearest = ''.join(
-            f'<li>{escape(line["line_label"])} — {line["distance_km"]:.1f} km</li>'
+            f'<li>{escape(human_line_label(line["body"], line["angle"]))} '
+            f'<span class="dist">({escape(line["line_label"])} · {line["distance_km"]:.1f} km)</span></li>'
             for line in item['nearest_lines'][:5]
         )
         positions = ''.join(
@@ -88,6 +213,7 @@ def _relocated_pages_html(relocated_charts, person_name):
             f'<p class="meta">Mesmo instante UTC do nascimento calculado para {loc["latitude"]:.3f}°, {loc["longitude"]:.3f}°</p></div>'
             f'<div class="conventions">Astrocartografia de {escape(person_name)}</div>'
             '</header>'
+            f'{cur_block}'
             '<div class="relocated-grid">'
             f'<div class="wheel-box">{item["wheel_svg"]}</div>'
             '<div>'
@@ -108,13 +234,85 @@ def _relocated_pages_html(relocated_charts, person_name):
     return ''.join(pages)
 
 
-def render_astrocartography_pdf(chart, appointment, draft_data, maps_dir, catalog_path, ephemeris_path):
+def _regional_pages_html(
+    astro_data,
+    selected_regions,
+    maps_dir,
+    catalog_path,
+    *,
+    radius_km,
+    country,
+    birth_loc,
+    relocated_locations,
+    person_name,
+):
+    if not selected_regions:
+        return ''
+    country_note = f' · País: {escape(country)}' if country else ''
+    pages = []
+    for idx, region_key in enumerate(selected_regions):
+        region_info = REGIONS[region_key]
+        regional_svg = render_map_svg(
+            astro_data,
+            maps_dir,
+            bbox=region_info['bbox'],
+            scale='50m',
+            width=760,
+            height=440,
+            birth_point=birth_loc,
+            relocated_points=relocated_locations,
+            title=f"Recorte regional · {region_info['label']}",
+            clip_id=f'pdf-clip-region-{idx}',
+        )
+        nearby_cities = find_nearby_cities(
+            astro_data,
+            catalog_path,
+            radius_km=radius_km,
+            country=country,
+            bbox=None if country else region_info['bbox'],
+        )
+        pages.append(
+            '<section class="page page-break">'
+            '<header>'
+            '<div>'
+            f'<h2>Recorte regional · {escape(region_info["label"])}</h2>'
+            f'<p class="meta">Raio do radar: {radius_km} km (cidades com população &ge; 100.000){country_note}</p>'
+            '</div>'
+            f'<div class="conventions">Astrocartografia de {escape(person_name)}</div>'
+            '</header>'
+            '<div class="two-col">'
+            '<div>'
+            f'<div class="regional-map">{regional_svg}</div>'
+            '</div>'
+            '<div>'
+            '<h3>Radar de cidades próximas às linhas</h3>'
+            f'{_radar_table_html(nearby_cities)}'
+            '</div>'
+            '</div>'
+            '</section>'
+        )
+    return ''.join(pages)
+
+
+def render_astrocartography_pdf(
+    chart,
+    appointment,
+    draft_data,
+    maps_dir,
+    catalog_path,
+    ephemeris_path,
+    *,
+    client_share_url=None,
+):
     """Monta a prévia HTML (A4 landscape) e renderiza o documento WeasyPrint offline."""
     if chart.get('uncertainty') or not chart.get('utc'):
         raise ValueError('A astrocartografia exige horário exato de nascimento')
 
     method = draft_data.get('method', 'in_mundo')
-    region = draft_data.get('region', DEFAULT_REGION)
+    if 'regions' in draft_data:
+        selected_regions = validate_regions(draft_data.get('regions'), allow_empty=True)
+    else:
+        selected_regions = [validate_region(draft_data.get('region', DEFAULT_REGION))]
     bodies = draft_data.get('bodies') or []
     radius_km = int(draft_data.get('radius_km', DEFAULT_RADIUS_KM))
     country = draft_data.get('country') or None
@@ -123,6 +321,11 @@ def render_astrocartography_pdf(chart, appointment, draft_data, maps_dir, catalo
 
     astro_data = calculate_astrocartography(chart, ephemeris_path, method=method, bodies=bodies)
     relocated_locations = resolve_relocated_locations(catalog_path, relocated_ids)
+    curated_entries = normalize_curated_cities(
+        draft_data.get('curated_cities'),
+        relocated_ids=[loc['id'] for loc in relocated_locations],
+    )
+    curated_by_id = {entry['location_id']: entry for entry in curated_entries}
     birth_loc = chart.get('birth', {}).get('location')
 
     world_svg = render_map_svg(
@@ -133,24 +336,24 @@ def render_astrocartography_pdf(chart, appointment, draft_data, maps_dir, catalo
         relocated_points=relocated_locations,
         clip_id='pdf-clip-world',
     )
-    regional_svg = render_map_svg(
+    curation_page = _curation_page_html(
+        curated_entries,
+        relocated_locations,
         astro_data,
-        maps_dir,
-        bbox=REGIONS[region]['bbox'],
-        scale='50m',
-        width=760,
-        height=440,
-        birth_point=birth_loc,
-        relocated_points=relocated_locations,
-        title=f"Recorte regional · {REGIONS[region]['label']}",
-        clip_id='pdf-clip-region',
+        appointment['name'],
+        notes,
+        client_share_url=client_share_url,
     )
-    nearby_cities = find_nearby_cities(
+    regional_pages = _regional_pages_html(
         astro_data,
+        selected_regions,
+        maps_dir,
         catalog_path,
         radius_km=radius_km,
         country=country,
-        bbox=None if country else REGIONS[region]['bbox'],
+        birth_loc=birth_loc,
+        relocated_locations=relocated_locations,
+        person_name=appointment['name'],
     )
     relocated_charts = [
         calculate_relocated_chart(chart, loc, ephemeris_path, astro_data)
@@ -168,20 +371,25 @@ def render_astrocartography_pdf(chart, appointment, draft_data, maps_dir, catalo
         'METHOD_SUMMARY': escape(method_info['summary']),
         'WORLD_SVG': world_svg,
         'BODY_LEGEND': _body_legend_html(astro_data['bodies']),
-        'REGION_LABEL': escape(REGIONS[region]['label']),
-        'RADIUS_KM': str(radius_km),
-        'COUNTRY_NOTE': f' · País: {escape(country)}' if country else '',
-        'REGIONAL_SVG': regional_svg,
-        'NOTES': _text(notes),
-        'RADAR_TABLE': _radar_table_html(nearby_cities),
-        'RELOCATED_PAGES': _relocated_pages_html(relocated_charts, appointment['name']),
+        'CURATION_PAGE': curation_page,
+        'REGIONAL_PAGES': regional_pages,
+        'RELOCATED_PAGES': _relocated_pages_html(relocated_charts, appointment['name'], curated_by_id),
     }
     html = re.sub(r'%%([A-Z_]+)%%', lambda match: values[match.group(1)], template)
     document = HTML(string=html, url_fetcher=_safe_fetch).render()
     return html, document
 
 
-def export_astrocartography_pdf(chart, appointment, draft_data, maps_dir, catalog_path, ephemeris_path):
+def export_astrocartography_pdf(
+    chart,
+    appointment,
+    draft_data,
+    maps_dir,
+    catalog_path,
+    ephemeris_path,
+    *,
+    client_share_url=None,
+):
     """Gera o PDF binário astrocartográfico após validar a conferência histórica do horário."""
     if chart.get('birth', {}).get('historical_review_required'):
         raise ValueError('Confirme o horário histórico antes de exportar')
@@ -192,5 +400,6 @@ def export_astrocartography_pdf(chart, appointment, draft_data, maps_dir, catalo
         maps_dir,
         catalog_path,
         ephemeris_path,
+        client_share_url=client_share_url,
     )
     return document.write_pdf()

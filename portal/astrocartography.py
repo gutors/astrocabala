@@ -86,7 +86,7 @@ EARTH_RADIUS_KM = 6371.0
 DEFAULT_RADIUS_KM = 150
 MIN_RADIUS_KM = 10
 MAX_RADIUS_KM = 1000
-MAX_RELOCATED_CITIES = 3
+MAX_RELOCATED_CITIES = 4
 
 
 @lru_cache(maxsize=1)
@@ -188,34 +188,61 @@ def calculate_astrocartography(chart, ephemeris_path, *, method='in_mundo', bodi
     gmst_deg = swiss.sidtime(julian_day) * 15.0
     obliquity_deg = swiss.calc_ut(julian_day, swiss.ECL_NUT, 0)[0][0]
 
-    latitudes = list(range(-66, 67, lat_step))
+    max_lat = 85.0
+    meridian_lats = list(range(-85, 86, lat_step))
+    if meridian_lats[-1] != 85:
+        meridian_lats.append(85)
+
     lines = []
+    zeniths = []
     for body_key in selected_bodies:
         ra, dec = _equatorial_position(swiss, julian_day, obliquity_deg, body_key, method)
         mc_lon = normalize_longitude(ra - gmst_deg)
         ic_lon = normalize_longitude(mc_lon + 180.0)
+        zeniths.append({
+            'body': body_key,
+            'label': f'Zênite de {BODY_LABELS.get(body_key, body_key)}',
+            'latitude': round(dec, 4),
+            'longitude': round(mc_lon, 4),
+        })
         lines.append({
             'body': body_key,
             'angle': 'MC',
-            'points': [[float(lat), round(mc_lon, 4)] for lat in latitudes],
+            'points': [[float(lat), round(mc_lon, 4)] for lat in meridian_lats],
         })
         lines.append({
             'body': body_key,
             'angle': 'IC',
-            'points': [[float(lat), round(ic_lon, 4)] for lat in latitudes],
+            'points': [[float(lat), round(ic_lon, 4)] for lat in meridian_lats],
         })
 
         tan_dec = math.tan(math.radians(dec))
+        lat_limit = 90.0 - abs(dec)
+        bound = min(max_lat, lat_limit)
+        curve_lats = [float(lat) for lat in meridian_lats if abs(lat) < bound - 1e-6]
+        if lat_limit <= max_lat:
+            for offset in (0.6, 0.25, 0.08, 0.015, 0.0):
+                val = lat_limit - offset
+                if val > 0.0:
+                    curve_lats.append(-val)
+                    curve_lats.append(val)
+        else:
+            curve_lats.extend((-max_lat, max_lat))
+        curve_lats = sorted({round(lat, 5) for lat in curve_lats if -bound <= lat <= bound})
+
         asc_points = []
         dsc_points = []
-        for lat in latitudes:
+        for lat in curve_lats:
             arg = -math.tan(math.radians(lat)) * tan_dec
-            if -1.0 <= arg <= 1.0:
-                h0 = math.degrees(math.acos(arg))
-                asc_lon = normalize_longitude(ra - h0 - gmst_deg)
-                dsc_lon = normalize_longitude(ra + h0 - gmst_deg)
-                asc_points.append([float(lat), round(asc_lon, 4)])
-                dsc_points.append([float(lat), round(dsc_lon, 4)])
+            if arg < -1.0:
+                arg = -1.0
+            elif arg > 1.0:
+                arg = 1.0
+            h0 = math.degrees(math.acos(arg))
+            asc_lon = normalize_longitude(ra - h0 - gmst_deg)
+            dsc_lon = normalize_longitude(ra + h0 - gmst_deg)
+            asc_points.append([round(lat, 4), round(asc_lon, 4)])
+            dsc_points.append([round(lat, 4), round(dsc_lon, 4)])
         lines.append({'body': body_key, 'angle': 'ASC', 'points': asc_points})
         lines.append({'body': body_key, 'angle': 'DSC', 'points': dsc_points})
 
@@ -230,6 +257,7 @@ def calculate_astrocartography(chart, ephemeris_path, *, method='in_mundo', bodi
         },
         'bodies': selected_bodies,
         'lines': lines,
+        'zeniths': zeniths,
     }
 
 
@@ -237,6 +265,16 @@ def validate_region(region):
     if region not in REGIONS:
         raise ValueError(f'Região inválida: {region}')
     return region
+
+
+def validate_regions(regions, *, allow_empty=False):
+    """Valida de 0 (quando allow_empty) ou 1 até todos os recortes regionais disponíveis."""
+    cleaned = list(dict.fromkeys(str(item).strip() for item in (regions or []) if str(item).strip()))
+    if not cleaned:
+        if allow_empty:
+            return []
+        raise ValueError('Selecione ao menos um recorte regional')
+    return [validate_region(item) for item in cleaned]
 
 
 def validate_radius_km(radius_km):
@@ -315,6 +353,144 @@ def inspect_city_lines(astro_data, location, *, limit=10):
                 'distance_km': round(dist, 1),
             })
     matches.sort(key=lambda item: (item['distance_km'], item['body'], item['angle']))
+    return matches[:limit] if limit else matches
+
+
+def inspect_point_lines(astro_data, latitude, longitude, *, limit=10):
+    """Calcula a distância de uma coordenada geográfica livre até todas as linhas ativas."""
+    lat = float(latitude)
+    lon = normalize_longitude(float(longitude))
+    if not -90.0 <= lat <= 90.0:
+        raise ValueError('Latitude deve estar entre -90 e 90 graus')
+    return inspect_city_lines(
+        astro_data,
+        {'latitude': lat, 'longitude': lon},
+        limit=limit,
+    )
+
+
+def inspect_point_zeniths(astro_data, latitude, longitude, *, max_distance_km=500.0):
+    """Retorna os pontos de Zênite dentro de max_distance_km do local informado."""
+    lat = float(latitude)
+    lon = normalize_longitude(float(longitude))
+    if not -90.0 <= lat <= 90.0:
+        raise ValueError('Latitude deve estar entre -90 e 90 graus')
+    matches = []
+    for zenith in astro_data.get('zeniths', []):
+        dist = haversine_km(lat, lon, float(zenith['latitude']), float(zenith['longitude']))
+        if dist <= max_distance_km:
+            matches.append({
+                'body': zenith['body'],
+                'label': zenith['label'],
+                'latitude': float(zenith['latitude']),
+                'longitude': float(zenith['longitude']),
+                'distance_km': round(dist, 1),
+            })
+    matches.sort(key=lambda item: (item['distance_km'], item['body']))
+    return matches
+
+
+def find_line_crossings(astro_data):
+    """Encontra todos os cruzamentos (parans) entre linhas de astros distintos."""
+    lines = astro_data.get('lines', [])
+    crossings = []
+    total = len(lines)
+
+    for idx_a in range(total):
+        line_a = lines[idx_a]
+        pts_a = line_a.get('points') or []
+        if len(pts_a) < 2:
+            continue
+        is_meridian_a = line_a['angle'] in ('MC', 'IC')
+
+        for idx_b in range(idx_a + 1, total):
+            line_b = lines[idx_b]
+            if line_a['body'] == line_b['body']:
+                continue
+            pts_b = line_b.get('points') or []
+            if len(pts_b) < 2:
+                continue
+            is_meridian_b = line_b['angle'] in ('MC', 'IC')
+
+            if is_meridian_a and is_meridian_b:
+                continue
+
+            found_coords = []
+            if is_meridian_a or is_meridian_b:
+                meridian_lon = pts_a[0][1] if is_meridian_a else pts_b[0][1]
+                curve_pts = pts_b if is_meridian_a else pts_a
+                for k in range(len(curve_pts) - 1):
+                    lat1, lon1 = curve_pts[k]
+                    lat2, lon2 = curve_pts[k + 1]
+                    d1 = normalize_longitude(lon1 - meridian_lon)
+                    d2 = normalize_longitude(lon2 - meridian_lon)
+                    if abs(d2 - d1) > 90.0:
+                        continue
+                    if d1 == 0.0:
+                        found_coords.append((float(lat1), float(meridian_lon)))
+                    elif (d1 < 0.0 < d2) or (d2 < 0.0 < d1):
+                        t = -d1 / (d2 - d1)
+                        cross_lat = lat1 + t * (lat2 - lat1)
+                        found_coords.append((cross_lat, float(meridian_lon)))
+            else:
+                lon_by_lat_b = {pt[0]: pt[1] for pt in pts_b}
+                for k in range(len(pts_a) - 1):
+                    lat1, lon1 = pts_a[k]
+                    lat2, lon2 = pts_a[k + 1]
+                    if lat1 not in lon_by_lat_b or lat2 not in lon_by_lat_b:
+                        continue
+                    lon1_b = lon_by_lat_b[lat1]
+                    lon2_b = lon_by_lat_b[lat2]
+                    if abs(lon2 - lon1) > 90.0 or abs(lon2_b - lon1_b) > 90.0:
+                        continue
+                    d1 = normalize_longitude(lon1 - lon1_b)
+                    d2 = normalize_longitude(lon2 - lon2_b)
+                    if abs(d2 - d1) > 90.0:
+                        continue
+                    if d1 == 0.0:
+                        found_coords.append((float(lat1), float(lon1)))
+                    elif (d1 < 0.0 < d2) or (d2 < 0.0 < d1):
+                        t = -d1 / (d2 - d1)
+                        cross_lat = lat1 + t * (lat2 - lat1)
+                        cross_lon = normalize_longitude(lon1 + t * normalize_longitude(lon2 - lon1))
+                        found_coords.append((cross_lat, cross_lon))
+
+            deduped = []
+            for c_lat, c_lon in found_coords:
+                if not any(abs(c_lat - prev_lat) < 0.05 for prev_lat, _ in deduped):
+                    deduped.append((c_lat, c_lon))
+                    crossings.append({
+                        'body_a': line_a['body'],
+                        'angle_a': line_a['angle'],
+                        'body_b': line_b['body'],
+                        'angle_b': line_b['angle'],
+                        'label': (
+                            f'{BODY_LABELS.get(line_a["body"], line_a["body"])} {line_a["angle"]}'
+                            f' × '
+                            f'{BODY_LABELS.get(line_b["body"], line_b["body"])} {line_b["angle"]}'
+                        ),
+                        'latitude': round(c_lat, 3),
+                        'longitude': round(c_lon, 3),
+                    })
+
+    return crossings
+
+
+def inspect_latitude_crossings(astro_data, latitude, *, max_lat_diff=1.0, limit=8):
+    """Retorna os cruzamentos (parans) situados na mesma faixa de latitude do local."""
+    lat = float(latitude)
+    if not -90.0 <= lat <= 90.0:
+        raise ValueError('Latitude deve estar entre -90 e 90 graus')
+    matches = []
+    for crossing in find_line_crossings(astro_data):
+        diff = abs(crossing['latitude'] - lat)
+        if diff <= max_lat_diff:
+            matches.append({
+                **crossing,
+                'lat_diff_deg': round(diff, 2),
+                'lat_diff_km': round(diff * 111.0, 1),
+            })
+    matches.sort(key=lambda item: (item['lat_diff_deg'], item['body_a'], item['body_b']))
     return matches[:limit] if limit else matches
 
 

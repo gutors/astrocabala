@@ -1,0 +1,579 @@
+"""Metodologia em 4 camadas, matriz de objetivos, contexto natal e guias de astrocartografia."""
+
+from portal.astrocartography import (
+    ALL_BODIES,
+    ANGLE_LABELS,
+    BODY_LABELS,
+    MAX_RELOCATED_CITIES,
+    format_degree_pt,
+)
+
+ENERGY_PROFILES = {
+    'fluxo': {
+        'id': 'fluxo',
+        'label': 'Fluxo',
+        'description': 'Facilidade, fluidez, prazer, expansão e receptividade.',
+    },
+    'construcao': {
+        'id': 'construcao',
+        'label': 'Construção',
+        'description': 'Foco, disciplina, iniciativa, estrutura e conquistas com esforço consciente.',
+    },
+    'transformacao': {
+        'id': 'transformacao',
+        'label': 'Transformação / Propósito',
+        'description': 'Reinvenção, profundidade psicológica, libertação de padrões e direção evolutiva.',
+    },
+}
+
+HORIZONS = {
+    'viagem': {
+        'id': 'viagem',
+        'label': 'Viagem curta',
+        'short_label': 'Viagem',
+        'description': 'Dias a semanas: ideal para experiência, vitalidade, inspiração ou prazer.',
+    },
+    'temporada': {
+        'id': 'temporada',
+        'label': 'Temporada / Projeto',
+        'short_label': 'Temporada',
+        'description': 'Meses a 2 anos: excelente para Construção ou Transformação ligadas a uma meta.',
+    },
+    'moradia': {
+        'id': 'moradia',
+        'label': 'Moradia definitiva',
+        'short_label': 'Moradia',
+        'description': 'Longo prazo: pede equilíbrio emocional e prático validado nas 4 camadas.',
+    },
+}
+
+ANGLE_CLIENT_LABELS = {
+    'MC': 'Carreira e Imagem Pública',
+    'IC': 'Lar e Raízes',
+    'ASC': 'Identidade e Vitalidade',
+    'DSC': 'Relações e Parcerias',
+}
+
+ANGLE_CLIENT_SHORT = {
+    'MC': 'Carreira',
+    'IC': 'Lar e Raízes',
+    'ASC': 'Identidade',
+    'DSC': 'Relações',
+}
+
+BODY_DEFAULT_PROFILE = {
+    'sun': 'fluxo',
+    'moon': 'fluxo',
+    'venus': 'fluxo',
+    'jupiter': 'fluxo',
+    'mercury': 'construcao',
+    'mars': 'construcao',
+    'saturn': 'construcao',
+    'uranus': 'transformacao',
+    'neptune': 'transformacao',
+    'pluto': 'transformacao',
+    'north_node': 'transformacao',
+    'south_node': 'transformacao',
+}
+
+GOALS = [
+    {
+        'id': 'carreira',
+        'label': 'Carreira e Reconhecimento',
+        'short_label': 'Carreira',
+        'primary_angles': ['MC'],
+        'secondary_angles': ['ASC'],
+        'summary': 'Vocação, liderança, imagem pública e realizações profissionais visíveis.',
+        'profiles': {
+            'fluxo': [('sun', 'MC'), ('jupiter', 'MC'), ('venus', 'MC')],
+            'construcao': [('saturn', 'MC'), ('mars', 'MC'), ('mercury', 'MC')],
+            'transformacao': [('pluto', 'MC'), ('uranus', 'MC'), ('north_node', 'MC'), ('neptune', 'MC')],
+        },
+    },
+    {
+        'id': 'prosperidade',
+        'label': 'Prosperidade e Negócios',
+        'short_label': 'Prosperidade',
+        'primary_angles': ['MC', 'ASC'],
+        'secondary_angles': [],
+        'summary': 'Expansão material, negócios, patrimônio sólido e circulação financeira.',
+        'profiles': {
+            'fluxo': [('jupiter', 'MC'), ('jupiter', 'ASC'), ('venus', 'MC'), ('sun', 'MC')],
+            'construcao': [('saturn', 'MC'), ('mercury', 'MC'), ('mars', 'MC')],
+            'transformacao': [('pluto', 'MC'), ('north_node', 'MC')],
+        },
+    },
+    {
+        'id': 'amor',
+        'label': 'Amor, Romance e Parcerias',
+        'short_label': 'Amor e Parcerias',
+        'primary_angles': ['DSC'],
+        'secondary_angles': ['ASC'],
+        'summary': 'Relacionamentos afetivos, afinidades, sócios e encontros marcantes.',
+        'profiles': {
+            'fluxo': [('venus', 'DSC'), ('moon', 'DSC'), ('sun', 'DSC'), ('jupiter', 'DSC')],
+            'construcao': [('saturn', 'DSC'), ('mercury', 'DSC'), ('mars', 'DSC')],
+            'transformacao': [('north_node', 'DSC'), ('pluto', 'DSC'), ('neptune', 'DSC'), ('uranus', 'DSC')],
+        },
+    },
+    {
+        'id': 'lar',
+        'label': 'Lar, Paz e Pertencimento',
+        'short_label': 'Lar e Paz',
+        'primary_angles': ['IC'],
+        'secondary_angles': [],
+        'summary': 'Vida íntima, família, segurança emocional, raízes e descanso.',
+        'profiles': {
+            'fluxo': [('moon', 'IC'), ('venus', 'IC'), ('jupiter', 'IC'), ('sun', 'IC')],
+            'construcao': [('saturn', 'IC'), ('mercury', 'IC')],
+            'transformacao': [('neptune', 'IC'), ('pluto', 'IC'), ('uranus', 'IC'), ('north_node', 'IC')],
+        },
+    },
+    {
+        'id': 'vitalidade',
+        'label': 'Vitalidade, Autoestima e Presença',
+        'short_label': 'Vitalidade',
+        'primary_angles': ['ASC'],
+        'secondary_angles': [],
+        'summary': 'Energia física, confiança, autenticidade e presença no mundo.',
+        'profiles': {
+            'fluxo': [('sun', 'ASC'), ('jupiter', 'ASC'), ('venus', 'ASC'), ('moon', 'ASC')],
+            'construcao': [('mars', 'ASC'), ('saturn', 'ASC'), ('mercury', 'ASC')],
+            'transformacao': [('uranus', 'ASC'), ('pluto', 'ASC'), ('north_node', 'ASC')],
+        },
+    },
+    {
+        'id': 'estudos',
+        'label': 'Estudos, Escrita e Networking',
+        'short_label': 'Estudos e Contatos',
+        'primary_angles': ['ASC', 'MC', 'IC'],
+        'secondary_angles': [],
+        'summary': 'Aprendizado, escrita, pesquisa, comunicação e novas conexões intelectuais.',
+        'profiles': {
+            'fluxo': [('mercury', 'ASC'), ('mercury', 'MC'), ('jupiter', 'ASC'), ('jupiter', 'MC')],
+            'construcao': [('mercury', 'IC'), ('saturn', 'MC'), ('saturn', 'ASC')],
+            'transformacao': [('uranus', 'ASC'), ('uranus', 'MC'), ('neptune', 'ASC'), ('neptune', 'IC')],
+        },
+    },
+    {
+        'id': 'proposito',
+        'label': 'Propósito, Cura e Reinvenção',
+        'short_label': 'Propósito',
+        'primary_angles': ['ASC', 'IC', 'MC'],
+        'secondary_angles': ['DSC'],
+        'summary': 'Viradas de chave, crescimento evolutivo, resgate de talentos e novos rumos.',
+        'profiles': {
+            'fluxo': [('sun', 'ASC'), ('jupiter', 'ASC'), ('jupiter', 'IC'), ('moon', 'IC')],
+            'construcao': [('saturn', 'IC'), ('saturn', 'ASC')],
+            'transformacao': [
+                ('north_node', 'MC'),
+                ('north_node', 'IC'),
+                ('north_node', 'ASC'),
+                ('north_node', 'DSC'),
+                ('pluto', 'ASC'),
+                ('pluto', 'IC'),
+                ('uranus', 'ASC'),
+                ('neptune', 'IC'),
+                ('neptune', 'ASC'),
+                ('south_node', 'MC'),
+                ('south_node', 'IC'),
+                ('south_node', 'ASC'),
+                ('south_node', 'DSC'),
+            ],
+        },
+    },
+]
+
+GOALS_BY_ID = {item['id']: item for item in GOALS}
+
+ASPECT_LABELS_PT = {
+    'conjunction': 'Conjunção',
+    'sextile': 'Sextil',
+    'square': 'Quadratura',
+    'trine': 'Trígono',
+    'opposition': 'Oposição',
+}
+
+TENSE_ASPECTS = {'square', 'opposition'}
+
+CLIENT_ASTRO_GLOSSARY = [
+    {
+        'group': 'Planetas Pessoais e Sociais',
+        'items': [
+            {
+                'body': 'sun',
+                'label': 'Sol',
+                'profile': 'fluxo',
+                'text': 'Brilho pessoal, confiança, vitalidade, liderança e sensação de estar no lugar certo.',
+            },
+            {
+                'body': 'moon',
+                'label': 'Lua',
+                'profile': 'fluxo',
+                'text': 'Acolhimento, emoções, intuição, vida familiar e a sensação genuína de estar em casa.',
+            },
+            {
+                'body': 'mercury',
+                'label': 'Mercúrio',
+                'profile': 'construcao',
+                'text': 'Comunicação, estudos, escrita, ideias ágeis, comércio e boas conversas.',
+            },
+            {
+                'body': 'venus',
+                'label': 'Vênus',
+                'profile': 'fluxo',
+                'text': 'Afeto, beleza, prazer, harmonia, boas alianças e facilidade social.',
+            },
+            {
+                'body': 'mars',
+                'label': 'Marte',
+                'profile': 'construcao',
+                'text': 'Coragem, iniciativa, energia física, espírito empreendedor e ação direta.',
+            },
+            {
+                'body': 'jupiter',
+                'label': 'Júpiter',
+                'profile': 'fluxo',
+                'text': 'Expansão, oportunidades, otimismo, aprendizados amplos e prosperidade.',
+            },
+            {
+                'body': 'saturn',
+                'label': 'Saturno',
+                'profile': 'construcao',
+                'text': 'Estrutura, maturidade, responsabilidade e conquistas duradouras construídas passo a passo.',
+            },
+        ],
+    },
+    {
+        'group': 'Planetas de Transformação e Inspiração',
+        'items': [
+            {
+                'body': 'uranus',
+                'label': 'Urano',
+                'profile': 'transformacao',
+                'text': 'Liberdade, originalidade, inovação, quebras de rotina e vontade de se reinventar.',
+            },
+            {
+                'body': 'neptune',
+                'label': 'Netuno',
+                'profile': 'transformacao',
+                'text': 'Sensibilidade, arte, imaginação, espiritualidade e conexão sutil (pede clareza prática em acordos materiais).',
+            },
+            {
+                'body': 'pluto',
+                'label': 'Plutão',
+                'profile': 'transformacao',
+                'text': 'Profundidade, poder pessoal, cura emocional e renascimento em fases de grande mudança.',
+            },
+        ],
+    },
+    {
+        'group': 'Os Nodos Lunares (Direção e Memória)',
+        'items': [
+            {
+                'body': 'north_node',
+                'label': 'Nodo Norte (Propósito e Futuro)',
+                'profile': 'transformacao',
+                'text': 'Indica lugares que impulsionam seu crescimento, trazem novidades importantes e despertam a sensação de dar o próximo passo.',
+            },
+            {
+                'body': 'south_node',
+                'label': 'Nodo Sul (Familiaridade e Talentos Inatos)',
+                'profile': 'transformacao',
+                'text': 'Indica lugares com sensação imediata de familiaridade, ótimos para reconhecer talentos dominados e recarregar forças, evitando repetir hábitos antigos.',
+            },
+        ],
+    },
+]
+
+ASTROLOGER_GUIDE = {
+    'layers': [
+        {
+            'number': 1,
+            'title': 'Intenção e Linhas',
+            'question': 'Onde no mundo o objetivo do cliente encontra ressonância?',
+            'tool': 'Filtro por Objetivo + Mapa Interativo + Radar de Cidades',
+            'when': 'Sempre (viagem, temporada ou moradia)',
+        },
+        {
+            'number': 2,
+            'title': 'Filtro Natal',
+            'question': 'Como esse planeta realmente opera na carta natal desta pessoa?',
+            'tool': 'Cartão de Contexto Natal (Seita + Aspectos)',
+            'when': 'Sempre antes de recomendar uma cidade',
+        },
+        {
+            'number': 3,
+            'title': 'Clima da Latitude',
+            'question': 'Há forças ocultas modulando essa cidade?',
+            'tool': 'Inspetor de Parans e Zênites',
+            'when': 'Temporada e moradia fixa',
+        },
+        {
+            'number': 4,
+            'title': 'Refinamento Estrutural',
+            'question': 'Como os demais planetas e casas se reorganizam nessa cidade?',
+            'tool': 'Mapa Relocado (comparação de até 4 cidades)',
+            'when': 'Complementar (desempate e contexto; 1 peso em 4, sem veto automático)',
+        },
+    ],
+    'orbs': [
+        ('0 a 150 km (~1° a 1,5°)', 'Núcleo de impacto máximo — assinatura nítida e imediata.'),
+        ('150 a 400 km (~2° a 4°)', 'Faixa equilibrada — excelente para linhas de Construção ou Transformação.'),
+        ('400 a 700 km', 'Influência sutil de pano de fundo.'),
+    ],
+    'nodes': [
+        {
+            'label': 'Nodo Norte (MC, IC, ASC, DSC)',
+            'summary': 'Crescimento evolutivo, novos caminhos e encontros marcantes. No MC: alinhamento vocacional; no IC: novo conceito de lar; no ASC: nova identidade autêntica; no DSC: conexões que impulsionam o futuro.',
+        },
+        {
+            'label': 'Nodo Sul (MC, IC, ASC, DSC)',
+            'summary': 'Sensação de familiaridade, memória e talentos já dominados. Traz conforto e reconhecimento espontâneo; em estadias longas, observe se há evolução ou repetição de padrões antigos.',
+        },
+    ],
+    'neutral_language': {
+        'avoid': 'Essa linha é ruim / perigosa / fuja dessa cidade.',
+        'prefer': 'Esta cidade ativa uma energia de Construção (ou Transformação): excelente se o seu momento pede foco, reestruturação e amadurecimento, mas menos indicada se o objetivo principal agora for leveza e descanso.',
+    },
+}
+
+
+def profile_for_line(body, angle, goal_id=None):
+    """Retorna o perfil energético neutro (Fluxo, Construção ou Transformação) de uma linha."""
+    if goal_id and goal_id in GOALS_BY_ID:
+        goal = GOALS_BY_ID[goal_id]
+        for profile_id, pairs in goal['profiles'].items():
+            if (body, angle) in pairs:
+                return ENERGY_PROFILES[profile_id]
+    profile_id = BODY_DEFAULT_PROFILE.get(body, 'construcao')
+    return ENERGY_PROFILES[profile_id]
+
+
+def human_line_label(body, angle, goal_id=None):
+    """Formata o nome de uma linha em linguagem humana (ex.: Júpiter · Carreira (Fluxo))."""
+    body_label = BODY_LABELS.get(body, body)
+    scenario = ANGLE_CLIENT_SHORT.get(angle, ANGLE_LABELS.get(angle, angle))
+    profile = profile_for_line(body, angle, goal_id=goal_id)
+    return f'{body_label} · {scenario} ({profile["label"]})'
+
+
+def serialize_goals_for_client():
+    """Serializa a matriz de objetivos para uso em JS no Estúdio e na Visão do Cliente."""
+    serialized = []
+    for goal in GOALS:
+        lines = []
+        profiles_payload = {}
+        for profile_id, pairs in goal['profiles'].items():
+            items = [
+                {
+                    'body': body,
+                    'angle': angle,
+                    'key': f'{body}:{angle}',
+                    'profile': profile_id,
+                    'profile_label': ENERGY_PROFILES[profile_id]['label'],
+                    'label': f'{BODY_LABELS.get(body, body)} · {angle}',
+                    'human_label': human_line_label(body, angle, goal_id=goal['id']),
+                }
+                for body, angle in pairs
+            ]
+            profiles_payload[profile_id] = items
+            lines.extend(items)
+        serialized.append({
+            'id': goal['id'],
+            'label': goal['label'],
+            'short_label': goal['short_label'],
+            'primary_angles': goal['primary_angles'],
+            'secondary_angles': goal['secondary_angles'],
+            'summary': goal['summary'],
+            'profiles': profiles_payload,
+            'lines': lines,
+        })
+    return serialized
+
+
+def _house_for_longitude(longitude, houses):
+    """Determina em qual casa Placidus (1 a 12) uma longitude eclíptica se encontra."""
+    if not houses or len(houses) != 12:
+        return None
+    lon = float(longitude) % 360.0
+    for idx in range(12):
+        start = float(houses[idx]) % 360.0
+        end = float(houses[(idx + 1) % 12]) % 360.0
+        span = (end - start) % 360.0
+        offset = (lon - start) % 360.0
+        if offset < span:
+            return idx + 1
+    return 1
+
+
+def build_natal_context(chart):
+    """Extrai o Cartão de Contexto Natal (Camada 2): Seita, casas e aspectos principais."""
+    points = chart.get('points') or {}
+    houses = chart.get('houses')
+    raw_aspects = chart.get('aspects') or []
+
+    sun = points.get('sun')
+    sun_house = _house_for_longitude(sun['longitude'], houses) if (sun and houses) else None
+
+    is_diurnal = None
+    if sun_house is not None:
+        is_diurnal = sun_house >= 7
+    elif sun and points.get('ascendant'):
+        asc_lon = float(points['ascendant']['longitude']) % 360.0
+        rel = (float(sun['longitude']) - asc_lon) % 360.0
+        is_diurnal = rel >= 180.0
+
+    if is_diurnal is True:
+        sect = 'diurnal'
+        sect_label = 'Mapa Diurno'
+        sect_summary = (
+            'Sol acima do horizonte (Casas 7 a 12): Júpiter tende a expressar seu melhor potencial '
+            'de expansão; Saturno tende a agir de forma mais estruturante do que Marte.'
+        )
+        favored_bodies = ['jupiter', 'saturn']
+    elif is_diurnal is False:
+        sect = 'nocturnal'
+        sect_label = 'Mapa Noturno'
+        sect_summary = (
+            'Sol abaixo do horizonte (Casas 1 a 6): Vênus tende a expressar seu melhor potencial '
+            'de harmonia e atração; Marte tende a agir de forma mais produtiva do que Saturno.'
+        )
+        favored_bodies = ['venus', 'mars']
+    else:
+        sect = 'unknown'
+        sect_label = 'Seita indisponível'
+        sect_summary = 'Sem cúspides de casas disponíveis para determinar a seita do mapa natal.'
+        favored_bodies = []
+
+    aspects_by_body = {body: [] for body in ALL_BODIES}
+    for asp in raw_aspects:
+        first = asp.get('first')
+        second = asp.get('second')
+        asp_type = asp.get('type')
+        orb = round(float(asp.get('orb', 0.0)), 1)
+        if first in aspects_by_body and second in BODY_LABELS:
+            aspects_by_body[first].append({
+                'type': asp_type,
+                'type_label': ASPECT_LABELS_PT.get(asp_type, asp_type),
+                'other': second,
+                'other_label': BODY_LABELS.get(second, second),
+                'orb': orb,
+                'tense': asp_type in TENSE_ASPECTS,
+            })
+        if second in aspects_by_body and first in BODY_LABELS:
+            aspects_by_body[second].append({
+                'type': asp_type,
+                'type_label': ASPECT_LABELS_PT.get(asp_type, asp_type),
+                'other': first,
+                'other_label': BODY_LABELS.get(first, first),
+                'orb': orb,
+                'tense': asp_type in TENSE_ASPECTS,
+            })
+
+    bodies_summary = []
+    by_body = {}
+    for body_key in ALL_BODIES:
+        point = points.get(body_key)
+        if not point:
+            continue
+        house_num = _house_for_longitude(point['longitude'], houses) if houses else None
+        body_aspects = sorted(
+            aspects_by_body.get(body_key, []),
+            key=lambda item: (not item['tense'], item['orb']),
+        )
+        tense_aspects = [item for item in body_aspects if item['tense']]
+        harmonic_aspects = [item for item in body_aspects if not item['tense']]
+        sign_formatted = format_degree_pt(point['longitude'])
+        retrograde = bool(point.get('retrograde'))
+        favored = body_key in favored_bodies
+
+        parts = [f'{BODY_LABELS[body_key]} em {sign_formatted}']
+        if house_num:
+            parts.append(f'Casa {house_num}')
+        if retrograde and body_key not in ('north_node', 'south_node'):
+            parts.append('Retrógrado')
+        if tense_aspects:
+            tense_str = ', '.join(
+                f"{item['type_label'].lower()} com {item['other_label']} ({item['orb']}°)"
+                for item in tense_aspects[:3]
+            )
+            parts.append(f'Atenção natal: {tense_str}')
+        elif harmonic_aspects:
+            harm_str = ', '.join(
+                f"{item['type_label'].lower()} com {item['other_label']}"
+                for item in harmonic_aspects[:2]
+            )
+            parts.append(f'Apoio natal: {harm_str}')
+
+        entry = {
+            'key': body_key,
+            'label': BODY_LABELS[body_key],
+            'sign_formatted': sign_formatted,
+            'house': house_num,
+            'retrograde': retrograde,
+            'favored_by_sect': favored,
+            'aspects': body_aspects[:6],
+            'tense_aspects': tense_aspects[:4],
+            'has_tense_aspects': bool(tense_aspects),
+            'summary': ' · '.join(parts),
+        }
+        bodies_summary.append(entry)
+        by_body[body_key] = entry
+
+    return {
+        'sect': sect,
+        'sect_label': sect_label,
+        'sect_summary': sect_summary,
+        'sun_house': sun_house,
+        'favored_bodies': favored_bodies,
+        'bodies': bodies_summary,
+        'by_body': by_body,
+    }
+
+
+def normalize_curated_cities(raw_items, relocated_ids=None):
+    """Normaliza e valida a lista de até MAX_RELOCATED_CITIES cidades curadas."""
+    by_id = {}
+    ordered_ids = []
+
+    for item in (raw_items or []):
+        if not isinstance(item, dict):
+            continue
+        loc_id = str(item.get('location_id') or '').strip()
+        if not loc_id:
+            continue
+        goal = str(item.get('goal') or 'carreira').strip()
+        if goal not in GOALS_BY_ID:
+            goal = 'carreira'
+        horizon = str(item.get('horizon') or 'moradia').strip()
+        if horizon not in HORIZONS:
+            horizon = 'moradia'
+        note = str(item.get('note') or '').strip()
+        if loc_id not in by_id:
+            ordered_ids.append(loc_id)
+        by_id[loc_id] = {
+            'location_id': loc_id,
+            'goal': goal,
+            'horizon': horizon,
+            'note': note,
+        }
+
+    if relocated_ids is not None:
+        final_ids = []
+        for loc_id in relocated_ids:
+            clean_id = str(loc_id or '').strip()
+            if clean_id and clean_id not in final_ids:
+                final_ids.append(clean_id)
+        result = []
+        for loc_id in final_ids[:MAX_RELOCATED_CITIES]:
+            entry = by_id.get(loc_id) or {
+                'location_id': loc_id,
+                'goal': 'carreira',
+                'horizon': 'moradia',
+                'note': '',
+            }
+            result.append(entry)
+        return result
+
+    return [by_id[loc_id] for loc_id in ordered_ids[:MAX_RELOCATED_CITIES]]

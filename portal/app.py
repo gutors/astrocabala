@@ -1,15 +1,19 @@
 """Interface local do piloto; não iniciar com endereço público."""
 
 from datetime import datetime, timedelta
+import math
+import os
 from pathlib import Path
 import secrets
 import json
 
 from flask import Flask, abort, jsonify, redirect, render_template, request, send_file, session, url_for
 from io import BytesIO
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from portal.astrocartography import (
     ALL_BODIES,
+    ANGLE_LABELS,
     BODY_LABELS,
     DEFAULT_BODIES,
     DEFAULT_RADIUS_KM,
@@ -21,14 +25,39 @@ from portal.astrocartography import (
     calculate_relocated_chart,
     find_nearby_cities,
     inspect_city_lines,
+    inspect_latitude_crossings,
+    inspect_point_lines,
+    inspect_point_zeniths,
+    normalize_longitude,
     resolve_relocated_locations,
     validate_radius_km,
     validate_region,
+    validate_regions,
+)
+from portal.astrocartography_interpretations import (
+    describe_crossing,
+    describe_line,
+    describe_zenith,
+)
+from portal.astrocartography_methodology import (
+    ANGLE_CLIENT_LABELS,
+    ANGLE_CLIENT_SHORT,
+    ASTROLOGER_GUIDE,
+    CLIENT_ASTRO_GLOSSARY,
+    ENERGY_PROFILES,
+    GOALS,
+    GOALS_BY_ID,
+    HORIZONS,
+    build_natal_context,
+    human_line_label,
+    normalize_curated_cities,
+    profile_for_line,
+    serialize_goals_for_client,
 )
 from portal.astrocartography_pdf import export_astrocartography_pdf, render_astrocartography_pdf
-from portal.astrocartography_svg import render_map_svg
+from portal.astrocartography_svg import ANGLE_STYLES, BODY_COLORS, load_map_data
 from portal.domain import element_score, sign_for_longitude, tikun_for_sign
-from portal.locations import get_location, search
+from portal.locations import get_location, list_cities_in_bbox, search, search_countries
 from portal.pdf import PageLimitError, export_revision, render_revision
 from portal.report import POINT_LABELS
 from portal.service import calculate_exact, calculate_range
@@ -111,24 +140,290 @@ def split_corrections(form, start, end):
          'source': form.get('second_source', '').strip()}]}
 
 
+def _cities_lod_for_zoom(zoom):
+    if zoom <= 3:
+        return 1_000_000, 60
+    if zoom <= 5:
+        return 300_000, 80
+    if zoom <= 7:
+        return 100_000, 100
+    if zoom <= 9:
+        return 25_000, 120
+    return 5_000, 150
+
+
+def _parse_curated_cities_from_form(form, relocated_ids):
+    """Lê os metadados de curadoria (objetivo, horizonte e nota) de cada cidade selecionada."""
+    raw_items = []
+    for loc_id in relocated_ids:
+        raw_items.append({
+            'location_id': loc_id,
+            'goal': form.get(f'curated_goal_{loc_id}', 'carreira'),
+            'horizon': form.get(f'curated_horizon_{loc_id}', 'moradia'),
+            'note': form.get(f'curated_note_{loc_id}', ''),
+        })
+    return normalize_curated_cities(raw_items, relocated_ids=relocated_ids)
+
+
+def _build_curated_cards(curated_entries, relocated_locations, astro_data):
+    """Monta cartões ricos das cidades curadas para Estúdio, Visão do Cliente e PDF."""
+    loc_by_id = {loc['id']: loc for loc in (relocated_locations or [])}
+    cards = []
+    for entry in curated_entries:
+        loc = loc_by_id.get(entry['location_id'])
+        if not loc:
+            continue
+        goal_info = GOALS_BY_ID.get(entry['goal'], GOALS[0])
+        horizon_info = HORIZONS.get(entry['horizon'], HORIZONS['moradia'])
+        nearest_raw = inspect_city_lines(astro_data, loc, limit=4)
+        nearest_lines = []
+        for item in nearest_raw:
+            desc = describe_line(
+                item['body'],
+                item['angle'],
+                item['distance_km'],
+                goal_id=goal_info['id'],
+            )
+            nearest_lines.append({
+                **item,
+                'human_label': human_line_label(
+                    item['body'],
+                    item['angle'],
+                    goal_id=goal_info['id'],
+                ),
+                'profile': desc['profile'],
+                'profile_label': desc['profile_label'],
+                'intensity': desc['intensity'],
+                'summary': desc['summary'],
+            })
+        primary_profile = (
+            ENERGY_PROFILES[nearest_lines[0]['profile']]
+            if nearest_lines
+            else ENERGY_PROFILES['fluxo']
+        )
+        cards.append({
+            'location_id': loc['id'],
+            'location': loc,
+            'city_label': ', '.join(
+                filter(None, (loc.get('name'), loc.get('region'), loc.get('country')))
+            ),
+            'goal': goal_info['id'],
+            'goal_label': goal_info['label'],
+            'goal_short_label': goal_info['short_label'],
+            'horizon': horizon_info['id'],
+            'horizon_label': horizon_info['label'],
+            'horizon_short_label': horizon_info['short_label'],
+            'note': entry.get('note', ''),
+            'primary_profile': primary_profile,
+            'nearest_lines': nearest_lines,
+        })
+    return cards
+
+
+def _build_interactive_map_data(
+    astro_data,
+    *,
+    chart_id,
+    birth_loc,
+    relocated_locations,
+    region,
+    radius_km,
+    country,
+    curated_cards=None,
+    natal_context=None,
+    mode='astrologer',
+    client_token=None,
+):
+    lines_payload = []
+    for line in astro_data.get('lines', []):
+        body = line['body']
+        angle = line['angle']
+        style = ANGLE_STYLES.get(angle, {'dash': '', 'width': '1.4'})
+        profile = profile_for_line(body, angle)
+        lines_payload.append({
+            'body': body,
+            'body_label': BODY_LABELS.get(body, body),
+            'angle': angle,
+            'angle_label': ANGLE_LABELS.get(angle, angle),
+            'scenario_short': ANGLE_CLIENT_SHORT.get(angle, ANGLE_LABELS.get(angle, angle)),
+            'label': f"{BODY_LABELS.get(body, body)} · {angle}",
+            'human_label': human_line_label(body, angle),
+            'profile': profile['id'],
+            'profile_label': profile['label'],
+            'color': BODY_COLORS.get(body, '#245c4a'),
+            'dash': style['dash'],
+            'width': float(style['width']),
+            'points': line.get('points', []),
+        })
+
+    birth_point = None
+    if birth_loc and birth_loc.get('latitude') is not None and birth_loc.get('longitude') is not None:
+        birth_point = {
+            'name': birth_loc.get('name', 'Nascimento'),
+            'region': birth_loc.get('region') or '',
+            'country': birth_loc.get('country') or '',
+            'latitude': float(birth_loc['latitude']),
+            'longitude': float(birth_loc['longitude']),
+        }
+
+    curated_by_id = {card['location_id']: card for card in (curated_cards or [])}
+    relocated_points = []
+    for loc in (relocated_locations or []):
+        card = curated_by_id.get(loc['id'])
+        relocated_points.append({
+            'id': loc['id'],
+            'name': loc['name'],
+            'region': loc.get('region') or '',
+            'country': loc.get('country') or '',
+            'latitude': float(loc['latitude']),
+            'longitude': float(loc['longitude']),
+            'goal': card['goal'] if card else None,
+            'goal_short_label': card['goal_short_label'] if card else '',
+            'horizon_short_label': card['horizon_short_label'] if card else '',
+            'note': card['note'] if card else '',
+            'nearest_line_keys': [
+                f"{line['body']}:{line['angle']}"
+                for line in (card['nearest_lines'][:3] if card else [])
+            ],
+        })
+
+    zeniths_payload = [
+        {
+            'body': item['body'],
+            'body_label': BODY_LABELS.get(item['body'], item['body']),
+            'label': item['label'],
+            'color': BODY_COLORS.get(item['body'], '#245c4a'),
+            'latitude': float(item['latitude']),
+            'longitude': float(item['longitude']),
+        }
+        for item in astro_data.get('zeniths', [])
+    ]
+
+    payload = {
+        'mode': mode,
+        'method': astro_data['conventions']['method'],
+        'conventions': astro_data['conventions'],
+        'region': region,
+        'regions': REGIONS,
+        'radius_km': radius_km,
+        'country': country or '',
+        'bodies': astro_data['bodies'],
+        'all_bodies': list(ALL_BODIES),
+        'body_labels': BODY_LABELS,
+        'angle_labels': ANGLE_LABELS,
+        'angle_client_labels': ANGLE_CLIENT_LABELS,
+        'body_colors': BODY_COLORS,
+        'birth_point': birth_point,
+        'relocated_points': relocated_points,
+        'max_relocated_cities': MAX_RELOCATED_CITIES,
+        'lines': lines_payload,
+        'zeniths': zeniths_payload,
+        'goals': serialize_goals_for_client(),
+        'energy_profiles': ENERGY_PROFILES,
+    }
+    if mode == 'client' and client_token:
+        payload['client_token'] = client_token
+        payload['api_urls'] = {
+            'inspect': f'/api/cliente/astrocartografia/{client_token}/inspecionar',
+            'cities': f'/api/cliente/astrocartografia/{client_token}/cidades',
+            'search': f'/api/cliente/astrocartografia/{client_token}/buscar',
+            'geometry': f'/api/cliente/astrocartografia/{client_token}/geometria',
+        }
+    else:
+        payload['chart_id'] = chart_id
+        payload['natal_context'] = natal_context or {}
+        payload['api_urls'] = {
+            'inspect': f'/api/mapas/{chart_id}/astrocartografia/inspecionar',
+            'radar': f'/api/mapas/{chart_id}/astrocartografia/radar',
+            'cities': '/api/astrocartografia/cidades',
+            'search': '/localidades',
+            'geometry': '/api/mapas/geometria/world',
+        }
+    return payload
+
+
+def _env_flag(name, default=False):
+    value = os.environ.get(name)
+    if value is None:
+        return default
+    return value.strip().lower() in ('1', 'true', 'yes', 'on')
+
+
+def _parse_allowed_hosts(raw_hosts):
+    if not raw_hosts:
+        return set()
+    return {
+        host.strip().lower()
+        for host in raw_hosts.split(',')
+        if host.strip()
+    }
+
+
 def create_app(data_dir=None):
-    root = Path(data_dir or Path(__file__).resolve().parent.parent / 'data')
+    resolved_data_dir = (
+        data_dir
+        or os.environ.get('PORTAL_DATA_DIR')
+        or Path(__file__).resolve().parent.parent / 'data'
+    )
+    root = Path(resolved_data_dir)
     root.mkdir(parents=True, exist_ok=True)
     store = Storage(root / 'atendimentos.sqlite')
     app = Flask(__name__)
-    app.secret_key = secrets.token_bytes(32)
-    app.config.update(MAX_CONTENT_LENGTH=1024 * 1024, SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Strict')
+
+    allowed_hosts = _parse_allowed_hosts(os.environ.get('PORTAL_ALLOWED_HOSTS'))
+    trust_proxy = _env_flag('PORTAL_TRUST_PROXY', default=False)
+    require_cf_access = _env_flag('PORTAL_REQUIRE_CF_ACCESS_HEADER', default=False)
+    secret_key = os.environ.get('PORTAL_SECRET_KEY')
+
+    if trust_proxy:
+        app.wsgi_app = ProxyFix(
+            app.wsgi_app,
+            x_for=1,
+            x_proto=1,
+            x_host=1,
+            x_prefix=1,
+        )
+
+    app.secret_key = secret_key if secret_key else secrets.token_bytes(32)
+    app.config.update(
+        MAX_CONTENT_LENGTH=1024 * 1024,
+        SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SECURE=trust_proxy,
+        SESSION_COOKIE_SAMESITE='Lax' if trust_proxy else 'Strict',
+    )
 
     @app.before_request
-    def local_only():
-        if request.remote_addr not in ('127.0.0.1', '::1') or request.host.split(':')[0] not in ('127.0.0.1', 'localhost', '[::1]'):
-            abort(403)
+    def access_guard():
+        if request.method == 'GET' and request.path == '/health':
+            return None
+
+        request_host = request.host.split(':')[0].lower()
+        is_public_client_route = request.method == 'GET' and (
+            request.path.startswith('/cliente/astrocartografia/')
+            or request.path.startswith('/api/cliente/astrocartografia/')
+            or request.path.startswith('/static/')
+        )
+
+        if allowed_hosts:
+            if request_host not in allowed_hosts:
+                abort(403)
+            if not is_public_client_route and require_cf_access:
+                if not request.headers.get('Cf-Access-Authenticated-User-Email'):
+                    abort(403)
+        elif not is_public_client_route:
+            if request.remote_addr not in ('127.0.0.1', '::1') or request_host not in ('127.0.0.1', 'localhost', '[::1]'):
+                abort(403)
+
         if request.method == 'POST' and (not session.get('csrf') or request.form.get('csrf') != session['csrf']):
             abort(403)
 
     @app.context_processor
     def inject_token():
         return {'csrf': session.setdefault('csrf', secrets.token_urlsafe(32))}
+
+    @app.get('/health')
+    def health():
+        return jsonify({'status': 'ok'})
 
     @app.get('/')
     def index():
@@ -311,7 +606,15 @@ def create_app(data_dir=None):
         use_draft_defaults = active_draft is not None and request.args.get('filter_applied') != '1'
 
         method = draft_data.get('method', 'in_mundo') if use_draft_defaults else request.args.get('method', 'in_mundo')
-        region = draft_data.get('region', DEFAULT_REGION) if use_draft_defaults else request.args.get('region', DEFAULT_REGION)
+        if use_draft_defaults:
+            if 'regions' in draft_data:
+                raw_regions = list(draft_data.get('regions') or [])
+            else:
+                raw_regions = [draft_data.get('region', DEFAULT_REGION)]
+        elif 'regions' in request.args:
+            raw_regions = [item.strip() for item in request.args.getlist('regions') if item.strip()]
+        else:
+            raw_regions = [request.args.get('region', DEFAULT_REGION)]
         country = (
             (draft_data.get('country') or None)
             if use_draft_defaults
@@ -344,7 +647,8 @@ def create_app(data_dir=None):
         notes = draft_data.get('notes', '') if active_draft else ''
 
         try:
-            validate_region(region)
+            selected_regions = validate_regions(raw_regions, allow_empty=use_draft_defaults)
+            region = selected_regions[0] if selected_regions else DEFAULT_REGION
             try:
                 radius_km = int(raw_radius)
             except ValueError as exc:
@@ -360,26 +664,27 @@ def create_app(data_dir=None):
                 method=method,
                 bodies=selected_bodies,
             )
-            birth_loc = chart.get('birth', {}).get('location')
-            world_svg = render_map_svg(
-                astro_data,
-                root / 'maps',
-                scale='110m',
-                birth_point=birth_loc,
-                relocated_points=relocated_locations,
-                clip_id='map-clip-world',
+            natal_context = build_natal_context(chart)
+            curated_entries = normalize_curated_cities(
+                draft_data.get('curated_cities'),
+                relocated_ids=relocated_ids,
             )
-            regional_svg = render_map_svg(
+            curated_cards = _build_curated_cards(curated_entries, relocated_locations, astro_data)
+            curated_by_id = {entry['location_id']: entry for entry in curated_entries}
+
+            load_map_data(root / 'maps', scale='110m')
+            birth_loc = chart.get('birth', {}).get('location')
+            interactive_map_data = _build_interactive_map_data(
                 astro_data,
-                root / 'maps',
-                bbox=REGIONS[region]['bbox'],
-                scale='50m',
-                width=760,
-                height=440,
-                birth_point=birth_loc,
-                relocated_points=relocated_locations,
-                title=f"Recorte regional · {REGIONS[region]['label']}",
-                clip_id='map-clip-region',
+                chart_id=chart_id,
+                birth_loc=birth_loc,
+                relocated_locations=relocated_locations,
+                region=region,
+                radius_km=radius_km,
+                country=country,
+                curated_cards=curated_cards,
+                natal_context=natal_context,
+                mode='astrologer',
             )
             nearby_cities = find_nearby_cities(
                 astro_data,
@@ -405,6 +710,13 @@ def create_app(data_dir=None):
         except (ValueError, EphemerisError, FileNotFoundError) as exc:
             return str(exc), 400
 
+        share = store.get_astrocartography_share_for_chart(chart_id)
+        client_share_url = (
+            url_for('client_astrocartography', token=share['token'], _external=True)
+            if share
+            else None
+        )
+
         return render_template(
             'astrocartography.html',
             chart=chart,
@@ -416,6 +728,7 @@ def create_app(data_dir=None):
             body_labels=BODY_LABELS,
             selected_bodies=selected_bodies,
             region=region,
+            selected_regions=selected_regions,
             regions=REGIONS,
             radius_km=radius_km,
             country=country or '',
@@ -426,10 +739,19 @@ def create_app(data_dir=None):
             relocated_charts=relocated_charts,
             max_relocated_cities=MAX_RELOCATED_CITIES,
             conventions=astro_data['conventions'],
-            world_svg=world_svg,
-            regional_svg=regional_svg,
+            interactive_map_data=interactive_map_data,
             draft_id=active_draft['id'] if active_draft else None,
             notes=notes,
+            goals=GOALS,
+            horizons=HORIZONS,
+            energy_profiles=ENERGY_PROFILES,
+            natal_context=natal_context,
+            astrologer_guide=ASTROLOGER_GUIDE,
+            client_glossary=CLIENT_ASTRO_GLOSSARY,
+            curated_by_id=curated_by_id,
+            curated_cards=curated_cards,
+            client_share_url=client_share_url,
+            share_notice=request.args.get('share_notice'),
             astro_exports=store.list_astrocartography_exports(saved['appointment_id']),
             historical_review_required=bool(chart.get('birth', {}).get('historical_review_required')),
             error=request.args.get('error'),
@@ -446,15 +768,19 @@ def create_app(data_dir=None):
             return 'A astrocartografia exige horário exato de nascimento.', 400
 
         method = request.form.get('method', 'in_mundo')
-        region = request.form.get('region', DEFAULT_REGION)
+        raw_regions = [item.strip() for item in request.form.getlist('regions') if item.strip()]
+        if not raw_regions and request.form.get('regions_submitted') != '1':
+            raw_regions = [request.form.get('region', DEFAULT_REGION)]
         bodies = list(dict.fromkeys(item for item in request.form.getlist('bodies') if item))
         country = request.form.get('country', '').strip()
         notes = request.form.get('notes', '')
         raw_radius = request.form.get('radius_km', str(DEFAULT_RADIUS_KM)).strip()
         relocated_ids = [item.strip() for item in request.form.getlist('relocated_location_ids') if item.strip()]
+        generate_share = request.form.get('generate_share') == '1'
 
         try:
-            validate_region(region)
+            selected_regions = validate_regions(raw_regions, allow_empty=True)
+            region = selected_regions[0] if selected_regions else DEFAULT_REGION
             try:
                 radius_km = int(raw_radius)
             except ValueError as exc:
@@ -462,20 +788,72 @@ def create_app(data_dir=None):
             validate_radius_km(radius_km)
             calculate_astrocartography(chart, root / 'ephe', method=method, bodies=bodies)
             relocated_locations = resolve_relocated_locations(root / 'catalog.sqlite', relocated_ids)
+            resolved_ids = [loc['id'] for loc in relocated_locations]
+            curated_cities = _parse_curated_cities_from_form(request.form, resolved_ids)
             draft_payload = {
                 'method': method,
                 'region': region,
+                'regions': selected_regions,
                 'bodies': bodies,
                 'radius_km': radius_km,
                 'country': country,
-                'relocated_location_ids': [loc['id'] for loc in relocated_locations],
+                'relocated_location_ids': resolved_ids,
+                'curated_cities': curated_cities,
                 'notes': notes,
             }
             draft_id = store.save_astrocartography_draft(chart_id, draft_payload)
+            if generate_share or store.get_astrocartography_share_for_chart(chart_id):
+                store.upsert_astrocartography_share(chart_id, draft_id)
         except (ValueError, EphemerisError) as exc:
             return str(exc), 400
 
+        if generate_share:
+            return redirect(
+                url_for(
+                    'astrocartography',
+                    chart_id=chart_id,
+                    draft_id=draft_id,
+                    share_notice='Link exclusivo do cliente atualizado com a curadoria atual.',
+                )
+            )
         return redirect(url_for('astrocartography', chart_id=chart_id, draft_id=draft_id))
+
+    @app.post('/mapas/<int:chart_id>/astrocartografia/compartilhar')
+    def share_astrocartography(chart_id):
+        try:
+            saved = store.get_chart(chart_id)
+        except KeyError:
+            abort(404)
+        chart = saved['data']
+        if chart.get('uncertainty'):
+            return 'A astrocartografia exige horário exato de nascimento.', 400
+
+        latest_draft = store.latest_astrocartography_draft(chart_id)
+        if latest_draft:
+            draft_id = latest_draft['id']
+        else:
+            default_payload = {
+                'method': 'in_mundo',
+                'region': DEFAULT_REGION,
+                'regions': [],
+                'bodies': list(DEFAULT_BODIES),
+                'radius_km': DEFAULT_RADIUS_KM,
+                'country': '',
+                'relocated_location_ids': [],
+                'curated_cities': [],
+                'notes': '',
+            }
+            draft_id = store.save_astrocartography_draft(chart_id, default_payload)
+
+        share = store.upsert_astrocartography_share(chart_id, draft_id)
+        return redirect(
+            url_for(
+                'astrocartography',
+                chart_id=chart_id,
+                draft_id=draft_id,
+                share_notice=f'Link exclusivo gerado ({share["token"][:8]}…).',
+            )
+        )
 
     @app.get('/astrocartografia/<int:draft_id>/previa')
     def preview_astrocartography(draft_id):
@@ -485,6 +863,12 @@ def create_app(data_dir=None):
             appointment = store.get_appointment(saved['appointment_id'])
         except KeyError:
             abort(404)
+        share = store.get_astrocartography_share_for_chart(draft['chart_id'])
+        client_share_url = (
+            url_for('client_astrocartography', token=share['token'], _external=True)
+            if share
+            else None
+        )
         try:
             html, _ = render_astrocartography_pdf(
                 saved['data'],
@@ -493,6 +877,7 @@ def create_app(data_dir=None):
                 root / 'maps',
                 root / 'catalog.sqlite',
                 root / 'ephe',
+                client_share_url=client_share_url,
             )
             return html
         except (ValueError, EphemerisError, FileNotFoundError) as exc:
@@ -506,6 +891,12 @@ def create_app(data_dir=None):
             appointment = store.get_appointment(saved['appointment_id'])
         except KeyError:
             abort(404)
+        share = store.get_astrocartography_share_for_chart(draft['chart_id'])
+        client_share_url = (
+            url_for('client_astrocartography', token=share['token'], _external=True)
+            if share
+            else None
+        )
         try:
             pdf = export_astrocartography_pdf(
                 saved['data'],
@@ -514,8 +905,9 @@ def create_app(data_dir=None):
                 root / 'maps',
                 root / 'catalog.sqlite',
                 root / 'ephe',
+                client_share_url=client_share_url,
             )
-            export_id = store.save_astrocartography_export(draft_id, '1', pdf)
+            export_id = store.save_astrocartography_export(draft_id, '2', pdf)
             return redirect(url_for('download_astrocartography', export_id=export_id))
         except (ValueError, EphemerisError, FileNotFoundError) as exc:
             return str(exc), 400
@@ -523,7 +915,7 @@ def create_app(data_dir=None):
     @app.get('/astrocartografia/pdfs/<int:export_id>')
     def download_astrocartography(export_id):
         try:
-            pdf = store.get_astrocartography_export(export_id)['pdf']
+            pdf = store.get_export_astro_pdf(export_id) if hasattr(store, 'get_export_astro_pdf') else store.get_astrocartography_export(export_id)['pdf']
         except KeyError:
             abort(404)
         return send_file(
@@ -532,6 +924,477 @@ def create_app(data_dir=None):
             as_attachment=True,
             download_name=f'astrocartografia-{export_id}.pdf',
         )
+
+    @app.get('/api/mapas/<int:chart_id>/astrocartografia/dados')
+    def api_astrocartography_data(chart_id):
+        try:
+            saved = store.get_chart(chart_id)
+        except KeyError:
+            abort(404)
+        chart = saved['data']
+        if chart.get('uncertainty'):
+            return jsonify({'error': 'A astrocartografia exige horário exato de nascimento.'}), 400
+
+        method = request.args.get('method', 'in_mundo')
+        region = request.args.get('region', DEFAULT_REGION)
+        country = request.args.get('country', '').strip() or None
+        raw_radius = request.args.get('radius_km', str(DEFAULT_RADIUS_KM)).strip()
+        raw_bodies = request.args.getlist('bodies')
+        if request.args.get('filter_applied') == '1' or 'bodies' in request.args:
+            selected_bodies = list(dict.fromkeys(item for item in raw_bodies if item))
+        else:
+            selected_bodies = list(DEFAULT_BODIES)
+        relocated_ids = [item.strip() for item in request.args.getlist('relocated_location_ids') if item.strip()]
+
+        try:
+            validate_region(region)
+            radius_km = int(raw_radius)
+            validate_radius_km(radius_km)
+            relocated_locations = resolve_relocated_locations(root / 'catalog.sqlite', relocated_ids)
+            astro_data = calculate_astrocartography(
+                chart,
+                root / 'ephe',
+                method=method,
+                bodies=selected_bodies,
+            )
+            payload = _build_interactive_map_data(
+                astro_data,
+                chart_id=chart_id,
+                birth_loc=chart.get('birth', {}).get('location'),
+                relocated_locations=relocated_locations,
+                region=region,
+                radius_km=radius_km,
+                country=country,
+            )
+            return jsonify(payload)
+        except (ValueError, EphemerisError) as exc:
+            return jsonify({'error': str(exc)}), 400
+
+    @app.get('/api/astrocartografia/cidades')
+    def api_astrocartography_cities():
+        try:
+            min_lat = float(request.args.get('min_lat', '-66'))
+            max_lat = float(request.args.get('max_lat', '76'))
+            min_lon = float(request.args.get('min_lon', '-180'))
+            max_lon = float(request.args.get('max_lon', '180'))
+            zoom = int(float(request.args.get('zoom', '4')))
+            default_min_pop, default_limit = _cities_lod_for_zoom(zoom)
+            min_pop = int(request.args.get('min_population', default_min_pop))
+            limit = int(request.args.get('limit', default_limit))
+            cities = list_cities_in_bbox(
+                root / 'catalog.sqlite',
+                lon_min=min_lon,
+                lon_max=max_lon,
+                lat_min=min_lat,
+                lat_max=max_lat,
+                min_population=min_pop,
+                limit=limit,
+            )
+            return jsonify({
+                'zoom': zoom,
+                'min_population': min_pop,
+                'cities': [
+                    {
+                        'id': city['id'],
+                        'name': city['name'],
+                        'region': city.get('region') or '',
+                        'country': city.get('country') or '',
+                        'population': city.get('population') or 0,
+                        'latitude': float(city['latitude']),
+                        'longitude': float(city['longitude']),
+                    }
+                    for city in cities
+                ],
+            })
+        except (ValueError, TypeError) as exc:
+            return jsonify({'error': str(exc)}), 400
+
+    @app.get('/api/mapas/<int:chart_id>/astrocartografia/inspecionar')
+    def api_astrocartography_inspect(chart_id):
+        try:
+            saved = store.get_chart(chart_id)
+        except KeyError:
+            abort(404)
+        chart = saved['data']
+        if chart.get('uncertainty'):
+            return jsonify({'error': 'A astrocartografia exige horário exato de nascimento.'}), 400
+
+        method = request.args.get('method', 'in_mundo')
+        raw_bodies = request.args.getlist('bodies')
+        if request.args.get('filter_applied') == '1' or 'bodies' in request.args:
+            selected_bodies = list(dict.fromkeys(item for item in raw_bodies if item))
+        else:
+            selected_bodies = list(DEFAULT_BODIES)
+        location_id = request.args.get('location_id', '').strip() or None
+
+        try:
+            limit = int(request.args.get('limit', '10'))
+            if not 1 <= limit <= 48:
+                raise ValueError('Limite deve estar entre 1 e 48')
+            astro_data = calculate_astrocartography(
+                chart,
+                root / 'ephe',
+                method=method,
+                bodies=selected_bodies,
+            )
+            location_payload = None
+            if location_id:
+                try:
+                    loc = get_location(root / 'catalog.sqlite', location_id)
+                except KeyError as exc:
+                    raise ValueError(f'Localidade não encontrada: {location_id}') from exc
+                lat = float(loc['latitude'])
+                lon = float(loc['longitude'])
+                location_payload = {
+                    'id': loc['id'],
+                    'name': loc['name'],
+                    'region': loc.get('region') or '',
+                    'country': loc.get('country') or '',
+                    'population': loc.get('population') or 0,
+                    'latitude': lat,
+                    'longitude': lon,
+                }
+                matches = inspect_city_lines(astro_data, loc, limit=limit)
+            else:
+                if 'lat' not in request.args or 'lon' not in request.args:
+                    raise ValueError('Informe lat e lon ou location_id para inspecionar')
+                lat = float(request.args['lat'])
+                lon = normalize_longitude(float(request.args['lon']))
+                matches = inspect_point_lines(astro_data, lat, lon, limit=limit)
+            goal_id = request.args.get('goal', '').strip() or None
+            natal_context = build_natal_context(chart)
+            natal_by_body = natal_context.get('by_body', {})
+            enriched_lines = [
+                {
+                    **item,
+                    'interpretation': describe_line(
+                        item['body'],
+                        item['angle'],
+                        item['distance_km'],
+                        goal_id=goal_id,
+                    ),
+                    'natal': natal_by_body.get(item['body']),
+                }
+                for item in matches
+            ]
+            nearby_zeniths = [
+                {
+                    **item,
+                    'interpretation': describe_zenith(item['body'], item['distance_km']),
+                }
+                for item in inspect_point_zeniths(astro_data, lat, lon, max_distance_km=500.0)
+            ]
+            crossings = [
+                {
+                    **item,
+                    'interpretation': describe_crossing(
+                        item['body_a'],
+                        item['angle_a'],
+                        item['body_b'],
+                        item['angle_b'],
+                    ),
+                }
+                for item in inspect_latitude_crossings(astro_data, lat, max_lat_diff=1.0, limit=8)
+            ]
+            return jsonify({
+                'latitude': round(lat, 5),
+                'longitude': round(lon, 5),
+                'location': location_payload,
+                'lines': enriched_lines,
+                'zeniths': nearby_zeniths,
+                'crossings': crossings,
+            })
+        except (ValueError, TypeError, EphemerisError) as exc:
+            return jsonify({'error': str(exc)}), 400
+
+    @app.get('/api/mapas/<int:chart_id>/astrocartografia/radar')
+    def api_astrocartography_radar(chart_id):
+        try:
+            saved = store.get_chart(chart_id)
+        except KeyError:
+            abort(404)
+        chart = saved['data']
+        if chart.get('uncertainty'):
+            return jsonify({'error': 'A astrocartografia exige horário exato de nascimento.'}), 400
+
+        method = request.args.get('method', 'in_mundo')
+        raw_bodies = request.args.getlist('bodies')
+        if request.args.get('filter_applied') == '1' or 'bodies' in request.args:
+            selected_bodies = list(dict.fromkeys(item for item in raw_bodies if item))
+        else:
+            selected_bodies = list(DEFAULT_BODIES)
+
+        raw_angles = [item.strip() for item in request.args.getlist('angles') if item.strip()]
+        angles_applied = request.args.get('angles_applied') == '1'
+        country = request.args.get('country', '').strip() or None
+        region = request.args.get('region', DEFAULT_REGION).strip() or DEFAULT_REGION
+        label = request.args.get('label', '').strip()
+
+        try:
+            radius_km = int(request.args.get('radius_km', str(DEFAULT_RADIUS_KM)).strip())
+            validate_radius_km(radius_km)
+
+            if not selected_bodies or (angles_applied and not raw_angles):
+                cities = []
+                title_scope = label or (REGIONS[region]['label'] if region in REGIONS else 'Mundo')
+                return jsonify({
+                    'title_scope': title_scope,
+                    'radius_km': radius_km,
+                    'total': 0,
+                    'cities': cities,
+                })
+
+            astro_data = calculate_astrocartography(
+                chart,
+                root / 'ephe',
+                method=method,
+                bodies=selected_bodies,
+            )
+            if raw_angles:
+                allowed_angles = set(raw_angles)
+                astro_data = {
+                    **astro_data,
+                    'lines': [
+                        line
+                        for line in astro_data['lines']
+                        if line['angle'] in allowed_angles
+                    ],
+                }
+
+            if 'lat' in request.args and 'lon' in request.args:
+                lat = float(request.args['lat'])
+                lon = normalize_longitude(float(request.args['lon']))
+                if not -90.0 <= lat <= 90.0:
+                    raise ValueError('Latitude deve estar entre -90 e 90 graus')
+                dlat = 8.0
+                dlon = min(45.0, 8.0 / max(0.15, math.cos(math.radians(lat))))
+                bbox = (
+                    max(-180.0, lon - dlon),
+                    min(180.0, lon + dlon),
+                    max(-85.0, lat - dlat),
+                    min(85.0, lat + dlat),
+                )
+                title_scope = f'Arredores de {label}' if label else f'Arredores de {lat:.2f}°, {lon:.2f}°'
+                country_filter = None
+            elif country:
+                bbox = None
+                title_scope = f'País: {country}'
+                country_filter = country
+            elif region == 'world':
+                bbox = None
+                title_scope = 'Mundo'
+                country_filter = None
+            else:
+                validate_region(region)
+                bbox = REGIONS[region]['bbox']
+                title_scope = REGIONS[region]['label']
+                country_filter = None
+
+            nearby = find_nearby_cities(
+                astro_data,
+                root / 'catalog.sqlite',
+                radius_km=radius_km,
+                country=country_filter,
+                bbox=bbox,
+            )
+            return jsonify({
+                'title_scope': title_scope,
+                'radius_km': radius_km,
+                'total': len(nearby),
+                'cities': nearby[:80],
+            })
+        except (ValueError, TypeError, EphemerisError) as exc:
+            return jsonify({'error': str(exc)}), 400
+
+    @app.get('/api/mapas/geometria/world')
+    def api_world_geometry():
+        try:
+            return jsonify(load_map_data(root / 'maps', scale='50m'))
+        except FileNotFoundError as exc:
+            return jsonify({'error': str(exc)}), 400
+
+    @app.get('/api/paises')
+    def api_countries():
+        query = request.args.get('q', '').strip()
+        if len(query) < 2:
+            return jsonify([])
+        return jsonify(search_countries(root / 'catalog.sqlite', query, limit=15))
+
+    def _load_client_share(token):
+        try:
+            share = store.get_astrocartography_share_by_token(token)
+            draft = store.get_astrocartography_draft(share['draft_id'])
+            saved = store.get_chart(share['chart_id'])
+            appointment = store.get_appointment(saved['appointment_id'])
+        except KeyError:
+            abort(404)
+        chart = saved['data']
+        if chart.get('uncertainty'):
+            abort(404)
+        return share, draft, chart, appointment
+
+    @app.get('/cliente/astrocartografia/<token>')
+    def client_astrocartography(token):
+        _, draft, chart, appointment = _load_client_share(token)
+        draft_data = draft['data']
+        method = draft_data.get('method', 'in_mundo')
+        region = draft_data.get('region', DEFAULT_REGION)
+        if region not in REGIONS:
+            region = DEFAULT_REGION
+        radius_km = int(draft_data.get('radius_km', DEFAULT_RADIUS_KM))
+        relocated_ids = list(draft_data.get('relocated_location_ids') or [])
+        curated_entries = normalize_curated_cities(
+            draft_data.get('curated_cities'),
+            relocated_ids=relocated_ids,
+        )
+        relocated_locations = resolve_relocated_locations(
+            root / 'catalog.sqlite',
+            [entry['location_id'] for entry in curated_entries],
+        )
+        astro_data = calculate_astrocartography(
+            chart,
+            root / 'ephe',
+            method=method,
+            bodies=list(ALL_BODIES),
+        )
+        curated_cards = _build_curated_cards(curated_entries, relocated_locations, astro_data)
+        birth_loc = chart.get('birth', {}).get('location')
+        interactive_map_data = _build_interactive_map_data(
+            astro_data,
+            chart_id=None,
+            birth_loc=birth_loc,
+            relocated_locations=relocated_locations,
+            region=region,
+            radius_km=radius_km,
+            country='',
+            curated_cards=curated_cards,
+            mode='client',
+            client_token=token,
+        )
+        return render_template(
+            'astrocartography_client.html',
+            client_name=appointment['name'],
+            birth_label=appointment['birth_label'],
+            location_label=appointment['location_label'],
+            curated_cards=curated_cards,
+            general_notes=draft_data.get('notes', ''),
+            goals=GOALS,
+            horizons=HORIZONS,
+            energy_profiles=ENERGY_PROFILES,
+            angle_client_labels=ANGLE_CLIENT_LABELS,
+            client_glossary=CLIENT_ASTRO_GLOSSARY,
+            regions=REGIONS,
+            interactive_map_data=interactive_map_data,
+        )
+
+    @app.get('/api/cliente/astrocartografia/<token>/inspecionar')
+    def api_client_astrocartography_inspect(token):
+        _, draft, chart, _ = _load_client_share(token)
+        draft_data = draft['data']
+        method = draft_data.get('method', 'in_mundo')
+        goal_id = request.args.get('goal', '').strip() or None
+        location_id = request.args.get('location_id', '').strip() or None
+
+        try:
+            limit = int(request.args.get('limit', '6'))
+            if not 1 <= limit <= 12:
+                raise ValueError('Limite inválido')
+            astro_data = calculate_astrocartography(
+                chart,
+                root / 'ephe',
+                method=method,
+                bodies=list(ALL_BODIES),
+            )
+            location_payload = None
+            if location_id:
+                try:
+                    loc = get_location(root / 'catalog.sqlite', location_id)
+                except KeyError as exc:
+                    raise ValueError('Localidade não encontrada') from exc
+                lat = float(loc['latitude'])
+                lon = float(loc['longitude'])
+                location_payload = {
+                    'id': loc['id'],
+                    'name': loc['name'],
+                    'region': loc.get('region') or '',
+                    'country': loc.get('country') or '',
+                    'latitude': lat,
+                    'longitude': lon,
+                }
+                matches = inspect_city_lines(astro_data, loc, limit=limit)
+            else:
+                if 'lat' not in request.args or 'lon' not in request.args:
+                    raise ValueError('Informe lat e lon ou location_id para inspecionar')
+                lat = float(request.args['lat'])
+                lon = normalize_longitude(float(request.args['lon']))
+                matches = inspect_point_lines(astro_data, lat, lon, limit=limit)
+
+            curated_ids = {
+                entry['location_id']: entry
+                for entry in normalize_curated_cities(
+                    draft_data.get('curated_cities'),
+                    relocated_ids=draft_data.get('relocated_location_ids') or [],
+                )
+            }
+            curated_match = curated_ids.get(location_id) if location_id else None
+            enriched_lines = [
+                {
+                    **item,
+                    'interpretation': describe_line(
+                        item['body'],
+                        item['angle'],
+                        item['distance_km'],
+                        goal_id=goal_id,
+                    ),
+                }
+                for item in matches
+            ]
+            nearby_zeniths = [
+                {
+                    **item,
+                    'interpretation': describe_zenith(item['body'], item['distance_km']),
+                }
+                for item in inspect_point_zeniths(astro_data, lat, lon, max_distance_km=500.0)
+            ]
+            crossings = [
+                {
+                    **item,
+                    'interpretation': describe_crossing(
+                        item['body_a'],
+                        item['angle_a'],
+                        item['body_b'],
+                        item['angle_b'],
+                    ),
+                }
+                for item in inspect_latitude_crossings(astro_data, lat, max_lat_diff=1.0, limit=4)
+            ]
+            return jsonify({
+                'latitude': round(lat, 5),
+                'longitude': round(lon, 5),
+                'location': location_payload,
+                'is_curated': curated_match is not None,
+                'curated_note': curated_match['note'] if curated_match else '',
+                'lines': enriched_lines,
+                'zeniths': nearby_zeniths,
+                'crossings': crossings,
+            })
+        except (ValueError, TypeError, EphemerisError) as exc:
+            return jsonify({'error': str(exc)}), 400
+
+    @app.get('/api/cliente/astrocartografia/<token>/cidades')
+    def api_client_astrocartography_cities(token):
+        _load_client_share(token)
+        return api_astrocartography_cities()
+
+    @app.get('/api/cliente/astrocartografia/<token>/buscar')
+    def api_client_astrocartography_search(token):
+        _load_client_share(token)
+        return jsonify(search(root / 'catalog.sqlite', request.args.get('q', '')))
+
+    @app.get('/api/cliente/astrocartografia/<token>/geometria')
+    def api_client_astrocartography_geometry(token):
+        _load_client_share(token)
+        return api_world_geometry()
 
     return app
 
