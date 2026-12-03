@@ -1,0 +1,26 @@
+services:
+  portal:
+    build: .
+    container_name: portal-autoconhecimento
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      PORTAL_DATA_DIR: /app/data
+      PORTAL_ALLOWED_HOSTS: app.rotainterna.com.br
+      PORTAL_TRUST_PROXY: "1"
+      PORTAL_REQUIRE_CF_ACCESS_HEADER: "1"
+    volumes:
+      - ./data:/app/data
+    expose:
+      - "8000"
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: portal-cloudflared
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN}
+    depends_on:
+      - portal
