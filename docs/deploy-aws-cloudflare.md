@@ -108,7 +108,8 @@ Vá em **Access → Applications → Add an application → Self-hosted** e crie
 
 1. Abra **IAM → Roles → Create role**.
 2. **Trusted entity**: `AWS service` → **Use case**: `EC2`.
-3. Crie/anexe uma política inline permitindo apenas gravar no seu bucket:
+3. Anexe a política gerenciada **`AmazonSSMManagedInstanceCore`** (permite deploy automático via GitHub Actions SSM e acesso ao terminal pelo console AWS sem abrir porta SSH).
+4. Crie/anexe também uma política inline permitindo apenas gravar backups no seu bucket:
 
 ```json
 {
@@ -123,7 +124,7 @@ Vá em **Access → Applications → Add an application → Self-hosted** e crie
 }
 ```
 
-4. Dê o nome `portal-ec2-backup-role` e salve.
+5. Dê o nome `portal-ec2-backup-role` e salve.
 
 ### 3.4 Criar a instância EC2
 
@@ -242,9 +243,69 @@ Adicione a linha:
 
 ---
 
-## Como atualizar o código no futuro
+## Parte 6 — Deploy automático no `git push` com GitHub Actions (AWS SSM + OIDC)
 
-Quando você fizer novas alterações no projeto e der `git push`:
+O workflow [.github/workflows/deploy.yml](../.github/workflows/deploy.yml) já está configurado para rodar os testes e, se passarem na branch `main`, atualizar a EC2 automaticamente via **AWS Systems Manager (SSM)** usando **OIDC** (sem precisar abrir porta SSH nem salvar chaves da AWS no GitHub).
+
+### 6.1 Criar o Identity Provider (OIDC) do GitHub no IAM
+
+1. No Console AWS, abra **IAM → Identity providers → Add provider**.
+2. Escolha **OpenID Connect**.
+3. **Provider URL**: `https://token.actions.githubusercontent.com`
+4. **Audience**: `sts.amazonaws.com`
+5. Clique em **Add provider**.
+
+### 6.2 Criar a IAM Role para o GitHub Actions
+
+1. Vá em **IAM → Roles → Create role**.
+2. **Trusted entity type**: selecione **Web identity**.
+3. **Identity provider**: selecione `token.actions.githubusercontent.com`.
+4. **Audience**: `sts.amazonaws.com`.
+5. **GitHub organization / repository**: preencha seu usuário/organização e o nome do repositório (ex: `seu-usuario/portaldeautoconhecimento`), e em **Branch** coloque `main`.
+6. Na etapa de permissões, anexe uma **política inline** restrita ao seu `ssm:SendCommand` na sua instância EC2:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": ["ssm:SendCommand"],
+      "Resource": [
+        "arn:aws:ssm:*:*:document/AWS-RunShellScript",
+        "arn:aws:ec2:REGIAO:ACCOUNT_ID:instance/INSTANCE_ID"
+      ]
+    },
+    {
+      "Effect": "Allow",
+      "Action": ["ssm:GetCommandInvocation"],
+      "Resource": "*"
+    }
+  ]
+}
+```
+
+*(Substitua `REGIAO`, `ACCOUNT_ID` e `INSTANCE_ID` pelos valores da sua EC2.)*
+
+7. Dê o nome `github-actions-portal-deploy` e salve. Copie o **ARN** da Role criada.
+
+### 6.3 Configurar Secrets e Variables no GitHub
+
+No seu repositório no GitHub, vá em **Settings → Secrets and variables → Actions**:
+
+* Em **Secrets** (*Repository secrets*), crie:
+  * `AWS_DEPLOY_ROLE_ARN`: o ARN da role `github-actions-portal-deploy` (ex: `arn:aws:iam::123456789012:role/github-actions-portal-deploy`).
+  * `EC2_INSTANCE_ID`: o ID da sua instância EC2 (ex: `i-0abc123def4567890`).
+* Em **Variables** (*Repository variables*), crie (se não usar `sa-east-1`):
+  * `AWS_REGION`: a região da sua EC2 (ex: `sa-east-1` ou `us-east-1`).
+
+> **Importante**: na EC2, o repositório `/opt/portal` precisa estar autenticado para rodar `git pull` sem pedir senha (use repositório HTTPS público ou uma **Deploy Key** SSH somente leitura no GitHub configurada para o usuário `ubuntu`).
+
+---
+
+## Como atualizar o código manualmente (caso precise)
+
+Se quiser atualizar manualmente sem usar o GitHub Actions:
 
 ```bash
 ssh -i sua-chave.pem ubuntu@IP_DA_EC2
