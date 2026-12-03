@@ -133,6 +133,14 @@ class ProductionAuthTests(unittest.TestCase):
         login = self.login(client, ADMIN_EMAIL)
         self.assertTrue(login.location.endswith('/admin/usuarios'))
 
+    def test_browser_favicon_request_does_not_hijack_login_redirect(self):
+        client = self.make_client()
+        self.get(client, '/login?next=/')
+        favicon = self.get(client, '/favicon.ico')
+        self.assertEqual(favicon.status_code, 404)
+        login = self.login(client, ADMIN_EMAIL)
+        self.assertTrue(login.location.endswith('/'))
+
     def test_unregistered_and_inactive_emails_are_refused(self):
         client = self.make_client()
         refused = self.login(client, 'desconhecido@gmail.com')
@@ -297,7 +305,18 @@ class CloudflareVerifierTests(unittest.TestCase):
 class SafeNextTests(unittest.TestCase):
     def test_only_local_paths_are_accepted(self):
         self.assertEqual(safe_next_path('/mapas/1?x=2'), '/mapas/1?x=2')
-        for value in ('https://evil.com', '//evil.com', '/\\evil.com', '/login', '/auth/google', None, ''):
+        for value in (
+            'https://evil.com',
+            '//evil.com',
+            '/\\evil.com',
+            '/login',
+            '/auth/google',
+            '/favicon.ico',
+            '/apple-touch-icon.png',
+            '/api/paises',
+            None,
+            '',
+        ):
             with self.subTest(value=value):
                 self.assertIsNone(safe_next_path(value))
 

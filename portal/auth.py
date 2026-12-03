@@ -120,13 +120,26 @@ class CloudflareAccessVerifier:
         raise ValueError(f'Token do Cloudflare Access inválido: {last_error}')
 
 
+NON_PAGE_NEXT_PREFIXES = (
+    '/login',
+    '/auth/',
+    '/logout',
+    '/static/',
+    '/api/',
+    '/health',
+    '/favicon.ico',
+    '/robots.txt',
+    '/apple-touch-icon',
+)
+
+
 def safe_next_path(value):
-    """Aceita apenas caminhos relativos do próprio site (evita open redirect)."""
+    """Aceita apenas caminhos relativos de páginas do próprio site (evita open redirect e assets)."""
     if not value or not isinstance(value, str):
         return None
     if not value.startswith('/') or value.startswith('//') or '\\' in value:
         return None
-    if value.startswith('/login') or value.startswith('/auth/') or value.startswith('/logout'):
+    if value.startswith(NON_PAGE_NEXT_PREFIXES):
         return None
     return value
 

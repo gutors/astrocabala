@@ -368,11 +368,14 @@ PUBLIC_GET_PREFIXES = (
     '/api/cliente/astrocartografia/',
     '/static/',
     '/auth/',
+    '/apple-touch-icon',
 )
 
 PUBLIC_GET_PATHS = (
     '/health',
     '/login',
+    '/favicon.ico',
+    '/robots.txt',
 )
 
 # Parâmetro de rota -> tipo de recurso cujo dono precisa ser o usuário logado.
