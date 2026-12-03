@@ -9,7 +9,7 @@ services:
       PORTAL_DATA_DIR: /app/data
       PORTAL_ALLOWED_HOSTS: app.rotainterna.com.br
       PORTAL_TRUST_PROXY: "1"
-      PORTAL_REQUIRE_CF_ACCESS_HEADER: "1"
+      PORTAL_PUBLIC_BASE_URL: https://app.rotainterna.com.br
     volumes:
       - ./data:/app/data
     expose:

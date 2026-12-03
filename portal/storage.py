@@ -12,6 +12,9 @@ class RevisionConflict(Exception):
     pass
 
 
+USER_ROLES = ('admin', 'astrologer')
+
+
 class Storage:
     def __init__(self, path):
         self.path = Path(path)
@@ -49,7 +52,28 @@ class Storage:
                     created_at TEXT NOT NULL,
                     updated_at TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS users (
+                    id INTEGER PRIMARY KEY,
+                    email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+                    name TEXT NOT NULL DEFAULT '',
+                    role TEXT NOT NULL CHECK (role IN ('admin', 'astrologer')),
+                    active INTEGER NOT NULL DEFAULT 1,
+                    google_sub TEXT UNIQUE,
+                    created_at TEXT NOT NULL,
+                    last_login_at TEXT
+                );
             """)
+            appointment_columns = {
+                row[1]
+                for row in db.execute("PRAGMA table_info(appointments)").fetchall()
+            }
+            if 'owner_user_id' not in appointment_columns:
+                db.execute(
+                    "ALTER TABLE appointments ADD COLUMN owner_user_id INTEGER REFERENCES users(id)"
+                )
+            db.execute(
+                "CREATE INDEX IF NOT EXISTS idx_appointments_owner ON appointments(owner_user_id)"
+            )
 
     @contextmanager
     def _connect(self):
@@ -65,9 +89,12 @@ class Storage:
     def _json(data):
         return json.dumps(data, ensure_ascii=False, allow_nan=False, sort_keys=True)
 
-    def create_appointment(self, data):
+    def create_appointment(self, data, owner_user_id=None):
         with self._connect() as db:
-            return db.execute("INSERT INTO appointments(data) VALUES (?)", (self._json(data),)).lastrowid
+            return db.execute(
+                "INSERT INTO appointments(data, owner_user_id) VALUES (?, ?)",
+                (self._json(data), owner_user_id),
+            ).lastrowid
 
     def save_chart(self, appointment_id, chart):
         with self._connect() as db:
@@ -116,12 +143,173 @@ class Storage:
             row = db.execute('SELECT id FROM revisions WHERE chart_id = ? ORDER BY number DESC LIMIT 1', (chart_id,)).fetchone()
         return self.get_revision(row[0]) if row else None
 
-    def list_appointments(self):
+    def list_appointments(self, owner_user_id=None):
+        """Lista atendimentos; com owner_user_id, apenas os daquele usuário."""
+        query = '''SELECT appointments.id, appointments.data, MAX(charts.id)
+                FROM appointments LEFT JOIN charts ON charts.appointment_id = appointments.id'''
+        params = ()
+        if owner_user_id is not None:
+            query += ' WHERE appointments.owner_user_id = ?'
+            params = (owner_user_id,)
+        query += ' GROUP BY appointments.id ORDER BY appointments.id DESC'
         with self._connect() as db:
-            rows = db.execute('''SELECT appointments.id, appointments.data, MAX(charts.id)
-                FROM appointments LEFT JOIN charts ON charts.appointment_id = appointments.id
-                GROUP BY appointments.id ORDER BY appointments.id DESC''').fetchall()
+            rows = db.execute(query, params).fetchall()
         return [{'id': row[0], 'data': json.loads(row[1]), 'latest_chart_id': row[2]} for row in rows]
+
+    def list_all_appointments_with_owner(self):
+        """Visão administrativa: todos os atendimentos com o astrólogo responsável."""
+        with self._connect() as db:
+            rows = db.execute('''SELECT appointments.id, appointments.data, MAX(charts.id),
+                       users.id, users.email, users.name
+                FROM appointments
+                LEFT JOIN charts ON charts.appointment_id = appointments.id
+                LEFT JOIN users ON users.id = appointments.owner_user_id
+                GROUP BY appointments.id ORDER BY appointments.id DESC''').fetchall()
+        return [
+            {
+                'id': row[0],
+                'data': json.loads(row[1]),
+                'latest_chart_id': row[2],
+                'owner': (
+                    {'id': row[3], 'email': row[4], 'name': row[5]}
+                    if row[3] is not None
+                    else None
+                ),
+            }
+            for row in rows
+        ]
+
+    _OWNER_QUERIES = {
+        'appointment': 'SELECT owner_user_id FROM appointments WHERE id = ?',
+        'chart': '''SELECT appointments.owner_user_id FROM charts
+                JOIN appointments ON appointments.id = charts.appointment_id
+                WHERE charts.id = ?''',
+        'revision': '''SELECT appointments.owner_user_id FROM revisions
+                JOIN charts ON charts.id = revisions.chart_id
+                JOIN appointments ON appointments.id = charts.appointment_id
+                WHERE revisions.id = ?''',
+        'export': '''SELECT appointments.owner_user_id FROM exports
+                JOIN revisions ON revisions.id = exports.revision_id
+                JOIN charts ON charts.id = revisions.chart_id
+                JOIN appointments ON appointments.id = charts.appointment_id
+                WHERE exports.id = ?''',
+        'astro_draft': '''SELECT appointments.owner_user_id FROM astrocartography_drafts
+                JOIN charts ON charts.id = astrocartography_drafts.chart_id
+                JOIN appointments ON appointments.id = charts.appointment_id
+                WHERE astrocartography_drafts.id = ?''',
+        'astro_export': '''SELECT appointments.owner_user_id FROM astrocartography_exports
+                JOIN astrocartography_drafts ON astrocartography_drafts.id = astrocartography_exports.draft_id
+                JOIN charts ON charts.id = astrocartography_drafts.chart_id
+                JOIN appointments ON appointments.id = charts.appointment_id
+                WHERE astrocartography_exports.id = ?''',
+    }
+
+    def owner_of(self, kind, resource_id):
+        """Retorna o owner_user_id do recurso, ou lança KeyError se não existir."""
+        with self._connect() as db:
+            row = db.execute(self._OWNER_QUERIES[kind], (resource_id,)).fetchone()
+        if row is None:
+            raise KeyError(resource_id)
+        return row[0]
+
+    def claim_orphan_appointments(self, owner_user_id):
+        """Atribui atendimentos sem dono (anteriores ao login) a um usuário."""
+        with self._connect() as db:
+            return db.execute(
+                "UPDATE appointments SET owner_user_id = ? WHERE owner_user_id IS NULL",
+                (owner_user_id,),
+            ).rowcount
+
+    # --- Usuários -----------------------------------------------------------
+
+    _USER_COLUMNS = 'id, email, name, role, active, google_sub, created_at, last_login_at'
+
+    @staticmethod
+    def _user_from_row(row):
+        if row is None:
+            return None
+        return {
+            'id': row[0],
+            'email': row[1],
+            'name': row[2],
+            'role': row[3],
+            'active': bool(row[4]),
+            'google_sub': row[5],
+            'created_at': row[6],
+            'last_login_at': row[7],
+        }
+
+    def get_user(self, user_id):
+        with self._connect() as db:
+            row = db.execute(
+                f"SELECT {self._USER_COLUMNS} FROM users WHERE id = ?",
+                (user_id,),
+            ).fetchone()
+        return self._user_from_row(row)
+
+    def get_user_by_email(self, email):
+        with self._connect() as db:
+            row = db.execute(
+                f"SELECT {self._USER_COLUMNS} FROM users WHERE email = ?",
+                (email.strip().lower(),),
+            ).fetchone()
+        return self._user_from_row(row)
+
+    def list_users(self):
+        with self._connect() as db:
+            rows = db.execute(
+                f"SELECT {self._USER_COLUMNS} FROM users ORDER BY role, email"
+            ).fetchall()
+        return [self._user_from_row(row) for row in rows]
+
+    def create_user(self, email, name, role):
+        email = (email or '').strip().lower()
+        if '@' not in email or len(email) > 254:
+            raise ValueError('Informe um e-mail válido.')
+        if role not in USER_ROLES:
+            raise ValueError('Perfil inválido.')
+        now = datetime.now(timezone.utc).isoformat()
+        try:
+            with self._connect() as db:
+                return db.execute(
+                    "INSERT INTO users(email, name, role, active, created_at) VALUES (?, ?, ?, 1, ?)",
+                    (email, (name or '').strip()[:120], role, now),
+                ).lastrowid
+        except sqlite3.IntegrityError as exc:
+            raise ValueError('Já existe um usuário com este e-mail.') from exc
+
+    def ensure_admin(self, email):
+        """Garante que o e-mail exista como admin ativo (bootstrap via ambiente)."""
+        existing = self.get_user_by_email(email)
+        if existing is None:
+            return self.create_user(email, '', 'admin')
+        with self._connect() as db:
+            db.execute(
+                "UPDATE users SET role = 'admin', active = 1 WHERE id = ?",
+                (existing['id'],),
+            )
+        return existing['id']
+
+    def set_user_active(self, user_id, active):
+        with self._connect() as db:
+            updated = db.execute(
+                "UPDATE users SET active = ? WHERE id = ?",
+                (1 if active else 0, user_id),
+            ).rowcount
+        if not updated:
+            raise KeyError(user_id)
+
+    def record_login(self, user_id, *, name=None, google_sub=None):
+        now = datetime.now(timezone.utc).isoformat()
+        with self._connect() as db:
+            db.execute(
+                """UPDATE users SET
+                       last_login_at = ?,
+                       name = CASE WHEN ? IS NOT NULL AND name = '' THEN ? ELSE name END,
+                       google_sub = COALESCE(google_sub, ?)
+                   WHERE id = ?""",
+                (now, name, name, google_sub, user_id),
+            )
 
     def list_exports(self, appointment_id):
         with self._connect() as db:

@@ -103,7 +103,12 @@ Copie `.env.example` para `.env` ao executar em container ou produção:
 | `PORTAL_DATA_DIR` | Não | Diretório dos bancos SQLite, efemérides e mapas (padrão: `./data`). |
 | `PORTAL_ALLOWED_HOSTS` | Produção | Lista separada por vírgulas de hosts permitidos (ex.: `app.rotainterna.com.br`). |
 | `PORTAL_TRUST_PROXY` | Produção | Defina como `1` atrás de proxy reverso/Cloudflare (`ProxyFix` e cookies `Secure`). |
-| `PORTAL_REQUIRE_CF_ACCESS_HEADER` | Produção | Defina como `1` para exigir `Cf-Access-Authenticated-User-Email` nas rotas administrativas. |
+| `PORTAL_PUBLIC_BASE_URL` | Produção | URL pública do portal (ex.: `https://app.rotainterna.com.br`) usada no callback do Google OAuth. |
+| `PORTAL_ADMIN_EMAILS` | Produção | E-mails de administradores iniciais (separados por vírgula). O primeiro recebe atendimentos legados sem dono. |
+| `PORTAL_GOOGLE_CLIENT_ID` | Produção | Client ID do Google OAuth (OIDC) para o login com Google. |
+| `PORTAL_GOOGLE_CLIENT_SECRET` | Produção | Client Secret do Google OAuth. |
+| `PORTAL_CF_ACCESS_TEAM_DOMAIN` | Opcional | Domínio Zero Trust (ex.: `https://rotainterna.cloudflareaccess.com`) para manter o login alternativo via Cloudflare Access. |
+| `PORTAL_CF_ACCESS_AUD` | Opcional | Application Audience (AUD) Tag da aplicação `/auth/cloudflare` no Cloudflare Access. |
 | `SWISS_EPHEMERIS_PATH` | Testes | Caminho para os arquivos `.se1` do Swiss Ephemeris (ex.: `data/ephe`). |
 | `CLOUDFLARE_TUNNEL_TOKEN` | Produção | Token do container `cloudflared` no `docker-compose.yml`. |
 | `BACKUP_S3_BUCKET` | Backup | Bucket S3 de destino usado por `scripts/backup_sqlite_s3.sh`. |

@@ -7,9 +7,11 @@ from pathlib import Path
 import secrets
 import json
 
-from flask import Flask, abort, jsonify, redirect, render_template, request, send_file, session, url_for
+from flask import Flask, abort, g, jsonify, redirect, render_template, request, send_file, session, url_for
 from io import BytesIO
 from werkzeug.middleware.proxy_fix import ProxyFix
+
+from portal.auth import SESSION_USER_KEY, AuthConfig, create_auth_blueprint
 
 from portal.astrocartography import (
     ALL_BODIES,
@@ -61,7 +63,7 @@ from portal.locations import get_location, list_cities_in_bbox, search, search_c
 from portal.pdf import PageLimitError, export_revision, render_revision
 from portal.report import POINT_LABELS
 from portal.service import calculate_exact, calculate_range
-from portal.storage import RevisionConflict, Storage
+from portal.storage import USER_ROLES, RevisionConflict, Storage
 from portal.natal import EphemerisError
 
 
@@ -359,7 +361,34 @@ def _parse_allowed_hosts(raw_hosts):
     }
 
 
-def create_app(data_dir=None):
+LOCAL_DEV_USER_EMAIL = 'local@localhost'
+
+PUBLIC_GET_PREFIXES = (
+    '/cliente/astrocartografia/',
+    '/api/cliente/astrocartografia/',
+    '/static/',
+    '/auth/',
+)
+
+PUBLIC_GET_PATHS = (
+    '/health',
+    '/login',
+)
+
+# Parâmetro de rota -> tipo de recurso cujo dono precisa ser o usuário logado.
+OWNERSHIP_VIEW_ARGS = {
+    'chart_id': 'chart',
+    'revision_id': 'revision',
+    'draft_id': 'astro_draft',
+}
+
+OWNERSHIP_EXPORT_ENDPOINTS = {
+    'download': 'export',
+    'download_astrocartography': 'astro_export',
+}
+
+
+def create_app(data_dir=None, auth_config=None, cf_verifier=None):
     resolved_data_dir = (
         data_dir
         or os.environ.get('PORTAL_DATA_DIR')
@@ -372,8 +401,32 @@ def create_app(data_dir=None):
 
     allowed_hosts = _parse_allowed_hosts(os.environ.get('PORTAL_ALLOWED_HOSTS'))
     trust_proxy = _env_flag('PORTAL_TRUST_PROXY', default=False)
-    require_cf_access = _env_flag('PORTAL_REQUIRE_CF_ACCESS_HEADER', default=False)
     secret_key = os.environ.get('PORTAL_SECRET_KEY')
+    auth_config = auth_config or AuthConfig.from_env()
+
+    if allowed_hosts and not secret_key:
+        raise RuntimeError('PORTAL_SECRET_KEY é obrigatório quando PORTAL_ALLOWED_HOSTS está definido.')
+
+    # Sem domínio público e sem provedor de login configurado: modo local do piloto,
+    # restrito a 127.0.0.1, com um usuário local automático.
+    local_dev_mode = not allowed_hosts and not auth_config.any_provider_enabled
+
+    bootstrap_owner_id = None
+    for email in auth_config.admin_emails:
+        admin_id = store.ensure_admin(email)
+        if bootstrap_owner_id is None:
+            bootstrap_owner_id = admin_id
+    if local_dev_mode:
+        local_user = store.get_user_by_email(LOCAL_DEV_USER_EMAIL)
+        local_user_id = local_user['id'] if local_user else store.create_user(
+            LOCAL_DEV_USER_EMAIL,
+            'Astrólogo local',
+            'admin',
+        )
+        if bootstrap_owner_id is None:
+            bootstrap_owner_id = local_user_id
+    if bootstrap_owner_id is not None:
+        store.claim_orphan_appointments(bootstrap_owner_id)
 
     if trust_proxy:
         app.wsgi_app = ProxyFix(
@@ -389,37 +442,88 @@ def create_app(data_dir=None):
         MAX_CONTENT_LENGTH=1024 * 1024,
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SECURE=trust_proxy,
-        SESSION_COOKIE_SAMESITE='Lax' if trust_proxy else 'Strict',
+        # Lax é necessário para o retorno do Google (navegação vinda de outro site).
+        SESSION_COOKIE_SAMESITE='Lax',
+        PERMANENT_SESSION_LIFETIME=timedelta(days=7),
     )
+
+    app.register_blueprint(create_auth_blueprint(store, auth_config, cf_verifier))
+
+    def _current_user():
+        if local_dev_mode:
+            return store.get_user_by_email(LOCAL_DEV_USER_EMAIL)
+        user_id = session.get(SESSION_USER_KEY)
+        if not user_id:
+            return None
+        user = store.get_user(user_id)
+        if user is None or not user['active']:
+            session.pop(SESSION_USER_KEY, None)
+            return None
+        return user
+
+    def _require_owner_access(user):
+        view_args = request.view_args or {}
+        checks = [
+            (kind, view_args[arg])
+            for arg, kind in OWNERSHIP_VIEW_ARGS.items()
+            if arg in view_args
+        ]
+        export_kind = OWNERSHIP_EXPORT_ENDPOINTS.get(request.endpoint)
+        if export_kind and 'export_id' in view_args:
+            checks.append((export_kind, view_args['export_id']))
+        for kind, resource_id in checks:
+            try:
+                owner_id = store.owner_of(kind, resource_id)
+            except KeyError:
+                abort(404)
+            if owner_id != user['id'] and user['role'] != 'admin':
+                abort(404)
 
     @app.before_request
     def access_guard():
+        g.user = None
         if request.method == 'GET' and request.path == '/health':
             return None
 
         request_host = request.host.split(':')[0].lower()
-        is_public_client_route = request.method == 'GET' and (
-            request.path.startswith('/cliente/astrocartografia/')
-            or request.path.startswith('/api/cliente/astrocartografia/')
-            or request.path.startswith('/static/')
+        is_public_route = request.method == 'GET' and (
+            request.path in PUBLIC_GET_PATHS
+            or request.path.startswith(PUBLIC_GET_PREFIXES)
         )
 
         if allowed_hosts:
             if request_host not in allowed_hosts:
                 abort(403)
-            if not is_public_client_route and require_cf_access:
-                if not request.headers.get('Cf-Access-Authenticated-User-Email'):
-                    abort(403)
-        elif not is_public_client_route:
+        elif not is_public_route:
             if request.remote_addr not in ('127.0.0.1', '::1') or request_host not in ('127.0.0.1', 'localhost', '[::1]'):
                 abort(403)
 
         if request.method == 'POST' and (not session.get('csrf') or request.form.get('csrf') != session['csrf']):
             abort(403)
 
+        if is_public_route:
+            return None
+
+        g.user = _current_user()
+        if g.user is None:
+            if request.path.startswith('/api/'):
+                return jsonify({'error': 'Sessão expirada. Entre novamente.'}), 401
+            next_path = request.full_path if request.query_string else request.path
+            return redirect(url_for('auth.login', next=next_path))
+
+        if request.path.startswith('/admin') and g.user['role'] != 'admin':
+            abort(403)
+
+        _require_owner_access(g.user)
+        return None
+
     @app.context_processor
     def inject_token():
-        return {'csrf': session.setdefault('csrf', secrets.token_urlsafe(32))}
+        return {
+            'csrf': session.setdefault('csrf', secrets.token_urlsafe(32)),
+            'current_user': g.get('user'),
+            'local_dev_mode': local_dev_mode,
+        }
 
     @app.get('/health')
     def health():
@@ -427,7 +531,54 @@ def create_app(data_dir=None):
 
     @app.get('/')
     def index():
-        return render_template('index.html', appointments=store.list_appointments(), error=request.args.get('error'))
+        return render_template(
+            'index.html',
+            appointments=store.list_appointments(owner_user_id=g.user['id']),
+            error=request.args.get('error'),
+        )
+
+    @app.get('/admin/atendimentos')
+    def admin_appointments():
+        return render_template(
+            'admin_appointments.html',
+            appointments=store.list_all_appointments_with_owner(),
+        )
+
+    @app.get('/admin/usuarios')
+    def admin_users():
+        return render_template(
+            'admin_users.html',
+            users=store.list_users(),
+            roles=USER_ROLES,
+            admin_emails=auth_config.admin_emails,
+            error=request.args.get('error'),
+        )
+
+    @app.post('/admin/usuarios')
+    def admin_create_user():
+        try:
+            store.create_user(
+                request.form.get('email', ''),
+                request.form.get('name', ''),
+                request.form.get('role', 'astrologer'),
+            )
+        except ValueError as exc:
+            return redirect(url_for('admin_users', error=str(exc)))
+        return redirect(url_for('admin_users'))
+
+    @app.post('/admin/usuarios/<int:user_id>/status')
+    def admin_set_user_status(user_id):
+        target = store.get_user(user_id)
+        if target is None:
+            abort(404)
+        activate = request.form.get('active') == '1'
+        if not activate and (target['id'] == g.user['id'] or target['email'] in auth_config.admin_emails):
+            return redirect(url_for(
+                'admin_users',
+                error='Este usuário não pode ser desativado por aqui.',
+            ))
+        store.set_user_active(user_id, activate)
+        return redirect(url_for('admin_users'))
 
     @app.get('/localidades')
     def locations():
@@ -483,11 +634,15 @@ def create_app(data_dir=None):
             appointment = {'name': name, 'birth_label': birth_label,
                            'location_label': ', '.join(filter(None, (location['name'], location['region'], location['country']))),
                            'question': request.form.get('question', '')}
-            appointment_id = store.create_appointment(appointment)
+            appointment_id = store.create_appointment(appointment, owner_user_id=g.user['id'])
             chart_id = store.save_chart(appointment_id, chart)
             return redirect(url_for('edit', chart_id=chart_id))
         except (ValueError, KeyError, OSError, EphemerisError) as exc:
-            return render_template('index.html', appointments=store.list_appointments(), error=str(exc)), 400
+            return render_template(
+                'index.html',
+                appointments=store.list_appointments(owner_user_id=g.user['id']),
+                error=str(exc),
+            ), 400
 
     @app.get('/mapas/<int:chart_id>')
     def edit(chart_id):

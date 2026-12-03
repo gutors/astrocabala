@@ -43,7 +43,102 @@ header.site > a {
 .header-actions a.header-link:hover {
   background: rgba(255, 255, 255, 0.12);
 }main{max-width:1100px;margin:auto;padding:32px 24px 80px}h1,h2{font-family:Georgia,serif;line-height:1.14;font-weight:400}h1{font-size:2.4rem;margin:0 0 8px}h2{font-size:1.55rem}p{max-width:72ch}.lead,.hint{color:var(--muted)}.layout{display:grid;grid-template-columns: minmax(0,2fr) minmax(240px,1fr);gap:28px}.panel{background:var(--paper);border:1px solid var(--line);padding:24px;border-radius:10px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.wide{grid-column:1/-1}label{display:block;font-weight:600}input,select,textarea{font:inherit;width:100%;margin-top:5px;padding:10px;border:1px solid #9bafa6;border-radius:5px;background:white;color:var(--ink)}textarea{min-height:105px;resize:vertical}input[type=checkbox],input[type=radio]{width:auto;margin:0 7px 0 0}button,.button{display:inline-block;background:var(--accent);color:white;border:0;border-radius:5px;padding:11px 18px;font:600 16px system-ui;cursor:pointer;text-decoration:none}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #b77b18;outline-offset:2px}.error{background:#fff0ee;border-left:4px solid #a42f28;padding:12px}.warning{background:#fff6d9;padding:12px;border-left:4px solid #b77b18}details{margin:16px 0}summary{cursor:pointer;font-weight:600}.point{border-top:1px solid var(--line);padding:12px 0}.muted{color:var(--muted)}iframe{width:100%;height:85vh;border:1px solid var(--line);background:white}.actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:20px}.secondary{background:#e4ece7;color:var(--ink)}@media(max-width:700px){.layout,.grid{grid-template-columns:1fr}.wide{grid-column:auto}h1{font-size:2rem}}
+.user-menu {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font: 14px/1.4 system-ui, sans-serif;
+}
+.user-menu a {
+  color: white;
+  text-decoration: none;
+  font-weight: 600;
+  padding: 8px 10px;
+  border-radius: 5px;
+}
+.user-menu a:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+.user-menu .user-name {
+  color: rgba(255, 255, 255, 0.78);
+  max-width: 24ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.user-menu form {
+  margin: 0;
+}
+.user-menu button {
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: white;
+  padding: 7px 12px;
+  font: 600 14px/1.4 system-ui, sans-serif;
+}
+.user-menu button:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+table.data {
+  width: 100%;
+  border-collapse: collapse;
+}
+table.data th,
+table.data td {
+  text-align: left;
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+table.data th {
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--muted);
+}
+.tag {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e4ece7;
+}
+.tag.off {
+  background: #f3e3e1;
+  color: #7a2a24;
+}
+.admin-nav {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 24px;
+}
+.admin-nav a {
+  padding: 8px 14px;
+  border-radius: 5px;
+  text-decoration: none;
+  color: var(--ink);
+  background: #e4ece7;
+  font-weight: 600;
+}
+.admin-nav a[aria-current="page"] {
+  background: var(--accent);
+  color: white;
+}
 </style></head><body><header class="site">
   <a href="/">Astrocabala</a>
   {% block header_actions %}{% endblock %}
+  {% if current_user and not local_dev_mode %}
+  <nav class="user-menu" aria-label="Conta">
+    {% if current_user.role == 'admin' %}
+    <a href="/admin/atendimentos">Administração</a>
+    {% endif %}
+    <span class="user-name" title="{{ current_user.email }}">{{ current_user.name or current_user.email }}</span>
+    <form method="post" action="/logout">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button type="submit">Sair</button>
+    </form>
+  </nav>
+  {% endif %}
 </header><main>{% block body %}{% endblock %}</main></body></html>

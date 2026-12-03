@@ -1,0 +1,80 @@
+{% extends 'base.html' %}{% block body %}
+<h1>Administração</h1>
+<p class="lead">Só entram no portal os e-mails cadastrados e ativos aqui.</p>
+
+<nav class="admin-nav" aria-label="Administração">
+  <a href="/admin/atendimentos">Atendimentos</a>
+  <a href="/admin/usuarios" aria-current="page">Usuários</a>
+</nav>
+
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+
+<div class="layout">
+  <section class="panel">
+    <h2>Usuários</h2>
+    <table class="data">
+      <thead>
+        <tr>
+          <th scope="col">E-mail</th>
+          <th scope="col">Perfil</th>
+          <th scope="col">Situação</th>
+          <th scope="col"><span class="muted">Ação</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for user in users %}
+        <tr>
+          <td>
+            {{ user.email }}
+            {% if user.name %}<br><span class="muted">{{ user.name }}</span>{% endif %}
+          </td>
+          <td>{{ 'Administrador' if user.role == 'admin' else 'Astrólogo' }}</td>
+          <td>
+            {% if user.active %}
+            <span class="tag">Ativo</span>
+            {% else %}
+            <span class="tag off">Desativado</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if user.email in admin_emails %}
+            <span class="muted">Definido no servidor</span>
+            {% elif user.id != current_user.id %}
+            <form method="post" action="/admin/usuarios/{{ user.id }}/status">
+              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <input type="hidden" name="active" value="{{ '0' if user.active else '1' }}">
+              <button type="submit" class="secondary">{{ 'Desativar' if user.active else 'Reativar' }}</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <form class="panel" method="post" action="/admin/usuarios">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <h2>Cadastrar acesso</h2>
+    <p class="hint">A pessoa entra com a conta Google deste e-mail.</p>
+    <label>E-mail
+      <input type="email" name="email" required autocomplete="off">
+    </label>
+    <label>Nome
+      <input name="name" autocomplete="off">
+    </label>
+    <label>Perfil
+      <select name="role">
+        {% for role in roles %}
+        <option value="{{ role }}" {% if role == 'astrologer' %}selected{% endif %}>
+          {{ 'Administrador' if role == 'admin' else 'Astrólogo' }}
+        </option>
+        {% endfor %}
+      </select>
+    </label>
+    <div class="actions">
+      <button type="submit">Cadastrar</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

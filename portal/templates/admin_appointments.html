@@ -1,0 +1,47 @@
+{% extends 'base.html' %}{% block body %}
+<h1>Administração</h1>
+<p class="lead">Área separada para acompanhar todos os astrólogos do portal.</p>
+
+<nav class="admin-nav" aria-label="Administração">
+  <a href="/admin/atendimentos" aria-current="page">Atendimentos</a>
+  <a href="/admin/usuarios">Usuários</a>
+</nav>
+
+<section class="panel">
+  <h2>Todos os atendimentos</h2>
+  {% if appointments %}
+  <table class="data">
+    <thead>
+      <tr>
+        <th scope="col">Pessoa</th>
+        <th scope="col">Nascimento</th>
+        <th scope="col">Astrólogo</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in appointments %}
+      <tr>
+        <td>
+          {% if item.latest_chart_id %}
+          <a href="/mapas/{{ item.latest_chart_id }}">{{ item.data.name }}</a>
+          {% else %}
+          {{ item.data.name }}
+          {% endif %}
+        </td>
+        <td class="muted">{{ item.data.birth_label }}</td>
+        <td>
+          {% if item.owner %}
+          {{ item.owner.name or item.owner.email }}
+          {% else %}
+          <span class="tag off">Sem responsável</span>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="hint">Nenhum atendimento cadastrado ainda.</p>
+  {% endif %}
+</section>
+{% endblock %}

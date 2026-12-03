@@ -1,0 +1,306 @@
+import os
+import re
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+from authlib.jose import JsonWebKey, jwt
+
+from portal.app import create_app
+from portal.auth import AuthConfig, CloudflareAccessVerifier, safe_next_path
+from portal.storage import Storage
+
+
+BASE_URL = 'https://app.rotainterna.com.br'
+ADMIN_EMAIL = 'dono@rotainterna.com.br'
+ASTRO_EMAIL = 'astro@rotainterna.com.br'
+OTHER_EMAIL = 'outra@rotainterna.com.br'
+FAKE_PDF = b'%PDF-1.4 teste'
+
+PRODUCTION_ENV = {
+    'PORTAL_ALLOWED_HOSTS': 'app.rotainterna.com.br',
+    'PORTAL_TRUST_PROXY': '1',
+    'PORTAL_SECRET_KEY': 'test-secret-key',
+}
+
+
+class FakeCloudflareVerifier:
+    """Usa o próprio token como e-mail; a validação real é testada à parte."""
+
+    def verify(self, token):
+        if not token:
+            raise ValueError('sem token')
+        return token.lower()
+
+
+class ProductionAuthTests(unittest.TestCase):
+    def setUp(self):
+        self._env_backup = {key: os.environ.get(key) for key in PRODUCTION_ENV}
+        os.environ.update(PRODUCTION_ENV)
+        self._temp = tempfile.TemporaryDirectory()
+        self.root = Path(self._temp.name)
+
+    def tearDown(self):
+        self._temp.cleanup()
+        for key, value in self._env_backup.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+
+    def make_client(self, google=False):
+        config = AuthConfig(
+            google_client_id='client-id' if google else '',
+            google_client_secret='client-secret' if google else '',
+            cf_access_team_domain='https://rotainterna.cloudflareaccess.com',
+            cf_access_aud='aud-tag',
+            admin_emails=(ADMIN_EMAIL,),
+        )
+        app = create_app(self.root, auth_config=config, cf_verifier=FakeCloudflareVerifier())
+        app.testing = True
+        return app.test_client()
+
+    @staticmethod
+    def get(client, path, **kwargs):
+        return client.get(path, base_url=BASE_URL, **kwargs)
+
+    def login(self, client, email):
+        response = self.get(client, '/auth/cloudflare', headers={'Cf-Access-Jwt-Assertion': email})
+        return response
+
+    def seed_appointment(self, owner_email):
+        """Cria atendimento -> mapa -> revisão -> PDF de um usuário, direto no banco."""
+        store = Storage(self.root / 'atendimentos.sqlite')
+        owner = store.get_user_by_email(owner_email)
+        appointment_id = store.create_appointment({'name': 'Pessoa de ' + owner_email}, owner_user_id=owner['id'])
+        chart_id = store.save_chart(appointment_id, {'points': {}})
+        revision_id, _ = store.save_revision(chart_id, {'comments': []}, 0)
+        export_id = store.save_export(revision_id, '1', FAKE_PDF)
+        return {'appointment_id': appointment_id, 'chart_id': chart_id, 'export_id': export_id}
+
+    def test_health_and_host_checks(self):
+        client = self.make_client()
+        health = client.get('/health', headers={'Host': 'localhost'})
+        self.assertEqual(health.status_code, 200)
+        self.assertEqual(health.get_json(), {'status': 'ok'})
+        wrong_host = client.get('/', base_url='https://evil.example.com')
+        self.assertEqual(wrong_host.status_code, 403)
+
+    def test_requires_secret_key_in_production(self):
+        os.environ.pop('PORTAL_SECRET_KEY')
+        with self.assertRaises(RuntimeError):
+            create_app(self.root, auth_config=AuthConfig())
+
+    def test_anonymous_is_sent_to_login_page(self):
+        client = self.make_client(google=True)
+        response = self.get(client, '/mapas/1?x=1')
+        self.assertEqual(response.status_code, 302)
+        self.assertIn('/login?next=', response.location)
+
+        api = self.get(client, '/api/paises')
+        self.assertEqual(api.status_code, 401)
+
+        login_page = self.get(client, '/login')
+        self.assertEqual(login_page.status_code, 200)
+        self.assertIn('Entrar com Google'.encode(), login_page.data)
+        self.assertIn('Receber código por e-mail'.encode(), login_page.data)
+
+    def test_spoofed_cloudflare_email_header_is_ignored(self):
+        client = self.make_client()
+        response = self.get(client, '/', headers={'Cf-Access-Authenticated-User-Email': ADMIN_EMAIL})
+        self.assertEqual(response.status_code, 302)
+        self.assertIn('/login', response.location)
+
+    def test_cloudflare_login_opens_session_and_logout_closes_it(self):
+        client = self.make_client()
+        login = self.login(client, ADMIN_EMAIL)
+        self.assertEqual(login.status_code, 302)
+        self.assertTrue(login.location.endswith('/'))
+
+        home = self.get(client, '/')
+        self.assertEqual(home.status_code, 200)
+        self.assertIn(b'Sair', home.data)
+
+        token = re.search(rb'name="csrf" value="([^"]+)"', home.data).group(1).decode()
+        logout = client.post('/logout', data={'csrf': token}, base_url=BASE_URL)
+        self.assertEqual(logout.status_code, 302)
+        self.assertEqual(self.get(client, '/').status_code, 302)
+
+    def test_login_redirects_back_to_safe_next(self):
+        client = self.make_client()
+        self.get(client, '/login?next=/admin/usuarios')
+        login = self.login(client, ADMIN_EMAIL)
+        self.assertTrue(login.location.endswith('/admin/usuarios'))
+
+    def test_unregistered_and_inactive_emails_are_refused(self):
+        client = self.make_client()
+        refused = self.login(client, 'desconhecido@gmail.com')
+        self.assertEqual(refused.status_code, 403)
+        self.assertIn('não tem acesso'.encode(), refused.data)
+
+        store = Storage(self.root / 'atendimentos.sqlite')
+        user_id = store.create_user(ASTRO_EMAIL, 'Astro', 'astrologer')
+        store.set_user_active(user_id, False)
+        self.assertEqual(self.login(client, ASTRO_EMAIL).status_code, 403)
+
+    def test_deactivated_user_loses_existing_session(self):
+        client = self.make_client()
+        store = Storage(self.root / 'atendimentos.sqlite')
+        user_id = store.create_user(ASTRO_EMAIL, 'Astro', 'astrologer')
+        self.login(client, ASTRO_EMAIL)
+        self.assertEqual(self.get(client, '/').status_code, 200)
+        store.set_user_active(user_id, False)
+        self.assertEqual(self.get(client, '/').status_code, 302)
+
+    def test_astrologers_only_see_their_own_data(self):
+        client = self.make_client()
+        store = Storage(self.root / 'atendimentos.sqlite')
+        store.create_user(ASTRO_EMAIL, 'Astro', 'astrologer')
+        store.create_user(OTHER_EMAIL, 'Outra', 'astrologer')
+        mine = self.seed_appointment(ASTRO_EMAIL)
+        theirs = self.seed_appointment(OTHER_EMAIL)
+
+        self.login(client, ASTRO_EMAIL)
+        home = self.get(client, '/')
+        self.assertIn(('Pessoa de ' + ASTRO_EMAIL).encode(), home.data)
+        self.assertNotIn(('Pessoa de ' + OTHER_EMAIL).encode(), home.data)
+
+        self.assertEqual(self.get(client, f"/pdfs/{mine['export_id']}").data, FAKE_PDF)
+        self.assertEqual(self.get(client, f"/pdfs/{theirs['export_id']}").status_code, 404)
+        self.assertEqual(self.get(client, f"/mapas/{theirs['chart_id']}/astrocartografia").status_code, 404)
+        self.assertEqual(
+            self.get(client, f"/api/mapas/{theirs['chart_id']}/astrocartografia/dados").status_code,
+            404,
+        )
+
+    def test_admin_area_is_separate_and_restricted(self):
+        client = self.make_client()
+        store = Storage(self.root / 'atendimentos.sqlite')
+        store.create_user(ASTRO_EMAIL, 'Astro', 'astrologer')
+        theirs = self.seed_appointment(ASTRO_EMAIL)
+
+        self.login(client, ADMIN_EMAIL)
+        home = self.get(client, '/')
+        self.assertNotIn(('Pessoa de ' + ASTRO_EMAIL).encode(), home.data)
+
+        overview = self.get(client, '/admin/atendimentos')
+        self.assertEqual(overview.status_code, 200)
+        self.assertIn(('Pessoa de ' + ASTRO_EMAIL).encode(), overview.data)
+        self.assertEqual(self.get(client, f"/pdfs/{theirs['export_id']}").data, FAKE_PDF)
+
+        astro_client = self.make_client()
+        self.login(astro_client, ASTRO_EMAIL)
+        self.assertEqual(self.get(astro_client, '/admin/usuarios').status_code, 403)
+        self.assertEqual(self.get(astro_client, '/admin/atendimentos').status_code, 403)
+
+    def test_admin_registers_and_deactivates_users(self):
+        client = self.make_client()
+        self.login(client, ADMIN_EMAIL)
+        page = self.get(client, '/admin/usuarios')
+        token = re.search(rb'name="csrf" value="([^"]+)"', page.data).group(1).decode()
+
+        created = client.post(
+            '/admin/usuarios',
+            data={'csrf': token, 'email': 'Nova@RotaInterna.com.br', 'name': 'Nova', 'role': 'astrologer'},
+            base_url=BASE_URL,
+        )
+        self.assertEqual(created.status_code, 302)
+        store = Storage(self.root / 'atendimentos.sqlite')
+        new_user = store.get_user_by_email('nova@rotainterna.com.br')
+        self.assertEqual(new_user['role'], 'astrologer')
+
+        duplicate = client.post(
+            '/admin/usuarios',
+            data={'csrf': token, 'email': 'nova@rotainterna.com.br', 'role': 'astrologer'},
+            base_url=BASE_URL,
+        )
+        self.assertIn('error=', duplicate.location)
+
+        client.post(
+            f"/admin/usuarios/{new_user['id']}/status",
+            data={'csrf': token, 'active': '0'},
+            base_url=BASE_URL,
+        )
+        self.assertFalse(store.get_user(new_user['id'])['active'])
+
+        admin = store.get_user_by_email(ADMIN_EMAIL)
+        client.post(
+            f"/admin/usuarios/{admin['id']}/status",
+            data={'csrf': token, 'active': '0'},
+            base_url=BASE_URL,
+        )
+        self.assertTrue(store.get_user(admin['id'])['active'])
+
+    def test_existing_appointments_are_claimed_by_first_admin(self):
+        store = Storage(self.root / 'atendimentos.sqlite')
+        orphan_id = store.create_appointment({'name': 'Antigo'})
+        self.make_client()
+        admin = store.get_user_by_email(ADMIN_EMAIL)
+        self.assertEqual(store.owner_of('appointment', orphan_id), admin['id'])
+
+    def test_public_client_routes_stay_open(self):
+        client = self.make_client()
+        response = self.get(client, '/cliente/astrocartografia/token-inexistente')
+        self.assertEqual(response.status_code, 404)
+
+    def test_google_disabled_returns_not_found(self):
+        client = self.make_client(google=False)
+        self.assertEqual(self.get(client, '/auth/google').status_code, 404)
+
+
+class CloudflareVerifierTests(unittest.TestCase):
+    TEAM = 'https://rotainterna.cloudflareaccess.com'
+
+    def setUp(self):
+        self.key = JsonWebKey.generate_key('RSA', 2048, is_private=True, options={'kid': 'k1'})
+        public_jwks = {'keys': [self.key.as_dict(is_private=False)]}
+        self.verifier = CloudflareAccessVerifier(self.TEAM, 'aud-tag', fetch_keys=lambda: public_jwks)
+
+    def token(self, **overrides):
+        now = int(time.time())
+        claims = {
+            'iss': self.TEAM,
+            'aud': ['aud-tag'],
+            'email': 'Dono@RotaInterna.com.br',
+            'iat': now,
+            'exp': now + 600,
+        }
+        claims.update(overrides)
+        return jwt.encode({'alg': 'RS256', 'kid': 'k1'}, claims, self.key).decode()
+
+    def test_valid_token_returns_lowercase_email(self):
+        self.assertEqual(self.verifier.verify(self.token()), 'dono@rotainterna.com.br')
+
+    def test_rejects_wrong_audience_issuer_and_expired(self):
+        for overrides in (
+            {'aud': ['outra-aplicacao']},
+            {'iss': 'https://atacante.cloudflareaccess.com'},
+            {'exp': int(time.time()) - 3600},
+        ):
+            with self.subTest(overrides=overrides):
+                with self.assertRaises(ValueError):
+                    self.verifier.verify(self.token(**overrides))
+
+    def test_rejects_token_signed_by_other_key(self):
+        other = JsonWebKey.generate_key('RSA', 2048, is_private=True, options={'kid': 'k1'})
+        forged = jwt.encode({'alg': 'RS256', 'kid': 'k1'}, {
+            'iss': self.TEAM,
+            'aud': ['aud-tag'],
+            'email': 'dono@rotainterna.com.br',
+            'exp': int(time.time()) + 600,
+        }, other).decode()
+        with self.assertRaises(ValueError):
+            self.verifier.verify(forged)
+
+
+class SafeNextTests(unittest.TestCase):
+    def test_only_local_paths_are_accepted(self):
+        self.assertEqual(safe_next_path('/mapas/1?x=2'), '/mapas/1?x=2')
+        for value in ('https://evil.com', '//evil.com', '/\\evil.com', '/login', '/auth/google', None, ''):
+            with self.subTest(value=value):
+                self.assertIsNone(safe_next_path(value))
+
+
+if __name__ == '__main__':
+    unittest.main()

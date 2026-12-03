@@ -2,7 +2,8 @@
 
 Este guia coloca o Portal de Autoconhecimento no ar em **`https://app.rotainterna.com.br`** com:
 
-- **Painel administrativo** protegido pelo **Cloudflare Access** (acessível pelo celular e PC de qualquer lugar).
+- **Tela de login própria** (`/login`) com **Google (OIDC)** e, opcionalmente, **código por e-mail via Cloudflare Access** (em `/auth/cloudflare`).
+- **Controle de usuários no próprio sistema**: apenas e-mails cadastrados (administradores iniciais via `PORTAL_ADMIN_EMAILS` e demais astrólogos cadastrados em `/admin/usuarios`) conseguem entrar.
 - **Links de geocartografia do cliente** (`/cliente/astrocartografia/<token>`) públicos apenas para quem tiver o link secreto.
 - **Zero portas HTTP/HTTPS abertas na EC2** (todo o tráfego entra via **Cloudflare Tunnel**).
 - **Backup diário automático** do `atendimentos.sqlite` em um bucket **AWS S3** usando **IAM Role** (sem chaves fixas da AWS no servidor).
@@ -12,22 +13,22 @@ Este guia coloca o Portal de Autoconhecimento no ar em **`https://app.rotaintern
 ## Visão geral da arquitetura
 
 ```text
-Você (celular/PC) ──▶ https://app.rotainterna.com.br/
-                           │
-                  [Cloudflare Access]  ← exige seu e-mail / Google
+Astrólogo ─────────▶ https://app.rotainterna.com.br/
                            │
                   [Cloudflare Tunnel]  ← conexão criptografada de saída da EC2
                            │
+                  [Login próprio /login]
+                    ├── Google OAuth (OIDC) ──▶ /auth/google/callback
+                    └── (Opcional) Cloudflare Access apenas em /auth/cloudflare
+                           │
 Cliente ───────────▶ https://app.rotainterna.com.br/cliente/astrocartografia/<token>
-                           │
-                  [Cloudflare Access]  ← Bypass nas rotas de cliente e /static
-                           │
+                           │  (abre direto, sem login)
                            ▼
         [AWS EC2 (Docker: cloudflared -> portal:8000)]
                            │
            [Disco local: /opt/portal/data/]
              ├── catalog.sqlite (1,6 GB)
-             ├── atendimentos.sqlite (WAL)
+             ├── atendimentos.sqlite (WAL — usuários, atendimentos e mapas)
              ├── ephe/
              └── maps/
                            │
@@ -66,26 +67,32 @@ Cliente ───────────▶ https://app.rotainterna.com.br/clie
    - **URL**: `portal:8000`
 6. Salve. A Cloudflare cria automaticamente o registro DNS CNAME de `app.rotainterna.com.br`.
 
-### 2.2 Configurar o Cloudflare Access (proteção do painel + liberação do cliente)
+### 2.2 Configurar o Login com Google (Google Cloud Console)
 
-Vá em **Access → Applications → Add an application → Self-hosted** e crie **4 aplicações** (uma para proteger o domínio inteiro e 3 de *Bypass* para as rotas públicas do cliente):
+1. Acesse **console.cloud.google.com** e crie (ou selecione) um projeto.
+2. Vá em **APIs e serviços → Tela de permissão OAuth (Google Auth Platform)**:
+   - Tipo de usuário: **Externo** (ou Interno, se usar Google Workspace).
+   - Preencha o nome do app (ex.: `Astrocabala`), e-mail de suporte e contato.
+   - Publique o app (ou adicione os e-mails dos astrólogos como *usuários de teste* enquanto estiver em modo de teste).
+3. Vá em **Credenciais → Criar credenciais → ID do cliente OAuth**:
+   - **Tipo de aplicativo**: `Aplicativo da Web`.
+   - **Origens JavaScript autorizadas**: `https://app.rotainterna.com.br`
+   - **URIs de redirecionamento autorizados**: `https://app.rotainterna.com.br/auth/google/callback`
+4. Copie o **ID do cliente** (`PORTAL_GOOGLE_CLIENT_ID`) e a **Chave secreta do cliente** (`PORTAL_GOOGLE_CLIENT_SECRET`) para o `.env` da EC2.
 
-1. **Painel do Astrólogo (protegido)**:
-   - **Application name**: `Portal - Painel Admin`
-   - **Subdomain**: `app` | **Domain**: `rotainterna.com.br` | **Path**: *(deixe vazio)*
-   - **Policy**: Action = `Allow` | Include → **Emails** → coloque o(s) seu(s) e-mail(s).
-2. **Página do Cliente (pública por token)**:
-   - **Application name**: `Portal - Cliente Astrocartografia`
-   - **Subdomain**: `app` | **Domain**: `rotainterna.com.br` | **Path**: `cliente/astrocartografia/*`
-   - **Policy**: Action = `Bypass` | Include → **Everyone**.
-3. **API do Cliente (pública por token)**:
-   - **Application name**: `Portal - API Cliente`
-   - **Subdomain**: `app` | **Domain**: `rotainterna.com.br` | **Path**: `api/cliente/astrocartografia/*`
-   - **Policy**: Action = `Bypass` | Include → **Everyone**.
-4. **Arquivos Estáticos (CSS/JS/imagens)**:
-   - **Application name**: `Portal - Static`
-   - **Subdomain**: `app` | **Domain**: `rotainterna.com.br` | **Path**: `static/*`
-   - **Policy**: Action = `Bypass` | Include → **Everyone**.
+### 2.3 Configurar o Cloudflare Access (opcional — login alternativo por código no e-mail)
+
+Como o próprio sistema agora controla a autenticação em `/login`:
+
+- **Remova** (ou desative) as 4 aplicações antigas do Cloudflare Access (`Portal - Painel Admin`, `Portal - Cliente Astrocartografia`, `Portal - API Cliente` e `Portal - Static`). Se você mantiver a aplicação na raiz do domínio, a tela da Cloudflare continuará aparecendo antes da tela de login do sistema.
+- **Se quiser manter o login alternativo por código no e-mail** (botão *"Receber código por e-mail"* na tela `/login`), crie **apenas 1 aplicação** em **Access → Applications → Add an application → Self-hosted**:
+  - **Application name**: `Portal - Login por e-mail`
+  - **Subdomain**: `app` | **Domain**: `rotainterna.com.br` | **Path**: `auth/cloudflare`
+  - **Policy**: Action = `Allow` | Include → **Emails** → coloque os e-mails autorizados (os mesmos cadastrados no portal; o sistema também valida o cadastro antes de liberar a sessão).
+  - Na aba **Overview** da aplicação criada, copie o **Application Audience (AUD) Tag** → `PORTAL_CF_ACCESS_AUD` no `.env`.
+  - Em **Zero Trust → Settings → Custom Pages**, copie o **Team domain** (ex.: `rotainterna.cloudflareaccess.com`) → `PORTAL_CF_ACCESS_TEAM_DOMAIN` no `.env`.
+
+> Se não quiser essa segunda opção, basta deixar `PORTAL_CF_ACCESS_TEAM_DOMAIN` e `PORTAL_CF_ACCESS_AUD` em branco no `.env`: o botão desaparece automaticamente da tela `/login` e só fica o login com Google.
 
 ---
 
@@ -205,6 +212,9 @@ Edite `.env` (`nano .env`) e preencha:
 - `PORTAL_SECRET_KEY` com a chave gerada acima.
 - `CLOUDFLARE_TUNNEL_TOKEN` com o token do tunnel criado na Parte 2.1.
 - `BACKUP_S3_BUCKET` com o nome do seu bucket S3.
+- `PORTAL_ADMIN_EMAILS` com o(s) e-mail(s) de administrador (o primeiro recebe automaticamente os atendimentos antigos que ainda não tinham responsável).
+- `PORTAL_GOOGLE_CLIENT_ID` e `PORTAL_GOOGLE_CLIENT_SECRET` obtidos na Parte 2.2.
+- *(Opcional)* `PORTAL_CF_ACCESS_TEAM_DOMAIN` e `PORTAL_CF_ACCESS_AUD` obtidos na Parte 2.3, caso queira manter o login alternativo por código no e-mail via Cloudflare Access.
 
 Suba a aplicação:
 
