@@ -1,13 +1,16 @@
 """Interface local do piloto; não iniciar com endereço público."""
 
 from datetime import datetime, timedelta
+import ipaddress
 import math
 import os
 from pathlib import Path
+import re
 import secrets
 import json
+import unicodedata
 
-from flask import Flask, abort, g, jsonify, redirect, render_template, request, send_file, session, url_for
+from flask import Flask, Response, abort, g, jsonify, redirect, render_template, request, send_file, session, url_for
 from io import BytesIO
 from werkzeug.middleware.proxy_fix import ProxyFix
 
@@ -56,15 +59,39 @@ from portal.astrocartography_methodology import (
     profile_for_line,
     serialize_goals_for_client,
 )
+from ephemvis.wheel import PLANET_GLYPHS
 from portal.astrocartography_pdf import export_astrocartography_pdf, render_astrocartography_pdf
 from portal.astrocartography_svg import ANGLE_STYLES, BODY_COLORS, load_map_data
-from portal.domain import element_score, sign_for_longitude, tikun_for_sign
+from portal.domain import (
+    default_elements_notes,
+    default_point_comment,
+    element_analysis,
+    sign_for_longitude,
+    tikun_for_sign,
+)
 from portal.locations import get_location, list_cities_in_bbox, search, search_countries
-from portal.pdf import PageLimitError, export_revision, render_revision
-from portal.report import POINT_LABELS
+from portal.pdf import (
+    MAX_REPORT_PAGES,
+    MIN_REPORT_PAGES,
+    PageLimitError,
+    export_revision,
+    render_revision,
+)
+from portal.report import LEVEL_LABELS, POINT_LABELS
 from portal.service import calculate_exact, calculate_range
 from portal.storage import USER_ROLES, RevisionConflict, Storage
 from portal.natal import EphemerisError
+
+
+def _pdf_filename(name, suffix, fallback_id):
+    normalized = unicodedata.normalize('NFKD', str(name or ''))
+    ascii_only = ''.join(ch for ch in normalized if not unicodedata.combining(ch))
+    tokens = re.findall(r'[a-z0-9]+', ascii_only.lower())
+    filtered = [token for token in tokens if token not in ('de', 'da', 'do', 'das', 'dos')]
+    parts = filtered if filtered else tokens
+    if not parts:
+        return f'{suffix}-{fallback_id}.pdf'
+    return f'{"-".join(parts)}-{suffix}.pdf'
 
 
 def available_blocks(chart):
@@ -72,6 +99,8 @@ def available_blocks(chart):
     result = [(key, label) for key, _, label in POINT_LABELS if chart['points'].get(key)]
     aspects = {'conjunction': 'conjunção', 'sextile': 'sextil', 'square': 'quadratura', 'trine': 'trígono', 'opposition': 'oposição'}
     for index, aspect in enumerate(chart['aspects']):
+        if {aspect['first'], aspect['second']} == {'north_node', 'south_node'}:
+            continue
         label = f"{names[aspect['first']]} · {aspects[aspect['type']]} · {names[aspect['second']]}"
         result.append((f'aspect_{index}', label))
     return result
@@ -90,43 +119,68 @@ def _build_edit_context(store, chart_id, *, error=None):
         return f"{sign_names[sign_for_longitude(longitude)]} {minutes // 60}°{minutes % 60:02d}′"
 
     positions = []
-    for key, _, label in POINT_LABELS:
+    for key, glyph_key, label in POINT_LABELS:
         value = chart['points'].get(key)
         if not value:
             continue
+        symbol = PLANET_GLYPHS[glyph_key] if glyph_key else ('AC' if key == 'ascendant' else 'MC')
         if value['longitude'] is None:
             sign = sign_names[value['sign']] if value['sign'] else ' / '.join(sign_names[item] for item in value['possible_signs'])
             if key in ('north_node', 'south_node') and chart.get('uncertainty'):
                 sign = 'Pendente (amostras: ' + sign + ')'
             span = position_text(value['range']['minimum']) + ' a ' + position_text(value['range']['maximum'])
-            positions.append((label, sign, None, None, span))
+            positions.append((symbol, label, sign, None, False, span))
         else:
-            positions.append((label, sign_names[value['sign']], int((value['longitude'] % 30) * 60), value['retrograde'], None))
+            positions.append((
+                symbol,
+                label,
+                sign_names[value['sign']],
+                int((value['longitude'] % 30) * 60),
+                bool(value['retrograde']),
+                None,
+            ))
 
     house_ranges = [position_text(item['minimum']) + ' a ' + position_text(item['maximum'])
                     for item in chart.get('house_ranges') or []]
-    scores = element_score({key: value['sign'] for key, value in chart['points'].items() if value})
+    scores = element_analysis(chart['points'])
     point_names = {key: label for key, _, label in POINT_LABELS}
     pending_labels = [point_names[key] for key in scores['pending']]
     latest = store.latest_revision(chart_id)
-    data = latest['data'] if latest else None
+    data = dict(latest['data']) if latest else None
+    gender = appointment.get('gender', 'female')
+    default_elements = default_elements_notes(chart['points'])
+    default_comments = {
+        key: default_point_comment(key, chart['points'][key]['sign'], gender=gender)
+        for key in ('ascendant', 'sun', 'moon')
+        if chart['points'].get(key) and chart['points'][key].get('sign')
+    }
     if data is None:
-        node = chart['points'].get('north_node')
-        entry = tikun_for_sign(node['sign']) if node else None
-        data = {'comments': [{'title': label, 'text': ''} for key, _, label in POINT_LABELS
-                             if key in ('sun', 'moon', 'ascendant') and chart['points'].get(key)],
-                'tikun': entry['tikun_correction']['spiritual_mission'] if entry else '',
-                'question': appointment['question'], 'answer': ''}
+        data = {
+            'elements': default_elements,
+            'comments': [
+                {'title': label, 'text': default_comments.get(key, '')}
+                for key, _, label in POINT_LABELS
+                if key in ('ascendant', 'sun', 'moon') and chart['points'].get(key)
+            ],
+            'tikun': '',
+            'question': appointment['question'],
+            'answer': '',
+        }
+    elif 'elements' not in data:
+        data['elements'] = default_elements
     return {
         'chart': chart,
         'chart_id': chart_id,
         'appointment': appointment,
         'revision': data,
+        'default_elements': default_elements,
+        'default_comments': default_comments,
         'version': latest['number'] if latest else 0,
         'points': available_blocks(chart),
         'positions': positions,
         'house_ranges': house_ranges,
         'scores': scores,
+        'level_labels': LEVEL_LABELS,
         'pending_labels': pending_labels,
         'exports': store.list_exports(saved['appointment_id']),
         'error': error,
@@ -361,6 +415,24 @@ def _parse_allowed_hosts(raw_hosts):
     }
 
 
+def _is_local_or_lan_ip(addr):
+    if not addr:
+        return False
+    try:
+        ip = ipaddress.ip_address(addr.strip('[]'))
+    except ValueError:
+        return False
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+        ip = ip.ipv4_mapped
+    return ip.is_loopback or ip.is_private or ip.is_link_local
+
+
+def _is_local_or_lan_host(host):
+    if host in ('127.0.0.1', 'localhost', '[::1]') or host.endswith('.local'):
+        return True
+    return _is_local_or_lan_ip(host)
+
+
 LOCAL_DEV_USER_EMAIL = 'local@localhost'
 
 PUBLIC_GET_PREFIXES = (
@@ -498,7 +570,7 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             if request_host not in allowed_hosts:
                 abort(403)
         elif not is_public_route:
-            if request.remote_addr not in ('127.0.0.1', '::1') or request_host not in ('127.0.0.1', 'localhost', '[::1]'):
+            if not _is_local_or_lan_ip(request.remote_addr) or not _is_local_or_lan_host(request_host):
                 abort(403)
 
         if request.method == 'POST' and (not session.get('csrf') or request.form.get('csrf') != session['csrf']):
@@ -634,9 +706,16 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
                                         historical_review=review, known_timezone_disagreement=doubt)
                 birth_label = local.strftime('%d/%m/%Y') + (' · hora desconhecida' if mode == 'unknown' else
                               f" · {local.strftime('%Hh%M')} a {end.strftime('%d/%m/%Y %Hh%M')} (aproximado)")
-            appointment = {'name': name, 'birth_label': birth_label,
-                           'location_label': ', '.join(filter(None, (location['name'], location['region'], location['country']))),
-                           'question': request.form.get('question', '')}
+            gender = request.form.get('gender', 'female')
+            if gender not in ('female', 'male'):
+                gender = 'female'
+            appointment = {
+                'name': name,
+                'gender': gender,
+                'birth_label': birth_label,
+                'location_label': ', '.join(filter(None, (location['name'], location['region'], location['country']))),
+                'question': request.form.get('question', ''),
+            }
             appointment_id = store.create_appointment(appointment, owner_user_id=g.user['id'])
             chart_id = store.save_chart(appointment_id, chart)
             return redirect(url_for('edit', chart_id=chart_id))
@@ -695,13 +774,24 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             selected = request.form.getlist('points')
             if any(key not in available for key in selected):
                 abort(400)
-            data = {'comments': [{'title': available[key], 'text': request.form.get('comment_' + key, '')} for key in selected],
-                    'tikun': request.form.get('tikun', ''), 'question': request.form.get('question', ''),
-                    'answer': request.form.get('answer', '')}
+            data = {
+                'elements': request.form.get('elements', ''),
+                'comments': [{'title': available[key], 'text': request.form.get('comment_' + key, '')} for key in selected],
+                'tikun': request.form.get('tikun', ''),
+                'question': request.form.get('question', ''),
+                'answer': request.form.get('answer', ''),
+            }
             revision_id, _ = store.save_revision(chart_id, data, int(request.form['version']))
             _, document = render_revision(saved['data'], appointment, data)
-            return render_template('review.html', chart_id=chart_id, revision_id=revision_id, pages=len(document.pages),
-                                   pending=saved['data']['birth']['historical_review_required'])
+            return render_template(
+                'review.html',
+                chart_id=chart_id,
+                revision_id=revision_id,
+                pages=len(document.pages),
+                min_pages=MIN_REPORT_PAGES,
+                max_pages=MAX_REPORT_PAGES,
+                pending=saved['data']['birth']['historical_review_required'],
+            )
         except (KeyError, ValueError, RevisionConflict) as exc:
             return redirect(url_for('edit', chart_id=chart_id, error=str(exc)))
 
@@ -712,6 +802,26 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             saved = store.get_chart(revision['chart_id'])
             html, _ = render_revision(saved['data'], store.get_appointment(saved['appointment_id']), revision['data'])
             return html
+        except KeyError:
+            abort(404)
+
+    @app.get('/revisoes/<int:revision_id>/previa-pdf')
+    def preview_pdf(revision_id):
+        try:
+            revision = store.get_revision(revision_id)
+            saved = store.get_chart(revision['chart_id'])
+            appointment = store.get_appointment(saved['appointment_id'])
+            _, document = render_revision(
+                saved['data'],
+                appointment,
+                revision['data'],
+            )
+            filename = _pdf_filename(appointment.get('name'), 'mapaastral', revision_id)
+            return Response(
+                document.write_pdf(),
+                mimetype='application/pdf',
+                headers={'Content-Disposition': f'inline; filename="{filename}"'},
+            )
         except KeyError:
             abort(404)
 
@@ -729,10 +839,15 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
     @app.get('/pdfs/<int:export_id>')
     def download(export_id):
         try:
-            pdf = store.get_export(export_id)['pdf']
+            exported = store.get_export(export_id)
+            pdf = exported['pdf']
+            revision = store.get_revision(exported['revision_id'])
+            saved = store.get_chart(revision['chart_id'])
+            appointment = store.get_appointment(saved['appointment_id'])
+            filename = _pdf_filename(appointment.get('name'), 'mapaastral', export_id)
         except KeyError:
             abort(404)
-        return send_file(BytesIO(pdf), mimetype='application/pdf', as_attachment=True, download_name=f'relatorio-{export_id}.pdf')
+        return send_file(BytesIO(pdf), mimetype='application/pdf', as_attachment=True, download_name=filename)
 
     @app.get('/mapas/<int:chart_id>/astrocartografia')
     def astrocartography(chart_id):
@@ -1073,14 +1188,19 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
     @app.get('/astrocartografia/pdfs/<int:export_id>')
     def download_astrocartography(export_id):
         try:
-            pdf = store.get_export_astro_pdf(export_id) if hasattr(store, 'get_export_astro_pdf') else store.get_astrocartography_export(export_id)['pdf']
+            exported = store.get_astrocartography_export(export_id)
+            pdf = exported['pdf']
+            draft = store.get_astrocartography_draft(exported['draft_id'])
+            saved = store.get_chart(draft['chart_id'])
+            appointment = store.get_appointment(saved['appointment_id'])
+            filename = _pdf_filename(appointment.get('name'), 'astrocartografia', export_id)
         except KeyError:
             abort(404)
         return send_file(
             BytesIO(pdf),
             mimetype='application/pdf',
             as_attachment=True,
-            download_name=f'astrocartografia-{export_id}.pdf',
+            download_name=filename,
         )
 
     @app.get('/api/mapas/<int:chart_id>/astrocartografia/dados')
@@ -1560,4 +1680,8 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
 if __name__ == '__main__':
     import logging
     logging.getLogger('werkzeug').disabled = True
-    create_app().run(host='127.0.0.1', port=8765, debug=False)
+    create_app().run(
+        host='0.0.0.0',
+        port=8765,
+        debug=False,
+    )

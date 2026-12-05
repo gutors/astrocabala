@@ -1,5 +1,138 @@
-{% extends 'base.html' %}{% block body %}<h1>Revisar relatório</h1><p class="lead">Confira a redação, o mapa e a sequência antes de exportar.</p>
-{% if pages > 5 or pages < 4 %}<p class="warning">O relatório tem {{ pages }} páginas. Ajuste o conteúdo para ficar entre 4 e 5 páginas.</p>{% else %}<p>{{ pages }} páginas A4</p>{% endif %}
-{% if pending %}<p class="warning">Confirme o horário histórico antes de exportar.</p>{% endif %}
-<iframe title="Prévia do relatório" src="/revisoes/{{ revision_id }}/previa"></iframe><div class="actions"><a class="button secondary" href="/mapas/{{ chart_id }}">Voltar à edição</a>
-{% if 4 <= pages <= 5 and not pending %}<form action="/revisoes/{{ revision_id }}/exportar" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Exportar PDF</button></form>{% endif %}</div>{% endblock %}
+{% extends 'base.html' %}
+{% block body %}
+{% set min_p = min_pages if min_pages is defined else 5 %}
+{% set max_p = max_pages if max_pages is defined else 7 %}
+<style>
+  .pdf-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 10px 14px;
+    margin: 12px 0 8px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+  }
+  .pdf-zoom-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .pdf-zoom-controls button {
+    padding: 6px 12px;
+    font-size: 14px;
+  }
+  .pdf-zoom-value {
+    min-width: 54px;
+    text-align: center;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .pdf-viewport {
+    width: 100%;
+    height: 85vh;
+    overflow: auto;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #d8e1dc;
+  }
+  .pdf-stage {
+    width: 100%;
+    height: 100%;
+    transform-origin: top left;
+  }
+  .pdf-stage iframe {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    display: block;
+    background: white;
+  }
+</style>
+
+<h1>Revisar relatório</h1>
+<p class="lead">Confira o PDF exatamente como será entregue antes de exportar.</p>
+{% if pages > max_p or pages < min_p %}
+  <p class="warning">O relatório tem {{ pages }} páginas. Ajuste o conteúdo para ficar entre {{ min_p }} e {{ max_p }} páginas.</p>
+{% else %}
+  <p>{{ pages }} páginas A4</p>
+{% endif %}
+{% if pending %}
+  <p class="warning">Confirme o horário histórico antes de exportar.</p>
+{% endif %}
+
+<div class="pdf-toolbar" aria-label="Controles de visualização do PDF">
+  <div class="pdf-zoom-controls">
+    <button type="button" class="secondary" id="pdf-zoom-out" aria-label="Diminuir zoom">−</button>
+    <span class="pdf-zoom-value" id="pdf-zoom-label">100%</span>
+    <button type="button" class="secondary" id="pdf-zoom-in" aria-label="Aumentar zoom">+</button>
+    <button type="button" class="secondary" id="pdf-zoom-reset">Ajustar (100%)</button>
+  </div>
+  <div>
+    <a class="button secondary" href="/revisoes/{{ revision_id }}/previa-pdf" target="_blank" rel="noopener">Abrir PDF em nova aba</a>
+  </div>
+</div>
+
+<div class="pdf-viewport">
+  <div class="pdf-stage" id="pdf-stage">
+    <iframe id="pdf-frame" title="Prévia do PDF do relatório" src="/revisoes/{{ revision_id }}/previa-pdf#toolbar=1&amp;view=FitH"></iframe>
+  </div>
+</div>
+
+<div class="actions">
+  <a class="button secondary" href="/mapas/{{ chart_id }}">Voltar à edição</a>
+  <a class="button secondary" href="/revisoes/{{ revision_id }}/previa" target="_blank" rel="noopener">Abrir versão HTML</a>
+  {% if min_p <= pages <= max_p and not pending %}
+    <form action="/revisoes/{{ revision_id }}/exportar" method="post">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button>Exportar PDF</button>
+    </form>
+  {% endif %}
+</div>
+
+<script>
+  (function () {
+    var zoom = 100;
+    var minZoom = 75;
+    var maxZoom = 200;
+    var step = 25;
+    var stage = document.getElementById('pdf-stage');
+    var label = document.getElementById('pdf-zoom-label');
+    var btnOut = document.getElementById('pdf-zoom-out');
+    var btnIn = document.getElementById('pdf-zoom-in');
+    var btnReset = document.getElementById('pdf-zoom-reset');
+
+    function applyZoom() {
+      if (!stage || !label) {
+        return;
+      }
+      var scale = zoom / 100;
+      stage.style.transform = 'scale(' + scale + ')';
+      stage.style.width = scale < 1 ? (100 / scale) + '%' : '100%';
+      stage.style.height = scale < 1 ? (100 / scale) + '%' : '100%';
+      label.textContent = zoom + '%';
+    }
+
+    if (btnOut) {
+      btnOut.addEventListener('click', function () {
+        zoom = Math.max(minZoom, zoom - step);
+        applyZoom();
+      });
+    }
+    if (btnIn) {
+      btnIn.addEventListener('click', function () {
+        zoom = Math.min(maxZoom, zoom + step);
+        applyZoom();
+      });
+    }
+    if (btnReset) {
+      btnReset.addEventListener('click', function () {
+        zoom = 100;
+        applyZoom();
+      });
+    }
+  })();
+</script>
+{% endblock %}

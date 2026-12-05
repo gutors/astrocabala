@@ -1,18 +1,302 @@
-{% extends 'base.html' %}{% block body %}
-<h1>Leitura de {{ appointment.name }}</h1><p class="lead">{{ appointment.birth_label }} · {{ appointment.location_label }}</p>
-{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
-{% if chart.birth.historical_review_required %}<p class="warning">O horário precisa de conferência histórica antes da exportação. Volte aos dados e confirme a regra utilizada.</p>{% endif %}
-{% if chart.birth.historical_review_required %}<details class="panel"><summary>Conferir fuso histórico</summary><p>Regra IANA para {{ chart.birth.local }} em {{ chart.birth.timezone }}: {{ chart.utc or chart.utc_window }}.</p>{% for part in chart.birth.offset_segments or [] %}<p>De {{ part.start_utc }} até {{ part.end_utc }}: {{ part.offset_seconds }} segundos em relação ao UTC.</p>{% endfor %}<form method="post" action="/mapas/{{ chart_id }}/conferir-fuso"><input type="hidden" name="csrf" value="{{ csrf }}"><label><input type="radio" name="choice" value="iana" required>Confirmei a regra exibida</label><label><input type="radio" name="choice" value="correction">Usar correção documentada</label>{% if chart.uncertainty %}<label><input type="radio" name="choice" value="corrections">Usar duas regras em trechos diferentes</label>{% endif %}<label>Offset em minutos<input type="number" name="offset_minutes" min="-1439" max="1439" placeholder="Ex.: -180"></label><label>Fonte da correção<input name="historical_source"></label><label><input type="checkbox" name="covers_window" value="yes">A fonte cobre toda a faixa informada</label>{% if chart.uncertainty %}<label>Início do segundo trecho local<input type="datetime-local" name="split_local"></label><label>Offset do segundo trecho em minutos<input type="number" name="second_offset_minutes" min="-1439" max="1439"></label><label>Fonte do segundo trecho<input name="second_source"></label>{% endif %}<div class="actions"><button>Registrar conferência</button></div></form></details>{% endif %}
-<div class="layout"><form class="panel" method="post" action="/mapas/{{ chart_id }}/revisar"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="version" value="{{ version }}">
-<h2>Pontos comentados</h2><p class="hint">Escolha os pontos e escreva sua leitura. A pontuação dos elementos usa o mapa inteiro.</p>
-{% set selected = revision.comments | map(attribute='title') | list %}{% for key,label in points %}<div class="point"><label><input type="checkbox" name="points" value="{{ key }}" {% if label in selected %}checked{% endif %}>{{ label }}</label>
-{% set match = revision.comments | selectattr('title','equalto',label) | list %}<textarea name="comment_{{ key }}" aria-label="Comentário sobre {{ label }}">{{ match[0].text if match else '' }}</textarea></div>{% endfor %}
-<h2>Tikun</h2><label>Texto para o relatório<textarea name="tikun">{{ revision.tikun }}</textarea></label><h2>Leitura autoral</h2><label>Pergunta<textarea name="question">{{ revision.question }}</textarea></label><label>Sua resposta<textarea name="answer">{{ revision.answer }}</textarea></label>
-<div class="actions"><button>Revisar relatório</button><a href="/">Voltar aos atendimentos</a></div></form>
-<aside class="panel"><h2>Mapa calculado</h2><p>UTC: {% if chart.utc %}{{ chart.utc }}{% else %}{{ chart.utc_window.start }} a {{ chart.utc_window.end_exclusive }}{% endif %}<br>Fuso: {{ chart.birth.timezone }}</p>{% for warning in chart.warnings %}<p class="warning">{{ warning }}</p>{% endfor %}
-{% if chart.uncertainty %}<p class="warning">A astrocartografia exige horário exato de nascimento.</p>{% else %}<p><a class="button secondary" href="/mapas/{{ chart_id }}/astrocartografia">Astrocartografia</a></p>{% endif %}
-{% if chart.uncertainty %}<p class="hint">Posições avaliadas a cada minuto; signos próximos de uma transição permanecem pendentes.</p>{% endif %}
-<h2>Posições</h2>{% for label,sign,minutes,retrograde,span in positions %}<div>{{ label }}: {{ sign }}{% if minutes is not none %} {{ minutes // 60 }}°{{ '%02d'|format(minutes % 60) }}′{% endif %}{% if retrograde %} ℞{% endif %}{% if span %}<br><small>{{ span }}</small>{% endif %}</div>{% endfor %}
-{% if house_ranges %}<h2>Variação das cúspides</h2>{% for span in house_ranges %}<div>Casa {{ loop.index }}: {{ span }}</div>{% endfor %}{% endif %}
-<h2>Elementos</h2><p>{% if scores.partial %}Pontuação parcial: {{ scores.confirmed }} de 22 pontos{% else %}22 pontos no total{% endif %}</p>{% for element,total in scores.totals.items() %}<div>{{ element }}: {{ total }}</div>{% endfor %}{% if pending_labels %}<p>Itens pendentes: {{ pending_labels | join(', ') }}</p>{% endif %}
-<h2>PDFs anteriores</h2>{% for item in exports %}<p><a href="/pdfs/{{ item.id }}">Revisão {{ item.revision }}</a></p>{% else %}<p class="hint">Nenhum PDF exportado ainda.</p>{% endfor %}</aside></div>{% endblock %}
+{% extends 'base.html' %}
+{% block body %}
+<style>
+  .choice-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 10px 0 14px;
+  }
+  .choice-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 12px;
+    border: 1px solid #b5c6be;
+    border-radius: 999px;
+    background: #f8fbf9;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    user-select: none;
+  }
+  .choice-chip:has(input:checked) {
+    background: #e3f1ea;
+    border-color: #245c4a;
+    color: #172e2b;
+    font-weight: 600;
+  }
+  .step-block {
+    margin: 14px 0 18px;
+    padding: 14px 16px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fbfdfb;
+  }
+  .step-label {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: #245c4a;
+    margin-bottom: 4px;
+  }
+  .step-block h3 {
+    margin: 0 0 6px;
+    font: 1.1rem/1.2 Georgia, serif;
+  }
+  .toggle-editor[hidden] {
+    display: none;
+  }
+  .toggle-editor {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+  }
+</style>
+
+<h1>Leitura de {{ appointment.name }}</h1>
+<p class="lead">{{ appointment.birth_label }} · {{ appointment.location_label }}</p>
+{% if error %}
+  <p class="error" role="alert">{{ error }}</p>
+{% endif %}
+{% if chart.birth.historical_review_required %}
+  <p class="warning">O horário precisa de conferência histórica antes da exportação. Volte aos dados e confirme a regra utilizada.</p>
+  <details class="panel">
+    <summary>Conferir fuso histórico</summary>
+    <p>Regra IANA para {{ chart.birth.local }} em {{ chart.birth.timezone }}: {{ chart.utc or chart.utc_window }}.</p>
+    {% for part in chart.birth.offset_segments or [] %}
+      <p>De {{ part.start_utc }} até {{ part.end_utc }}: {{ part.offset_seconds }} segundos em relação ao UTC.</p>
+    {% endfor %}
+    <form method="post" action="/mapas/{{ chart_id }}/conferir-fuso">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label><input type="radio" name="choice" value="iana" required>Confirmei a regra exibida</label>
+      <label><input type="radio" name="choice" value="correction">Usar correção documentada</label>
+      {% if chart.uncertainty %}
+        <label><input type="radio" name="choice" value="corrections">Usar duas regras em trechos diferentes</label>
+      {% endif %}
+      <label>Offset em minutos<input type="number" name="offset_minutes" min="-1439" max="1439" placeholder="Ex.: -180"></label>
+      <label>Fonte da correção<input name="historical_source"></label>
+      <label><input type="checkbox" name="covers_window" value="yes">A fonte cobre toda a faixa informada</label>
+      {% if chart.uncertainty %}
+        <label>Início do segundo trecho local<input type="datetime-local" name="split_local"></label>
+        <label>Offset do segundo trecho em minutos<input type="number" name="second_offset_minutes" min="-1439" max="1439"></label>
+        <label>Fonte do segundo trecho<input name="second_source"></label>
+      {% endif %}
+      <div class="actions"><button>Registrar conferência</button></div>
+    </form>
+  </details>
+{% endif %}
+
+<div class="layout">
+  <form class="panel" method="post" action="/mapas/{{ chart_id }}/revisar">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="version" value="{{ version }}">
+
+    {% set selected = revision.comments | map(attribute='title') | list %}
+    {% set core_keys = ['ascendant', 'sun', 'moon'] %}
+
+    <h2>Tríade da Personalidade (página 2)</h2>
+    <p class="hint">Ascendente, Sol e Lua vêm com leitura inicial simples e explicação do significado de cada ponto no PDF. Edite livremente como quiser.</p>
+    <p class="hint">
+      <button type="button" class="secondary" id="reset-comments-btn">Preencher leitura padrão (Ascendente, Sol e Lua)</button>
+    </p>
+
+    {% for key, label in points %}
+      {% if key in core_keys %}
+        {% set match = revision.comments | selectattr('title', 'equalto', label) | list %}
+        <div class="point">
+          <label>
+            <input type="checkbox" name="points" value="{{ key }}" {% if label in selected %}checked{% endif %}>{{ label }}
+          </label>
+          <textarea name="comment_{{ key }}" aria-label="Comentário sobre {{ label }}">{{ match[0].text if match else '' }}</textarea>
+        </div>
+      {% endif %}
+    {% endfor %}
+
+    <div class="step-block">
+      <span class="step-label">Opcional · Outros planetas e pontos</span>
+      <h3>Selecionar outros pontos do mapa</h3>
+      <p class="hint">Marque apenas os pontos extras que deseja comentar. O campo de texto aparece logo abaixo.</p>
+      <div class="choice-grid">
+        {% for key, label in points %}
+          {% if key not in core_keys and not key.startswith('aspect_') %}
+            <label class="choice-chip">
+              <input type="checkbox" name="points" value="{{ key }}" data-toggle-editor="editor_{{ key }}" {% if label in selected %}checked{% endif %}>
+              <span>{{ label }}</span>
+            </label>
+          {% endif %}
+        {% endfor %}
+      </div>
+      {% for key, label in points %}
+        {% if key not in core_keys and not key.startswith('aspect_') %}
+          {% set match = revision.comments | selectattr('title', 'equalto', label) | list %}
+          <div class="toggle-editor" id="editor_{{ key }}" {% if label not in selected %}hidden{% endif %}>
+            <label>Comentário sobre {{ label }}
+              <textarea name="comment_{{ key }}" aria-label="Comentário sobre {{ label }}">{{ match[0].text if match else '' }}</textarea>
+            </label>
+          </div>
+        {% endif %}
+      {% endfor %}
+    </div>
+
+    <div class="step-block">
+      <span class="step-label">Etapa 1 · Aspectos</span>
+      <h3>Selecione os aspectos que entrarão no relatório</h3>
+      <p class="hint">Escolha primeiro quais aspectos deseja comentar; na etapa 2 abaixo você escreve o texto de cada aspecto selecionado.</p>
+      <div class="choice-grid">
+        {% for key, label in points %}
+          {% if key.startswith('aspect_') %}
+            <label class="choice-chip">
+              <input type="checkbox" name="points" value="{{ key }}" data-toggle-editor="editor_{{ key }}" data-aspect-choice="yes" {% if label in selected %}checked{% endif %}>
+              <span>{{ label }}</span>
+            </label>
+          {% endif %}
+        {% endfor %}
+      </div>
+
+      <span class="step-label" style="margin-top:8px">Etapa 2 · Texto dos aspectos selecionados</span>
+      <p class="hint" id="aspects-empty-hint">Nenhum aspecto selecionado ainda. Marque um ou mais aspectos acima para escrever o texto.</p>
+      {% for key, label in points %}
+        {% if key.startswith('aspect_') %}
+          {% set match = revision.comments | selectattr('title', 'equalto', label) | list %}
+          <div class="toggle-editor" id="editor_{{ key }}" {% if label not in selected %}hidden{% endif %}>
+            <label>{{ label }}
+              <textarea name="comment_{{ key }}" aria-label="Comentário sobre {{ label }}">{{ match[0].text if match else '' }}</textarea>
+            </label>
+          </div>
+        {% endif %}
+      {% endfor %}
+    </div>
+
+    <h2>Elementos (página 3)</h2>
+    <p class="hint">Recomendações pré-preenchidas conforme faltas (0–2) e excessos (12+) na pontuação efetiva. Edite livremente para personalizar a entrega.</p>
+    <label>Leitura e recomendações dos elementos
+      <textarea id="elements-textarea" name="elements" rows="8">{{ revision.elements }}</textarea>
+    </label>
+    <p class="hint">
+      <button type="button" class="secondary" id="reset-elements-btn">Restaurar recomendações padrão</button>
+    </p>
+
+    <h2>Conserto da Alma (Tikun)</h2>
+    <p class="hint">A página do Conserto da Alma já inclui automaticamente a explicação e todos os dados do eixo (passado cármico, ilusão presente e correção). Use o campo abaixo para observações pessoais opcionais.</p>
+    <label>Leitura personalizada do astrólogo (opcional)
+      <textarea name="tikun">{{ revision.tikun }}</textarea>
+    </label>
+
+    <h2>Leitura autoral</h2>
+    <label>Pergunta<textarea name="question">{{ revision.question }}</textarea></label>
+    <label>Sua resposta<textarea name="answer">{{ revision.answer }}</textarea></label>
+    <div class="actions">
+      <button>Revisar relatório</button>
+      <a href="/">Voltar aos atendimentos</a>
+    </div>
+  </form>
+
+  <aside class="panel">
+    <h2>Mapa calculado</h2>
+    <p>
+      UTC: {% if chart.utc %}{{ chart.utc }}{% else %}{{ chart.utc_window.start }} a {{ chart.utc_window.end_exclusive }}{% endif %}<br>
+      Fuso: {{ chart.birth.timezone }}
+    </p>
+    {% for warning in chart.warnings %}
+      <p class="warning">{{ warning }}</p>
+    {% endfor %}
+    {% if chart.uncertainty %}
+      <p class="warning">A astrocartografia exige horário exato de nascimento.</p>
+    {% else %}
+      <p><a class="button secondary" href="/mapas/{{ chart_id }}/astrocartografia">Astrocartografia</a></p>
+    {% endif %}
+    {% if chart.uncertainty %}
+      <p class="hint">Posições avaliadas a cada minuto; signos próximos de uma transição permanecem pendentes.</p>
+    {% endif %}
+
+    <h2>Posições</h2>
+    {% for symbol, label, sign, minutes, retrograde, span in positions %}
+      <div>
+        <span>{{ symbol }}{% if retrograde %}℞{% endif %}</span>
+        <strong>{{ label }}</strong>: {{ sign }}{% if minutes is not none %} {{ minutes // 60 }}°{{ '%02d'|format(minutes % 60) }}′{% endif %}
+        {% if span %}<br><small>{{ span }}</small>{% endif %}
+      </div>
+    {% endfor %}
+
+    {% if house_ranges %}
+      <h2>Variação das cúspides</h2>
+      {% for span in house_ranges %}
+        <div>Casa {{ loop.index }}: {{ span }}</div>
+      {% endfor %}
+    {% endif %}
+
+    <h2>Elementos</h2>
+    <p>{% if scores.partial %}Pontuação parcial: {{ scores.confirmed }} de 22 pontos{% else %}22 pontos no total{% endif %}</p>
+    {% for element, total in scores.totals.items() %}
+      {% set effective = scores.effective_totals[element] %}
+      {% set level = scores.levels[element] %}
+      <div>
+        <strong>{{ element }}</strong>: {{ total }}{% if effective != total %} ({{ effective }} efetivos){% endif %} · {{ level_labels[level] }}
+      </div>
+    {% endfor %}
+    {% if pending_labels %}
+      <p>Itens pendentes: {{ pending_labels | join(', ') }}</p>
+    {% endif %}
+
+    <h2>PDFs anteriores</h2>
+    {% for item in exports %}
+      <p><a href="/pdfs/{{ item.id }}">Revisão {{ item.revision }}</a></p>
+    {% else %}
+      <p class="hint">Nenhum PDF exportado ainda.</p>
+    {% endfor %}
+  </aside>
+</div>
+
+<script>
+  (function () {
+    var elBtn = document.getElementById('reset-elements-btn');
+    var elField = document.getElementById('elements-textarea');
+    var defaultElements = {{ default_elements | tojson }};
+    if (elBtn && elField) {
+      elBtn.addEventListener('click', function () {
+        elField.value = defaultElements;
+      });
+    }
+
+    var commentsBtn = document.getElementById('reset-comments-btn');
+    var defaultComments = {{ default_comments | tojson }};
+    if (commentsBtn) {
+      commentsBtn.addEventListener('click', function () {
+        Object.keys(defaultComments).forEach(function (key) {
+          var box = document.querySelector('input[name="points"][value="' + key + '"]');
+          var area = document.querySelector('textarea[name="comment_' + key + '"]');
+          if (box) {
+            box.checked = true;
+          }
+          if (area && defaultComments[key]) {
+            area.value = defaultComments[key];
+          }
+        });
+      });
+    }
+
+    var emptyHint = document.getElementById('aspects-empty-hint');
+    function updateAspectEmptyHint() {
+      if (!emptyHint) {
+        return;
+      }
+      var anyChecked = document.querySelector('input[data-aspect-choice="yes"]:checked');
+      emptyHint.hidden = Boolean(anyChecked);
+    }
+
+    document.querySelectorAll('input[data-toggle-editor]').forEach(function (box) {
+      box.addEventListener('change', function () {
+        var target = document.getElementById(box.getAttribute('data-toggle-editor'));
+        if (target) {
+          target.hidden = !box.checked;
+        }
+        updateAspectEmptyHint();
+      });
+    });
+    updateAspectEmptyHint();
+  })();
+</script>
+{% endblock %}

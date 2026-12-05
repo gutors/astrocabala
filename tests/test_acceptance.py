@@ -337,7 +337,15 @@ class AcceptanceTests(unittest.TestCase):
         url = self.create_case(client, token)
         _, ident = self.review(client, token, url)
         html = client.get(f'/revisoes/{ident}/previa').get_data(as_text=True)
-        labels = ['Mapa natal de Pessoa Exemplo', 'Signos e cores dos elementos', 'Pontos comentados', '<h1>Tikun</h1>', 'Sua pergunta', 'Leitura']
+        labels = [
+            'Mapa natal de Pessoa Exemplo',
+            'Principais aspectos',
+            'Tríade da Personalidade',
+            'Os quatro elementos',
+            '<h1>Tikun - Conserto da Alma</h1>',
+            'Sua pergunta',
+            '<h2>Leitura</h2>',
+        ]
         positions = [html.index(label) for label in labels]
         self.assertEqual(positions, sorted(positions))
 
@@ -347,7 +355,7 @@ class AcceptanceTests(unittest.TestCase):
             f.write(pdf); f.flush()
             info = subprocess.check_output(['pdfinfo', f.name], text=True)
             text = subprocess.check_output(['pdftotext', '-layout', f.name, '-'], text=True)
-        self.assertRegex(info, r'Pages:\s+[45]')
+        self.assertRegex(info, r'Pages:\s+[567]')
         self.assertIn('A4', info)
         for term in ('Minha leitura autoral.', '♉ Touro', '♀ Vênus'):
             self.assertIn(term, text)
@@ -355,7 +363,7 @@ class AcceptanceTests(unittest.TestCase):
     def test_ac_23(self):
         client, token = self.app_client()
         url = self.create_case(client, token)
-        text = 'Texto longo com acentos. ' * 800
+        text = 'Texto longo com acentos. ' * 900
         response, ident = self.review(client, token, url, answer=text)
         self.assertIn('Ajuste o conteúdo', response.get_data(as_text=True))
         self.assertNotIn('>Exportar PDF</button>', response.get_data(as_text=True))
@@ -363,8 +371,8 @@ class AcceptanceTests(unittest.TestCase):
         self.assertIn(text, client.get(url).get_data(as_text=True))
         short, _ = self.review(client, token, url, version='1', answer='Texto menor')
         self.assertIn('>Exportar PDF</button>', short.get_data(as_text=True))
-        six, ident = self.review(client, token, url, version='2', answer='Texto longo com acentos. ' * 500)
-        self.assertIn('6 páginas', six.get_data(as_text=True))
+        over, ident = self.review(client, token, url, version='2', answer='Texto longo com acentos. ' * 800)
+        self.assertIn('Ajuste o conteúdo', over.get_data(as_text=True))
         self.assertEqual(client.post(f'/revisoes/{ident}/exportar', data={'csrf': token}).status_code, 400)
 
     def test_ac_24(self):

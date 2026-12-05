@@ -3,6 +3,17 @@
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 <div class="layout"><form class="panel" method="post" action="/calcular"><input type="hidden" name="csrf" value="{{ csrf }}">
 <div class="grid"><label class="wide">Nome de preferência<input name="name" required autocomplete="off"></label>
+<div class="wide">
+  <span style="display:block;font-weight:600;margin-bottom:5px">Sexo (para concordância das leituras)</span>
+  <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+    <label style="display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border:1px solid #9bafa6;border-radius:6px;background:white;cursor:pointer">
+      <input type="radio" name="gender" value="female" checked>♀ Feminino
+    </label>
+    <label style="display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border:1px solid #9bafa6;border-radius:6px;background:white;cursor:pointer">
+      <input type="radio" name="gender" value="male">♂ Masculino
+    </label>
+  </div>
+</div>
 <label>Data de nascimento<input type="date" name="birth_date" required></label><label>Grau de certeza<select name="time_certainty" id="certainty"><option value="exact">Hora exata</option><option value="approximate">Hora aproximada</option><option value="unknown">Hora desconhecida</option></select></label>
 <label id="start-label">Hora local ou início da faixa<input type="time" name="birth_time" id="birth-time" required></label><div id="end-fields" hidden><label>Fim da faixa<input type="time" name="end_time" id="end-time"></label><label>Data do fim, se for outro dia<input type="date" name="end_date"></label></div>
 <label class="wide">Buscar cidade ou localidade<input id="place-search" autocomplete="off" placeholder="Digite pelo menos duas letras"></label>
