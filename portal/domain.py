@@ -2,11 +2,51 @@
 
 import json
 import math
+import re
 from pathlib import Path
 
-SIGNS = ("aries", "taurus", "gemini", "cancer", "leo", "virgo", "libra", "scorpio", "sagittarius", "capricorn", "aquarius", "pisces")
+SIGNS = (
+    "aries",
+    "taurus",
+    "gemini",
+    "cancer",
+    "leo",
+    "virgo",
+    "libra",
+    "scorpio",
+    "sagittarius",
+    "capricorn",
+    "aquarius",
+    "pisces",
+)
 ELEMENTS = ("Fogo", "Terra", "Ar", "Água")
-WEIGHTS = {"sun": 3, "moon": 3, "ascendant": 3, "mercury": 2, "venus": 2, "mars": 2, "jupiter": 1, "saturn": 1, "uranus": 1, "neptune": 1, "pluto": 1, "midheaven": 1, "north_node": 1}
+WEIGHTS = {
+    "sun": 3,
+    "moon": 3,
+    "ascendant": 3,
+    "mercury": 2,
+    "venus": 2,
+    "mars": 2,
+    "jupiter": 1,
+    "saturn": 1,
+    "uranus": 1,
+    "neptune": 1,
+    "pluto": 1,
+    "midheaven": 1,
+    "north_node": 1,
+}
+RETROGRADE_DISCOUNT_POINTS = frozenset({
+    "mercury",
+    "venus",
+    "mars",
+    "jupiter",
+    "saturn",
+    "uranus",
+    "neptune",
+    "pluto",
+})
+ELEMENT_LOW_MAX = 2
+ELEMENT_HIGH_MIN = 12
 
 
 def sign_for_longitude(longitude):
@@ -44,3 +84,147 @@ def tikun_for_sign(sign, dictionary_path=None):
     if len(matches) != 1:
         raise ValueError(f"Dicionário sem entrada única para {sign}")
     return matches[0]
+
+
+def elements_dictionary(dictionary_path=None):
+    path = (
+        Path(dictionary_path)
+        if dictionary_path
+        else Path(__file__).resolve().parent.parent / "elements_dictionary.json"
+    )
+    with path.open(encoding="utf-8") as source:
+        return json.load(source)["elements"]
+
+
+def classify_element_level(effective_score):
+    if effective_score <= ELEMENT_LOW_MAX:
+        return "low"
+    if effective_score >= ELEMENT_HIGH_MIN:
+        return "high"
+    return "balanced"
+
+
+def element_analysis(points):
+    """Calcula pontuação bruta e efetiva por elemento, descontando metade do peso de planetas retrógrados."""
+    totals = dict.fromkeys(ELEMENTS, 0)
+    effective_raw = dict.fromkeys(ELEMENTS, 0.0)
+    retrograde_counts = dict.fromkeys(ELEMENTS, 0)
+    contributors = {element: [] for element in ELEMENTS}
+    pending = []
+
+    for point, weight in WEIGHTS.items():
+        data = points.get(point)
+        sign = data.get("sign") if data else None
+        if sign is None:
+            pending.append(point)
+            continue
+        if sign not in SIGNS:
+            raise ValueError(f"Signo inválido para {point}: {sign}")
+
+        element = ELEMENTS[SIGNS.index(sign) % 4]
+        is_retro = bool(data.get("retrograde"))
+        discounted = is_retro and point in RETROGRADE_DISCOUNT_POINTS
+        effective_weight = weight / 2 if discounted else float(weight)
+
+        totals[element] += weight
+        effective_raw[element] += effective_weight
+        if discounted:
+            retrograde_counts[element] += 1
+        contributors[element].append({
+            "key": point,
+            "sign": sign,
+            "weight": weight,
+            "effective_weight": effective_weight,
+            "retrograde": is_retro,
+            "discounted": discounted,
+        })
+
+    effective_totals = {
+        element: math.floor(effective_raw[element])
+        for element in ELEMENTS
+    }
+    levels = {
+        element: classify_element_level(effective_totals[element])
+        for element in ELEMENTS
+    }
+    confirmed = sum(totals.values())
+    return {
+        "totals": totals,
+        "effective_totals": effective_totals,
+        "effective_raw": effective_raw,
+        "retrograde_counts": retrograde_counts,
+        "contributors": contributors,
+        "levels": levels,
+        "confirmed": confirmed,
+        "maximum": 22,
+        "pending": pending,
+        "partial": bool(pending),
+    }
+
+
+def default_elements_notes(points, dictionary_path=None):
+    """Gera o texto inicial editável de recomendações com base em faltas e excessos dos elementos."""
+    analysis = element_analysis(points)
+    dictionary = elements_dictionary(dictionary_path)
+    blocks = []
+
+    for element in ELEMENTS:
+        level = analysis["levels"][element]
+        if level not in ("low", "high"):
+            continue
+        entry = dictionary[element]
+        section = entry[level]
+        label = "Pouca presença (falta)" if level == "low" else "Excesso"
+        raw_total = analysis["totals"][element]
+        score_note = f"{raw_total} ponto" if raw_total == 1 else f"{raw_total} pontos"
+        lines = [
+            f"{element} — {label} ({score_note})",
+            section["summary"],
+            "Recomendações práticas:",
+        ]
+        for recommendation in section.get("recommendations", []):
+            lines.append(f"- {recommendation}")
+        blocks.append("\n".join(lines))
+
+    if not blocks:
+        blocks.append(
+            "Os quatro elementos apresentam distribuição equilibrada no mapa, sem faltas acentuadas "
+            "nem excessos marcados."
+        )
+
+    if analysis["partial"]:
+        blocks.append(
+            "Observação: pontuação parcial devido à incerteza no horário de nascimento. "
+            "Confirme os pontos pendentes antes de concluir as recomendações."
+        )
+
+    return "\n\n".join(blocks)
+
+
+def point_readings_dictionary(dictionary_path=None):
+    path = (
+        Path(dictionary_path)
+        if dictionary_path
+        else Path(__file__).resolve().parent.parent / "point_readings_dictionary.json"
+    )
+    with path.open(encoding="utf-8") as source:
+        return json.load(source)
+
+
+def apply_gender(text, gender="female"):
+    """Resolve marcações de gênero {feminino|masculino} conforme o sexo informado."""
+    use_male = str(gender or "").strip().lower() in ("male", "m", "masculino", "homem")
+    return re.sub(
+        r"\{([^{}|]*)\|([^{}|]*)\}",
+        lambda match: match.group(2) if use_male else match.group(1),
+        str(text or ""),
+    )
+
+
+def default_point_comment(point_key, sign, *, gender="female", dictionary_path=None):
+    """Retorna leitura inicial simples para Sol, Lua ou Ascendente em um signo confirmado."""
+    if not sign or sign not in SIGNS:
+        return ""
+    data = point_readings_dictionary(dictionary_path)
+    template = data.get("readings", {}).get(point_key, {}).get(sign, "")
+    return apply_gender(template, gender)

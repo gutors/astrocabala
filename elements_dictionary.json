@@ -1,0 +1,102 @@
+{
+  "version": "1.0",
+  "description": "Referência de interpretação e recomendações práticas para os quatro elementos no mapa natal.",
+  "elements": {
+    "Fogo": {
+      "name": "Fogo",
+      "signs_pt": ["Áries", "Leão", "Sagitário"],
+      "essence": "Impulso vital, iniciativa, entusiasmo, coragem e expressão espontânea.",
+      "low": {
+        "summary": "Pouca presença de Fogo pode indicar menor impulso imediato para começar projetos, cautela excessiva ou dificuldade em sustentar entusiasmo e iniciativa própria.",
+        "recommendations": [
+          "Escolher um primeiro passo pequeno (de 10 minutos) para tirar ideias do papel antes de esperar o momento perfeito.",
+          "Praticar atividades físicas que ativem vitalidade e calor corporal, como caminhada vigorosa, dança ou esporte.",
+          "Reservar tempo para projetos autorais ou criativos feitos pelo prazer de se expressar, sem excesso de autocensura."
+        ]
+      },
+      "balanced": {
+        "summary": "Distribuição equilibrada de Fogo favorece iniciativa, motivação e capacidade de agir com clareza sem precisar viver em urgência constante."
+      },
+      "high": {
+        "summary": "Excesso de Fogo costuma trazer ritmo acelerado, ansiedade, impaciência e tendência a reações intensas ou explosivas diante de demoras e frustrações.",
+        "recommendations": [
+          "Inserir pausas conscientes de respiração ou meditação diária para desacelerar a mente e acalmar o sistema nervoso.",
+          "Fazer práticas de aterramento — caminhar em contato com a natureza, cozinhar com calma, jardinagem ou atividades manuais.",
+          "Treinar o hábito de esperar alguns minutos antes de responder em momentos de irritação, transformando impulso em escolha."
+        ]
+      }
+    },
+    "Terra": {
+      "name": "Terra",
+      "signs_pt": ["Touro", "Virgem", "Capricórnio"],
+      "essence": "Estrutura, constância, senso prático, realização material e estabilidade.",
+      "low": {
+        "summary": "Pouca presença de Terra pode trazer dificuldade para manter rotinas, concluir tarefas práticas, lidar com prazos ou transformar planos em resultados concretos.",
+        "recommendations": [
+          "Criar rituais simples e repetíveis no dia a dia, começando por apenas um horário fixo para uma tarefa importante.",
+          "Dividir metas grandes em etapas pequenas e visíveis, registrando cada conclusão.",
+          "Cuidar do corpo com regularidade (sono, alimentação e organização do espaço físico) para construir base e estabilidade."
+        ]
+      },
+      "balanced": {
+        "summary": "Distribuição equilibrada de Terra sustenta constância, realismo e capacidade de materializar projetos sem rigidez excessiva."
+      },
+      "high": {
+        "summary": "Excesso de Terra pode gerar apego excessivo à segurança, teimosia, inflexibilidade diante de mudanças e foco exagerado em controle ou resultados materiais.",
+        "recommendations": [
+          "Praticar o desapego por meio de atos concretos de doação, compartilhamento e trabalho voluntário.",
+          "Incluir exercícios físicos variados e atividades que tragam leveza e movimento, quebrando a rigidez da rotina.",
+          "Permitir-se experimentar caminhos novos sem exigir garantia prévia de controle sobre cada detalhe."
+        ]
+      }
+    },
+    "Ar": {
+      "name": "Ar",
+      "signs_pt": ["Gêmeos", "Libra", "Aquário"],
+      "essence": "Pensamento, comunicação, troca de ideias, objetividade e visão de conjunto.",
+      "low": {
+        "summary": "Pouca presença de Ar pode dificultar o distanciamento objetivo diante de problemas, levando a decisões muito guiadas pelo impulso ou pela carga emocional do momento.",
+        "recommendations": [
+          "Escrever duas ou três formas diferentes de enxergar uma situação antes de tomar uma decisão importante.",
+          "Cultivar conversas abertas com pessoas de confiança que tragam outros pontos de vista.",
+          "Reservar momentos de leitura, estudo leve ou troca intelectual para oxigenar a mente."
+        ]
+      },
+      "balanced": {
+        "summary": "Distribuição equilibrada de Ar favorece clareza mental, diálogo saudável e boa capacidade de analisar situações com perspectiva."
+      },
+      "high": {
+        "summary": "Excesso de Ar tende a gerar sobrecarga mental, excesso de análise, dispersão entre muitas ideias ao mesmo tempo e dificuldade de desconectar dos pensamentos.",
+        "recommendations": [
+          "Reduzir estímulos de telas e informação excessiva, especialmente antes de dormir, para acalmar a mente.",
+          "Trazer as ideias para o plano prático e corporal: exercícios físicos, escrita em papel ou concluir uma tarefa por vez.",
+          "Praticar escuta emocional e presença no agora, observando o que sente no corpo além do que pensa."
+        ]
+      }
+    },
+    "Água": {
+      "name": "Água",
+      "signs_pt": ["Câncer", "Escorpião", "Peixes"],
+      "essence": "Sensibilidade, intuição, empatia, vínculo afetivo e profundidade emocional.",
+      "low": {
+        "summary": "Pouca presença de Água pode indicar tendência a racionalizar ou deixar em segundo plano as próprias emoções, dificultando reconhecer necessidades afetivas e vulnerabilidades.",
+        "recommendations": [
+          "Criar o hábito de nomear o que está sentindo ao longo do dia e qual necessidade essa emoção sinaliza.",
+          "Cultivar momentos de silêncio, arte, música ou contato próximo com pessoas em quem confia.",
+          "Ouvir mais a intuição e o ritmo interno antes de responder apenas pelo dever ou pela lógica."
+        ]
+      },
+      "balanced": {
+        "summary": "Distribuição equilibrada de Água favorece empatia, escuta intuitiva e capacidade de acolher emoções mantendo lucidez."
+      },
+      "high": {
+        "summary": "Excesso de Água costuma trazer hipersensibilidade, absorção do clima emocional ao redor, oscilações de humor e dificuldade em estabelecer limites claros.",
+        "recommendations": [
+          "Estabelecer limites saudáveis nas relações, diferenciando o que é sentimento próprio do que pertence ao outro.",
+          "Manter uma rotina estruturada com atividades práticas e exercício físico para dar contorno e leveza às emoções.",
+          "Canalizar a sensibilidade de forma criativa (escrita, arte, terapia) em vez de guardar mágoas ou preocupações em silêncio."
+        ]
+      }
+    }
+  }
+}

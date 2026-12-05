@@ -1,0 +1,53 @@
+{
+  "version": "1.1",
+  "description": "Significados gerais e leituras iniciais acessíveis para Sol, Lua e Ascendente nos 12 signos, com flexão de gênero ({fem|masc}).",
+  "point_descriptions": {
+    "sun": "O Sol representa a sua essência, identidade central, vitalidade e a direção em que você busca se expressar e se realizar na vida.",
+    "moon": "A Lua representa o seu mundo emocional, suas necessidades de acolhimento, seus instintos e a forma como você reage e busca segurança no dia a dia.",
+    "ascendant": "O Ascendente representa a sua porta de entrada no mundo: a primeira impressão que você transmite, sua postura diante de novas situações e o estilo com que inicia caminhos."
+  },
+  "readings": {
+    "sun": {
+      "aries": "Sol em Áries traz uma identidade movida por coragem, iniciativa e autenticidade. Você tende a aprender pela ação, abrindo caminhos com espontaneidade e energia direta. O desafio é cultivar paciência e constância depois do impulso inicial.",
+      "taurus": "Sol em Touro expressa uma essência firme, prática e voltada para a construção de estabilidade. Você valoriza conforto, lealdade, beleza e resultados concretos no seu próprio ritmo. O convite é equilibrar segurança com abertura a mudanças necessárias.",
+      "gemini": "Sol em Gêmeos revela uma mente curiosa, ágil e comunicativa. Você se realiza aprendendo, trocando ideias, conectando pessoas e explorando diferentes perspectivas. O desafio é sustentar foco e profundidade sem se dispersar em excesso.",
+      "cancer": "Sol em Câncer aponta uma identidade sensível, protetora e ligada a vínculos, raízes e pertencimento. Sua força nasce do cuidado genuíno, da intuição e da capacidade de criar ambientes acolhedores. O convite é nutrir o outro sem esquecer os próprios limites.",
+      "leo": "Sol em Leão traz calor humano, criatividade e desejo de se expressar com inteireza. Você brilha quando coloca o coração no que faz e inspira as pessoas com generosidade e presença. O desafio é diferenciar autoconfiança saudável da necessidade de aprovação constante.",
+      "virgo": "Sol em Virgem indica uma essência atenta aos detalhes, prestativa e orientada à melhoria contínua. Você se realiza organizando, aprimorando processos e oferecendo soluções úteis na prática. O convite é acolher a imperfeição e suavizar a autocrítica.",
+      "libra": "Sol em Libra expressa busca por harmonia, justiça, diálogo e conexões equilibradas. Você tem facilidade para enxergar vários lados de uma situação e criar pontes entre pessoas. O desafio é sustentar suas próprias escolhas mesmo quando houver discordância.",
+      "scorpio": "Sol em Escorpião revela intensidade, profundidade emocional e grande capacidade de regeneração. Você não se contenta com a superfície: busca verdade, entrega genuína e transformação real. O convite é cultivar confiança e soltar o excesso de controle.",
+      "sagittarius": "Sol em Sagitário traz espírito expansivo, entusiasmo e busca constante por sentido e aprendizado. Você se sente viv{a|o} ao ampliar horizontes, explorar novas ideias e compartilhar visão de futuro. O desafio é alinhar grandes ideais com compromisso no cotidiano.",
+      "capricorn": "Sol em Capricórnio aponta maturidade, responsabilidade e determinação para construir conquistas duradouras. Você valoriza integridade, estrutura e esforço consistente ao longo do tempo. O convite é permitir-se leveza e descanso sem medir seu valor apenas pela produtividade.",
+      "aquarius": "Sol em Aquário expressa originalidade, independência de pensamento e olhar voltado para o coletivo e o futuro. Você se realiza quando inova, questiona padrões automáticos e contribui para causas mais amplas. O desafio é manter conexão afetiva próxima sem se distanciar emocionalmente.",
+      "pisces": "Sol em Peixes traz sensibilidade elevada, empatia, imaginação fértil e conexão intuitiva com a vida. Você se realiza quando canaliza sua compaixão e criatividade de forma inspiradora. O convite é desenvolver clareza prática e limites para não absorver o peso alheio."
+    },
+    "moon": {
+      "aries": "Lua em Áries sente e reage com rapidez, franqueza e intensidade imediata. Você precisa de espaço para agir com autonomia e expressar o que sente sem rodeios. Respirar antes de responder ajuda a transformar impulsividade em clareza emocional.",
+      "taurus": "Lua em Touro busca segurança emocional na constância, no afeto confiável e no bem-estar físico. Rotinas acolhedoras, boa alimentação e ambientes tranquilos restauram suas energias. Evitar o apego rígido facilita atravessar transições com calma.",
+      "gemini": "Lua em Gêmeos processa emoções por meio da palavra, do diálogo e da compreensão mental. Conversar sobre o que sente e manter a mente estimulada traz alívio emocional. Vale reservar pausas de silêncio para sentir no corpo, além de racionalizar.",
+      "cancer": "Lua em Câncer vive os sentimentos com grande profundidade, memória afetiva e instinto protetor. Estar perto de quem ama e ter um refúgio emocional seguro é essencial para o seu equilíbrio. Cuidar de si com o mesmo carinho que oferece aos outros faz diferença.",
+      "leo": "Lua em Leão precisa se sentir valorizad{a|o}, reconhecid{a|o} e livre para expressar afeto com generosidade. Seu coração é caloroso e leal quando encontra reciprocidade. Reconhecer o próprio valor por dentro traz mais serenidade nas relações.",
+      "virgo": "Lua em Virgem encontra tranquilidade emocional na ordem, na utilidade e na clareza do dia a dia. Você costuma demonstrar cuidado por meio de gestos práticos e atenção aos detalhes. Acolher sentimentos sem tentar corrigi-los o tempo todo traz leveza.",
+      "libra": "Lua em Libra precisa de convivência harmoniosa, respeito mútuo e beleza no ambiente para se sentir bem. Conflitos bruscos tendem a drenar sua energia emocional. Expressar suas necessidades com clareza evita guardar desconforto para manter a paz.",
+      "scorpio": "Lua em Escorpião sente tudo com intensidade, lealdade profunda e percepção aguçada do que não é dito. Você precisa de relações verdadeiras onde possa confiar de fato. Soltar ressentimentos e compartilhar vulnerabilidades de forma segura traz alívio.",
+      "sagittarius": "Lua em Sagitário encontra equilíbrio emocional na liberdade, no otimismo e no sentido maior das experiências. Aprender, viajar ou abrir novos horizontes renova seu ânimo. Dar espaço para acolher emoções difíceis, sem fugir rápido delas, fortalece sua maturidade.",
+      "capricorn": "Lua em Capricórnio tende a lidar com emoções com reserva, responsabilidade e autocontrole. Você se sente segur{a|o} quando há estrutura, compromisso e metas claras. Permitir-se pedir apoio e descansar sem culpa nutre o seu lado afetivo.",
+      "aquarius": "Lua em Aquário precisa de liberdade emocional, respeito à individualidade e amizades sinceras. Você costuma observar seus sentimentos com certa distância para compreendê-los melhor. Aproximar-se do sentir sem medo de perder a autonomia aprofunda seus vínculos.",
+      "pisces": "Lua em Peixes possui empatia natural, intuição sensível e forte sintonia com o clima emocional ao redor. Momentos de silêncio, arte, música ou espiritualidade recarregam sua energia. Estabelecer limites claros protege você de carregar emoções que não são suas."
+    },
+    "ascendant": {
+      "aries": "Ascendente em Áries transmite presença direta, energia ativa e disposição para tomar a dianteira. Diante do novo, você tende a agir rápido e encarar desafios de frente. Dosar a pressa com escuta amplia o impacto da sua iniciativa.",
+      "taurus": "Ascendente em Touro passa serenidade, firmeza e uma postura acolhedora e confiável. Você costuma observar antes de agir e avançar com passos sólidos e consistentes. Cultivar flexibilidade ajuda a aproveitar oportunidades inesperadas.",
+      "gemini": "Ascendente em Gêmeos projeta curiosidade, simpatia e facilidade natural para conversar e se adaptar. Você entra nas situações observando, perguntando e conectando ideias. Manter direção clara evita dispersar energia em frentes demais.",
+      "cancer": "Ascendente em Câncer transmite sensibilidade, cuidado e uma postura inicialmente cautelosa até sentir confiança. Você percebe rapidamente o clima dos ambientes e acolhe quem se aproxima. Mostrar sua força com naturalidade complementa sua empatia.",
+      "leo": "Ascendente em Leão traz presença marcante, calor humano e expressividade natural. Você costuma chegar nos ambientes com vitalidade, dignidade e generosidade. Compartilhar o brilho com os outros torna sua liderança ainda mais inspiradora.",
+      "virgo": "Ascendente em Virgem passa clareza, discrição, organização e olhar atento ao que precisa ser cuidado. Você aborda novas situações de forma analítica, prática e confiável. Soltar a cobrança por perfeição deixa sua postura mais leve.",
+      "libra": "Ascendente em Libra transmite elegância, diplomacia e facilidade para criar ambientes agradáveis e equilibrados. Você costuma iniciar relações buscando diálogo, parceria e sintonia. Posicionar-se com firmeza gentil fortalece suas escolhas.",
+      "scorpio": "Ascendente em Escorpião projeta intensidade, magnetismo e um olhar observador que capta além das aparências. Você tende a se aproximar com reserva estratégica até sentir segurança. Abrir espaço para leveza e transparência suaviza o contato inicial.",
+      "sagittarius": "Ascendente em Sagitário transmite entusiasmo, franqueza, bom humor e espírito aberto. Você chega nas situações com curiosidade pelo novo e visão ampla das possibilidades. Aliar otimismo com atenção aos detalhes sustenta seus projetos.",
+      "capricorn": "Ascendente em Capricórnio passa seriedade, competência, postura madura e senso de responsabilidade. Você costuma encarar a vida com planejamento e foco em construir bases sólidas. Permitir espontaneidade torna sua presença ainda mais acessível.",
+      "aquarius": "Ascendente em Aquário projeta autenticidade, mente aberta e um jeito próprio que foge do convencional. Você entra nas situações observando padrões e trazendo ideias originais. Somar sua visão livre a gestos próximos de acolhimento fortalece conexões.",
+      "pisces": "Ascendente em Peixes transmite gentileza, imaginação e uma aura sensível e receptiva. Você costuma se adaptar com fluidez aos ambientes e perceber sutilezas facilmente. Definir prioridades claras ajuda a direcionar sua sensibilidade no mundo."
+    }
+  }
+}
