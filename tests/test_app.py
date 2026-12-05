@@ -74,19 +74,53 @@ class AppTests(unittest.TestCase):
             self.assertEqual(response.status_code, 400)
             self.assertIn('Confirme as coordenadas'.encode(), response.data)
 
-    def test_local_mode_allows_lan_and_blocks_public_ip(self):
-        with tempfile.TemporaryDirectory() as temp:
-            client = create_app(temp).test_client()
-            lan_response = client.get(
-                '/',
-                headers={'Host': '192.168.1.10:8765'},
-                environ_base={'REMOTE_ADDR': '192.168.1.25'},
-            )
-            self.assertEqual(lan_response.status_code, 200)
+    def test_local_mode_lan_access_requires_opt_in_and_stays_disabled_in_prod(self):
+        previous = {
+            key: os.environ.get(key)
+            for key in ('PORTAL_LAN_ACCESS', 'PORTAL_ALLOWED_HOSTS', 'PORTAL_SECRET_KEY')
+        }
+        try:
+            os.environ.pop('PORTAL_LAN_ACCESS', None)
+            os.environ.pop('PORTAL_ALLOWED_HOSTS', None)
+            os.environ.pop('PORTAL_SECRET_KEY', None)
+            with tempfile.TemporaryDirectory() as temp:
+                default_client = create_app(temp).test_client()
+                self.assertEqual(default_client.get('/').status_code, 200)
+                default_lan = default_client.get(
+                    '/',
+                    headers={'Host': '192.168.1.10:8765'},
+                    environ_base={'REMOTE_ADDR': '192.168.1.25'},
+                )
+                self.assertEqual(default_lan.status_code, 403)
 
-            public_response = client.get(
-                '/',
-                headers={'Host': '192.168.1.10:8765'},
-                environ_base={'REMOTE_ADDR': '8.8.8.8'},
-            )
-            self.assertEqual(public_response.status_code, 403)
+                os.environ['PORTAL_LAN_ACCESS'] = '1'
+                lan_client = create_app(temp).test_client()
+                lan_response = lan_client.get(
+                    '/',
+                    headers={'Host': '192.168.1.10:8765'},
+                    environ_base={'REMOTE_ADDR': '192.168.1.25'},
+                )
+                self.assertEqual(lan_response.status_code, 200)
+
+                public_response = lan_client.get(
+                    '/',
+                    headers={'Host': '192.168.1.10:8765'},
+                    environ_base={'REMOTE_ADDR': '8.8.8.8'},
+                )
+                self.assertEqual(public_response.status_code, 403)
+
+                os.environ['PORTAL_ALLOWED_HOSTS'] = 'app.rotainterna.com.br'
+                os.environ['PORTAL_SECRET_KEY'] = 'test-secret'
+                prod_client = create_app(temp).test_client()
+                prod_lan = prod_client.get(
+                    '/',
+                    headers={'Host': '192.168.1.10:8765'},
+                    environ_base={'REMOTE_ADDR': '192.168.1.25'},
+                )
+                self.assertEqual(prod_lan.status_code, 403)
+        finally:
+            for key, value in previous.items():
+                if value is None:
+                    os.environ.pop(key, None)
+                else:
+                    os.environ[key] = value

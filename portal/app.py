@@ -485,6 +485,7 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
     # Sem domínio público e sem provedor de login configurado: modo local do piloto,
     # restrito a 127.0.0.1, com um usuário local automático.
     local_dev_mode = not allowed_hosts and not auth_config.any_provider_enabled
+    allow_lan = local_dev_mode and _env_flag('PORTAL_LAN_ACCESS', default=False)
 
     bootstrap_owner_id = None
     for email in auth_config.admin_emails:
@@ -570,7 +571,10 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             if request_host not in allowed_hosts:
                 abort(403)
         elif not is_public_route:
-            if not _is_local_or_lan_ip(request.remote_addr) or not _is_local_or_lan_host(request_host):
+            if allow_lan:
+                if not _is_local_or_lan_ip(request.remote_addr) or not _is_local_or_lan_host(request_host):
+                    abort(403)
+            elif request.remote_addr not in ('127.0.0.1', '::1') or request_host not in ('127.0.0.1', 'localhost', '[::1]'):
                 abort(403)
 
         if request.method == 'POST' and (not session.get('csrf') or request.form.get('csrf') != session['csrf']):
@@ -1680,8 +1684,9 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
 if __name__ == '__main__':
     import logging
     logging.getLogger('werkzeug').disabled = True
+    lan_enabled = _env_flag('PORTAL_LAN_ACCESS', default=False)
     create_app().run(
-        host='0.0.0.0',
+        host='0.0.0.0' if lan_enabled else '127.0.0.1',
         port=8765,
         debug=False,
     )
