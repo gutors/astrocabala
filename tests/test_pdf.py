@@ -22,10 +22,10 @@ class PDFTests(unittest.TestCase):
         cls.revision = {'comments': [{'title': 'Sol', 'text': 'Texto pessoal.'}], 'tikun': 'Uma leitura.',
                         'question': 'Minha questão?', 'answer': 'Minha resposta.'}
 
-    def test_short_revision_has_four_or_five_pages_and_pdf(self):
+    def test_short_revision_has_five_to_seven_pages_and_pdf(self):
         html, document = render_revision(self.chart, self.appointment, self.revision)
         self.assertIn('Minha resposta.', html)
-        self.assertIn(len(document.pages), (4, 5))
+        self.assertIn(len(document.pages), (5, 6, 7))
         self.assertTrue(export_revision(self.chart, self.appointment, self.revision).startswith(b'%PDF-'))
 
     def test_element_panels_have_colored_backgrounds_in_rendered_pdf(self):
@@ -36,7 +36,7 @@ class PDFTests(unittest.TestCase):
             pdf = os.path.join(directory, 'report.pdf')
             with open(pdf, 'wb') as output:
                 output.write(export_revision(self.chart, self.appointment, self.revision))
-            subprocess.check_call(['pdftoppm', '-f', '1', '-l', '1', '-singlefile', '-png',
+            subprocess.check_call(['pdftoppm', '-f', '3', '-l', '3', '-singlefile', '-png',
                                    pdf, os.path.join(directory, 'page')])
             with Image.open(os.path.join(directory, 'page.png')) as page:
                 colors = dict((color, count) for count, color in page.convert('RGB').getcolors(page.width * page.height))

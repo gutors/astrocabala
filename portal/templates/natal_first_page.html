@@ -7,36 +7,35 @@
   @page { size: A4; margin: 12mm 15mm; }
   * { box-sizing: border-box; }
   html { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
-  body { margin: 0; color: #172e2b; font: 10pt/1.32 Arial, sans-serif; }
-  h1, h2, h3, dl, dd, ul, p { margin: 0; }
-  header { border-bottom: 1px solid #c4d0c8; padding-bottom: 2.8mm; }
-  h1 { margin: 0 0 1.5mm; font: 30pt/1.01 Georgia, serif; letter-spacing: -.025em; overflow-wrap: anywhere; }
+  body { margin: 0; color: #172e2b; font: 9.8pt/1.34 Arial, sans-serif; }
+  h1, h2, h3, h4, dl, dd, ul, p { margin: 0; }
+  header { border-bottom: 1px solid #c4d0c8; padding-bottom: 2.6mm; }
+  h1 { margin: 0 0 1.4mm; font: 28pt/1.02 Georgia, serif; letter-spacing: -.025em; overflow-wrap: anywhere; }
   header p { color: #465e58; }
-  .settings { margin-top: .6mm; font-size: 9pt; }
-  .wheel { display: block; width: 142mm; height: 142mm; margin: 1.3mm auto .9mm; }
+  .settings { margin-top: .6mm; font-size: 8.8pt; }
+  .wheel { display: block; width: 144mm; height: 144mm; margin: 1.8mm auto 2mm; }
   .wheel svg { display: block; width: 100%; height: 100%; }
-  h2 { font: 16pt/1.15 Georgia, serif; }
-  .elements-intro { display: flex; justify-content: space-between; align-items: baseline; gap: 5mm; margin-bottom: 2mm; }
-  .elements-intro p { font-size: 9pt; color: #465e58; }
-  .elements { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2.7mm; }
-  .element { border-top: 2.1pt solid var(--ink); padding: 1mm 2.2mm 1.25mm; }
-  .element h3 { color: var(--ink); font-size: 9.8pt; display: flex; align-items: baseline; justify-content: space-between; gap: 2mm; }
-  .element h3 span { font-size: 8.1pt; font-weight: 400; }
-  ul { padding: 0; list-style: none; }
-  li { display: flex; align-items: center; gap: 1.1mm; font-size: 9pt; min-height: 4.6mm; }
-  .symbol { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 5mm; font-family: %%FAMILY%%; font-size: 13pt; line-height: 1; }
-  .element .symbol { color: var(--ink); font-size: 11pt; }
-  .element .symbol { position: relative; }
-  .symbol-text { opacity: 0; }
-  .element .symbol svg { position: absolute; left: 0; }
-  .key { margin-top: 4mm; border-top: 1px solid #c4d0c8; padding-top: 2.5mm; }
-  .key h2 { margin-bottom: 1.35mm; }
-  .key dl { display: grid; grid-auto-flow: column; grid-template: repeat(7, auto) / repeat(2, minmax(0, 1fr)); column-gap: 5mm; }
-  .entry { display: flex; align-items: center; justify-content: space-between; gap: 2mm; min-height: 5mm; border-bottom: 1px solid #e4e9e5; }
-  .entry dt { display: flex; align-items: center; gap: 1.1mm; font-weight: 600; white-space: nowrap; }
-  .entry dd { font-size: 9pt; color: #465e58; white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .axis { display: inline-block; text-align: center; flex: 0 0 5mm; font-size: 8pt; }
-  footer { display: flex; justify-content: space-between; margin-top: 2mm; gap: 5mm; font-size: 8.5pt; color: #465e58; }
+  h2 { font: 13.5pt/1.15 Georgia, serif; }
+  .map-details { display: grid; grid-template-columns: 1.05fr 1fr; gap: 5.5mm; align-items: start; margin-top: 2mm; border-top: 1px solid #c4d0c8; padding-top: 2.6mm; }
+  .key h2 { margin-bottom: 1.4mm; }
+  .key dl { display: block; }
+  .entry { display: flex; align-items: center; justify-content: space-between; gap: 2mm; min-height: 4.5mm; border-bottom: 1px solid #e4e9e5; font-size: 8.6pt; }
+  .entry dt { display: flex; align-items: center; gap: 1mm; font-weight: 600; white-space: nowrap; }
+  .entry dd { font-size: 8.4pt; color: #465e58; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .symbol { display: inline-flex; align-items: baseline; justify-content: center; flex: 0 0 5.4mm; font-family: %%FAMILY%%; font-size: 11.8pt; line-height: 1; }
+  .symbol .rx { margin-left: .3mm; font-family: Arial, sans-serif; font-size: 7.6pt; font-weight: 700; color: #ae352d; }
+  .axis { display: inline-block; text-align: center; flex: 0 0 5.4mm; font-size: 7.8pt; font-weight: 700; color: #465e58; }
+  .aspects h2 { margin-bottom: .6mm; }
+  .aspects-legend { font-size: 7.6pt; color: #465e58; margin-bottom: 1.5mm; white-space: nowrap; }
+  .aspects-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 3mm; row-gap: .6mm; }
+  .aspect-item { display: flex; align-items: center; justify-content: space-between; gap: 1.2mm; min-height: 4.5mm; padding: 0 .6mm; border-bottom: 1px solid #edf1ee; font-size: 8.2pt; }
+  .aspect-pair { display: inline-flex; align-items: baseline; gap: .9mm; min-width: 0; white-space: nowrap; }
+  .aspect-planet { display: inline-flex; align-items: baseline; font-family: %%FAMILY%%; font-size: 10.8pt; line-height: 1; color: #172e2b; }
+  .aspect-planet .rx { margin-left: .2mm; font-family: Arial, sans-serif; font-size: 7.2pt; font-weight: 700; color: #ae352d; }
+  .aspect-glyph { font-weight: 700; color: #1b6644; font-size: 9pt; }
+  .aspect-orb { color: #5b706a; font-size: 7.5pt; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .aspects-empty { font-size: 8.4pt; color: #465e58; }
+  footer { display: flex; justify-content: space-between; margin-top: 2.6mm; gap: 5mm; font-size: 8.4pt; color: #465e58; }
 </style>
 <header>
   <h1>Mapa natal de %%NAME%%</h1>
@@ -45,15 +44,18 @@
 </header>
 <main>
   <div class="wheel">%%SVG%%</div>
-  <section aria-labelledby="elementos">
-    <div class="elements-intro"><h2 id="elementos">Signos e cores dos elementos</h2><p>%%TOTAL%%</p></div>
-    <div class="elements">%%ELEMENTS%%</div>
-  </section>
-  <section class="key" aria-labelledby="simbolos">
-    <h2 id="simbolos">Símbolos e posições no mapa</h2>
-    <dl>%%LEGEND%%</dl>
-  </section>
+  <div class="map-details">
+    <section class="key" aria-labelledby="simbolos">
+      <h2 id="simbolos">Símbolos e posições no mapa</h2>
+      <dl>%%LEGEND%%</dl>
+    </section>
+    <section class="aspects" aria-labelledby="aspectos">
+      <h2 id="aspectos">Principais aspectos</h2>
+      <p class="aspects-legend">☌ Conjunção · ☍ Oposição · □ Quadratura · △ Trígono</p>
+      %%ASPECTS%%
+    </section>
+  </div>
 </main>
-<footer><span>℞ indica movimento retrógrado.</span><span><strong>Tikun</strong> · %%TIKUN%% <span>(Nodo Norte / Sul)</span></span></footer>
+<footer><span>℞ indica movimento retrógrado.</span><span><strong>Conserto da Alma</strong> · %%TIKUN%% <span>(Nodo Norte / Sul)</span></span></footer>
 %%UNCERTAINTY_NOTE%%
 </html>

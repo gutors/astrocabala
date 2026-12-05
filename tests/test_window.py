@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 from xml.etree import ElementTree as ET
 
 from portal.domain import element_score
-from portal.report import first_page
+from portal.report import elements_page, first_page
 from portal.service import calculate_range
 from portal.wheel import wheel_svg
 
@@ -34,7 +34,8 @@ class WindowTests(unittest.TestCase):
         self.assertEqual(score['confirmed'], 14)
         self.assertIn('north_node', score['pending'])
         html = first_page(chart, 'Ana', '15 de julho de 1990', 'Maceió, AL')
-        self.assertIn('Pontuação parcial: 14 de 22 pontos', html)
+        el_html = elements_page(chart)
+        self.assertIn('Pontuação parcial: 14 de 22 pontos', el_html)
         self.assertIn('Pendente (amostras: Aquário)', html)
         self.assertIn('os extremos indicados são amostrados', html)
         self.assertNotIn('%%UNCERTAINTY_NOTE%%', html)
