@@ -70,6 +70,7 @@ def wheel_svg(chart):
         label = ET.SubElement(sector, f'{{{ns}}}text', x=str(x), y=str(y), fill=ink,
                               **{'font-family': SYM_FAMILY, 'font-size': '26', 'dominant-baseline': 'central', 'text-anchor': 'middle'})
         label.text = glyph + '\ufe0e'
+    retro_markers = []
     for label in root.findall(f'{{{ns}}}text'):
         classes = label.get('class', '').split()
         title = label.find(f'{{{ns}}}title')
@@ -78,9 +79,18 @@ def wheel_svg(chart):
             if 'signn' in classes:
                 title.tail = SIGN_GLYPHS[boundary[0]] + '\ufe0e'
             elif 'deg' in classes and '°' in title.tail:
-                title.tail = '29°' + ('℞' if boundary[1] else '')
+                title.tail = '29°'
             elif 'deg' in classes and '′' in title.tail:
                 title.tail = '59′'
+        if 'deg' in classes:
+            if title is not None and title.tail and '℞' in title.tail:
+                title.tail = title.tail.replace('℞', '')
+            if label.text and '℞' in label.text:
+                label.text = label.text.replace('℞', '')
+        if 'planet' in classes and title is not None and (title.text or '').endswith(' ℞'):
+            x = float(label.get('x', '0'))
+            y = float(label.get('y', '0'))
+            retro_markers.append((label, x, y, title.text))
         if 'anglelab' in classes:
             title = label.find(f'{{{ns}}}title')
             key = 'asc' if title is not None and title.tail == 'A' else 'mc'
@@ -93,6 +103,23 @@ def wheel_svg(chart):
                 label.set('style', f'fill:{colors[title.tail[0]]}')
         if {'deg', 'cuspdeg', 'cuspmin', 'cuspsec'} & set(classes) and 'deg-rx' not in classes:
             label.set('style', 'fill:#465454')
+    for planet_label, x, y, title_text in retro_markers:
+        marker = ET.Element(
+            f'{{{ns}}}text',
+            {
+                'x': f'{x + 14.5:.1f}',
+                'y': f'{y + 5.5:.1f}',
+                'class': 'planet-rx deg-rx',
+                'font-size': '14',
+                'font-weight': '700',
+                'fill': '#ae352d',
+                'dominant-baseline': 'central',
+                'text-anchor': 'start',
+            },
+        )
+        ET.SubElement(marker, f'{{{ns}}}title').text = title_text
+        marker.find(f'{{{ns}}}title').tail = '℞'
+        root.insert(list(root).index(planet_label) + 1, marker)
     # A biblioteca também arredonda os rótulos das cúspides antes de decidir o signo.
     children = list(root)
     for index, label in enumerate(children):

@@ -45,3 +45,23 @@ class WheelTests(unittest.TestCase):
         values = [node.find('s:title', ns).tail for node in root.findall('s:text', ns)
                   if node.find('s:title', ns) is not None and (node.find('s:title', ns).text or '').startswith('Casa 1:')]
         self.assertEqual(values, ['♈︎'])
+
+    def test_retrograde_symbol_is_placed_next_to_planet_not_degree(self):
+        path = os.environ.get('SWISS_EPHEMERIS_PATH')
+        if not path:
+            self.skipTest('arquivos Swiss não configurados')
+        chart = calculate_instant(datetime(1990, 7, 15, 13, 30, tzinfo=timezone.utc), -9.665, -35.735, path)
+        root = ET.fromstring(wheel_svg(chart))
+        ns = {'s': 'http://www.w3.org/2000/svg'}
+        for node in root.findall('s:text', ns):
+            if 'deg' in node.get('class', '').split():
+                title = node.find('s:title', ns)
+                visible = (title.tail if title is not None else node.text) or ''
+                self.assertNotIn('℞', visible)
+        rx_markers = [node for node in root.findall('s:text', ns)
+                      if 'planet-rx' in node.get('class', '').split()]
+        self.assertGreater(len(rx_markers), 0)
+        for marker in rx_markers:
+            title = marker.find('s:title', ns)
+            self.assertIsNotNone(title)
+            self.assertEqual(title.tail, '℞')
