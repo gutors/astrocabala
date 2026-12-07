@@ -1,11 +1,14 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Astrocabala</title><style>
+<meta name="theme-color" content="#183e33">
+<link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+<title>AstroCabala</title><style>
 :root{color-scheme:light;--ink:#172e2b;--muted:#506a64;--line:#c7d5cf;--accent:#245c4a;--paper:#fff;--bg:#edf3ef}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}header.site {
   background: #183e33;
   color: white;
-  padding: 18px max(24px, calc((100vw - 1100px) / 2));
+  border-bottom: 2px solid #c69a45;
+  padding: 16px max(24px, calc((100vw - 1100px) / 2));
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -15,7 +18,17 @@
 header.site > a {
   color: white;
   text-decoration: none;
-  font: 24px Georgia, serif;
+  font: 22px/1 Georgia, serif;
+  letter-spacing: 0.06em;
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+}
+header.site > a img {
+  display: block;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
 }
 .header-actions {
   display: flex;
@@ -183,7 +196,10 @@ table.data th {
   }
 }
 </style></head><body><header class="site">
-  <a href="/">Astrocabala</a>
+  <a href="/" aria-label="AstroCabala — Início">
+    <img src="{{ url_for('static', filename='logo-astrocabala-light.svg') }}" width="32" height="32" alt="">
+    <span>AstroCabala</span>
+  </a>
   {% block header_actions %}{% endblock %}
   {% if current_user and not local_dev_mode %}
   <nav class="user-menu" aria-label="Conta">

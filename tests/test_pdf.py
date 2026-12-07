@@ -62,3 +62,19 @@ class PDFTests(unittest.TestCase):
             text = subprocess.check_output(['pdftotext', '-layout', output.name, '-'], text=True)
         for item in ('♈ Áries', '♉ Touro', '♊ Gêmeos', '♀ Vênus', '♂ Marte'):
             self.assertIn(item, text)
+
+    def test_pdf_includes_astrocabala_branding_and_astrologer_signature(self):
+        html, document = render_revision(self.chart, self.appointment, self.revision)
+        self.assertIn('brand-banner', html)
+        self.assertIn('brand-colophon', html)
+        self.assertIn('AstroCabala', html)
+        self.assertIn('Gustavo Schmid de Jesus', html)
+        self.assertIn('gustavoastrocabala@gmail.com', html)
+        if shutil.which('pdftotext'):
+            with tempfile.NamedTemporaryFile(suffix='.pdf') as output:
+                output.write(document.write_pdf())
+                output.flush()
+                text = subprocess.check_output(['pdftotext', '-layout', output.name, '-'], text=True)
+            self.assertIn('ASTROCABALA', text)
+            self.assertIn('Gustavo Schmid de Jesus', text)
+            self.assertIn('gustavoastrocabala@gmail.com', text)

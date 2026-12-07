@@ -7,6 +7,7 @@ from html import escape
 from pathlib import Path
 
 from ephemvis.wheel import PLANET_GLYPHS, SIGN_GLYPHS, SYM_FAMILY, font_face_css
+from portal.branding import report_banner_html, report_branding_css
 from portal.domain import (
     ELEMENTS,
     default_elements_notes,
@@ -264,6 +265,14 @@ def first_page(chart, name, birth, location):
     )
     values = {
         'FONT': font_face_css(),
+        'BRAND_CSS': report_branding_css(
+            orientation='portrait',
+            margin_x_mm=15,
+            top_margin_mm=19,
+            bottom_margin_mm=16,
+            first_bottom_margin_mm=15,
+        ),
+        'BRAND_BANNER': report_banner_html(),
         'FAMILY': SYM_FAMILY,
         'SVG': wheel_svg(chart),
         'NAME': escape(name),

@@ -4,7 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Entrar · Astrocabala</title>
+<meta name="theme-color" content="#183e33">
+<link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+<title>Entrar · AstroCabala</title>
 <style>
 :root {
   color-scheme: light;
@@ -61,9 +63,18 @@ body {
 }
 .brand-name {
   position: relative;
-  font: 26px Georgia, serif;
-  letter-spacing: .01em;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font: 24px/1 Georgia, serif;
+  letter-spacing: .06em;
   margin: 0;
+}
+.brand-name img {
+  display: block;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
 }
 .brand-copy {
   position: relative;
@@ -221,7 +232,10 @@ body {
       <circle cx="150" cy="300" r="4" fill="#c4d8cf"/>
       <circle cx="300" cy="520" r="5" fill="#c4d8cf"/>
     </svg>
-    <p class="brand-name">Astrocabala</p>
+    <p class="brand-name">
+      <img src="{{ url_for('static', filename='logo-astrocabala-light.svg') }}" width="36" height="36" alt="">
+      <span>AstroCabala</span>
+    </p>
     <div class="brand-copy">
       <h1>Seus atendimentos e mapas, em um só lugar.</h1>
       <p>Mapa natal, astrocartografia e relatórios do portal Rota Interna.</p>

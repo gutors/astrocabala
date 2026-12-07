@@ -31,6 +31,7 @@ from portal.astrocartography_methodology import (
     normalize_curated_cities,
 )
 from portal.astrocartography_svg import BODY_COLORS, render_map_svg
+from portal.branding import report_banner_html, report_branding_css, report_colophon_html
 from portal.glyphs import planet_icon
 from portal.pdf import _safe_fetch
 from portal.report import birth_description
@@ -364,6 +365,14 @@ def render_astrocartography_pdf(
     template = (Path(__file__).parent / 'templates' / 'astrocartography_pdf.html').read_text(encoding='utf-8')
     values = {
         'FONT': font_face_css(),
+        'BRAND_CSS': report_branding_css(
+            orientation='landscape',
+            margin_x_mm=12,
+            top_margin_mm=16,
+            bottom_margin_mm=13,
+            first_bottom_margin_mm=12,
+        ),
+        'BRAND_BANNER': report_banner_html(compact=True),
         'NAME': escape(appointment['name']),
         'BIRTH': escape(birth_description(appointment['birth_label'])),
         'LOCATION': escape(appointment['location_label'].removesuffix(', Brasil')),
@@ -376,6 +385,10 @@ def render_astrocartography_pdf(
         'RELOCATED_PAGES': _relocated_pages_html(relocated_charts, appointment['name'], curated_by_id),
     }
     html = re.sub(r'%%([A-Z_]+)%%', lambda match: values[match.group(1)], template)
+    colophon = report_colophon_html(compact=True)
+    last_section_close = html.rfind('</section>')
+    if last_section_close != -1:
+        html = html[:last_section_close] + colophon + html[last_section_close:]
     document = HTML(string=html, url_fetcher=_safe_fetch).render()
     return html, document
 

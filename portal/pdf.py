@@ -4,6 +4,7 @@ from html import escape
 
 from weasyprint import HTML, default_url_fetcher
 
+from portal.branding import report_colophon_html
 from portal.report import comments_page, elements_page, first_page, tikun_page
 
 MIN_REPORT_PAGES = 5
@@ -125,7 +126,9 @@ def render_revision(chart, appointment, revision):
         + elements
         + tikun
         + f'<article class="report-page"><h1>Sua pergunta</h1><p>{_text(revision.get("question"))}</p>'
-        + f'<h2>Leitura</h2><p>{_text(revision.get("answer"))}</p></article>'
+        + f'<h2>Leitura</h2><p>{_text(revision.get("answer"))}</p>'
+        + report_colophon_html()
+        + '</article>'
     )
     html = page.replace('<header>', REPORT_STYLES + '<header>', 1).replace('</html>', chapters + '</html>')
     document = HTML(string=html, url_fetcher=_safe_fetch).render()
