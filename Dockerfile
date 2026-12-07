@@ -25,6 +25,8 @@ RUN pip install --upgrade pip \
     && pip install -r requirements.txt
 
 COPY portal ./portal
+COPY elements_dictionary.json ./
+COPY point_readings_dictionary.json ./
 COPY sefirot_planets.json ./
 COPY shem_hamephorash.json ./
 COPY signs_dictionary.json ./
