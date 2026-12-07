@@ -493,6 +493,8 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
         if bootstrap_owner_id is None:
             bootstrap_owner_id = admin_id
     if local_dev_mode:
+        app.config['TEMPLATES_AUTO_RELOAD'] = True
+        app.config['SEND_FILE_MAX_AGE_DEFAULT'] = 0
         local_user = store.get_user_by_email(LOCAL_DEV_USER_EMAIL)
         local_user_id = local_user['id'] if local_user else store.create_user(
             LOCAL_DEV_USER_EMAIL,
@@ -1685,8 +1687,17 @@ if __name__ == '__main__':
     import logging
     logging.getLogger('werkzeug').disabled = True
     lan_enabled = _env_flag('PORTAL_LAN_ACCESS', default=False)
+    auto_reload = _env_flag('PORTAL_AUTO_RELOAD', default=True)
+    repo_root = Path(__file__).resolve().parent.parent
+    extra_watch_files = [
+        str(path)
+        for path in sorted(repo_root.glob('*.json'))
+    ]
     create_app().run(
         host='0.0.0.0' if lan_enabled else '127.0.0.1',
         port=8765,
         debug=False,
+        use_debugger=False,
+        use_reloader=auto_reload,
+        extra_files=extra_watch_files,
     )
