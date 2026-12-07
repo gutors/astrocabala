@@ -1,6 +1,6 @@
 # Guia de Deploy: AWS (EC2 + S3 + IAM) + Cloudflare (Tunnel + Access)
 
-Este guia coloca o Portal de Autoconhecimento no ar em **`https://app.rotainterna.com.br`** com:
+Este guia coloca o Portal de Autoconhecimento no ar em **`https://app.astrocabala.com.br`** (com suporte opcional ao domínio legado **`https://app.rotainterna.com.br`**) com:
 
 - **Tela de login própria** (`/login`) com **Google (OIDC)** e, opcionalmente, **código por e-mail via Cloudflare Access** (em `/auth/cloudflare`).
 - **Controle de usuários no próprio sistema**: apenas e-mails cadastrados (administradores iniciais via `PORTAL_ADMIN_EMAILS` e demais astrólogos cadastrados em `/admin/usuarios`) conseguem entrar.
@@ -13,7 +13,7 @@ Este guia coloca o Portal de Autoconhecimento no ar em **`https://app.rotaintern
 ## Visão geral da arquitetura
 
 ```text
-Astrólogo ─────────▶ https://app.rotainterna.com.br/
+Astrólogo ─────────▶ https://app.astrocabala.com.br/
                            │
                   [Cloudflare Tunnel]  ← conexão criptografada de saída da EC2
                            │
@@ -21,7 +21,7 @@ Astrólogo ─────────▶ https://app.rotainterna.com.br/
                     ├── Google OAuth (OIDC) ──▶ /auth/google/callback
                     └── (Opcional) Cloudflare Access apenas em /auth/cloudflare
                            │
-Cliente ───────────▶ https://app.rotainterna.com.br/cliente/astrocartografia/<token>
+Cliente ───────────▶ https://app.astrocabala.com.br/cliente/astrocartografia/<token>
                            │  (abre direto, sem login)
                            ▼
         [AWS EC2 (Docker: cloudflared -> portal:8000)]
@@ -62,10 +62,10 @@ Cliente ───────────▶ https://app.rotainterna.com.br/clie
 4. Copie o **token** do tunnel (o valor longo depois de `--token`) — ele irá para `CLOUDFLARE_TUNNEL_TOKEN` no arquivo `.env` da EC2.
 5. Na aba **Public Hostname**, clique em **Add a public hostname**:
    - **Subdomain**: `app`
-   - **Domain**: `rotainterna.com.br`
+   - **Domain**: `astrocabala.com.br` *(adicione também outro Public Hostname para `app.rotainterna.com.br` se quiser manter o domínio antigo ativo)*
    - **Service Type**: `HTTP`
    - **URL**: `portal:8000`
-6. Salve. A Cloudflare cria automaticamente o registro DNS CNAME de `app.rotainterna.com.br`.
+6. Salve. A Cloudflare cria automaticamente o registro DNS CNAME de `app.astrocabala.com.br`.
 
 ### 2.2 Configurar o Login com Google (Google Cloud Console)
 
@@ -76,8 +76,8 @@ Cliente ───────────▶ https://app.rotainterna.com.br/clie
    - Publique o app (ou adicione os e-mails dos astrólogos como *usuários de teste* enquanto estiver em modo de teste).
 3. Vá em **Credenciais → Criar credenciais → ID do cliente OAuth**:
    - **Tipo de aplicativo**: `Aplicativo da Web`.
-   - **Origens JavaScript autorizadas**: `https://app.rotainterna.com.br`
-   - **URIs de redirecionamento autorizados**: `https://app.rotainterna.com.br/auth/google/callback`
+   - **Origens JavaScript autorizadas**: `https://app.astrocabala.com.br` *(e `https://app.rotainterna.com.br`, se mantiver ambos ativos)*
+   - **URIs de redirecionamento autorizados**: `https://app.astrocabala.com.br/auth/google/callback` *(e `https://app.rotainterna.com.br/auth/google/callback`, se mantiver ambos ativos)*
 4. Copie o **ID do cliente** (`PORTAL_GOOGLE_CLIENT_ID`) e a **Chave secreta do cliente** (`PORTAL_GOOGLE_CLIENT_SECRET`) para o `.env` da EC2.
 
 ### 2.3 Configurar o Cloudflare Access (opcional — login alternativo por código no e-mail)

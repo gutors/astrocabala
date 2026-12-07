@@ -101,9 +101,9 @@ Copie `.env.example` para `.env` ao executar em container ou produção:
 | :--- | :---: | :--- |
 | `PORTAL_SECRET_KEY` | Produção | Chave secreta usada na assinatura de sessões e proteção CSRF. |
 | `PORTAL_DATA_DIR` | Não | Diretório dos bancos SQLite, efemérides e mapas (padrão: `./data`). |
-| `PORTAL_ALLOWED_HOSTS` | Produção | Lista separada por vírgulas de hosts permitidos (ex.: `app.rotainterna.com.br`). |
+| `PORTAL_ALLOWED_HOSTS` | Produção | Lista separada por vírgulas de hosts permitidos (ex.: `app.astrocabala.com.br,app.rotainterna.com.br`). |
 | `PORTAL_TRUST_PROXY` | Produção | Defina como `1` atrás de proxy reverso/Cloudflare (`ProxyFix` e cookies `Secure`). |
-| `PORTAL_PUBLIC_BASE_URL` | Produção | URL pública do portal (ex.: `https://app.rotainterna.com.br`) usada no callback do Google OAuth. |
+| `PORTAL_PUBLIC_BASE_URL` | Opcional | URL pública fixa do portal (ex.: `https://app.astrocabala.com.br`) para o callback do Google OAuth. Deixe vazio ao operar com múltiplos hosts em `PORTAL_ALLOWED_HOSTS`. |
 | `PORTAL_ADMIN_EMAILS` | Produção | E-mails de administradores iniciais (separados por vírgula). O primeiro recebe atendimentos legados sem dono. |
 | `PORTAL_GOOGLE_CLIENT_ID` | Produção | Client ID do Google OAuth (OIDC) para o login com Google. |
 | `PORTAL_GOOGLE_CLIENT_SECRET` | Produção | Client Secret do Google OAuth. |

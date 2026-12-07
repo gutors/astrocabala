@@ -7,9 +7,10 @@ services:
       - .env
     environment:
       PORTAL_DATA_DIR: /app/data
-      PORTAL_ALLOWED_HOSTS: app.rotainterna.com.br
+      PORTAL_ALLOWED_HOSTS: app.astrocabala.com.br,app.rotainterna.com.br
       PORTAL_TRUST_PROXY: "1"
-      PORTAL_PUBLIC_BASE_URL: https://app.rotainterna.com.br
+      # PORTAL_PUBLIC_BASE_URL omitido de proposito para que o callback do Google OAuth
+      # acompanhe automaticamente o dominio acessado (app.astrocabala.com.br ou app.rotainterna.com.br).
     volumes:
       - ./data:/app/data
     expose:
