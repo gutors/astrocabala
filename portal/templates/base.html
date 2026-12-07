@@ -1,7 +1,14 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#183e33">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="AstroCabala">
 <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+<link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='icons/apple-touch-icon.png') }}">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="{{ url_for('static', filename='pwa_install.css') }}">
 <title>AstroCabala</title><style>
 :root{color-scheme:light;--ink:#172e2b;--muted:#506a64;--line:#c7d5cf;--accent:#245c4a;--paper:#fff;--bg:#edf3ef}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}header.site {
@@ -60,22 +67,47 @@ header.site > a img {
   display: flex;
   align-items: center;
   gap: 10px;
-  flex-wrap: wrap;
   font: 14px/1.4 system-ui, sans-serif;
 }
+.user-menu-divider {
+  display: none;
+  width: 1px;
+  height: 22px;
+  background: rgba(255, 255, 255, 0.22);
+  margin: 0 2px;
+}
+header.site:has(.header-actions) .user-menu-divider {
+  display: block;
+}
 .user-menu a {
-  color: white;
+  color: rgba(255, 255, 255, 0.92);
   text-decoration: none;
   font-weight: 600;
-  padding: 8px 10px;
+  padding: 7px 10px;
   border-radius: 5px;
 }
 .user-menu a:hover {
   background: rgba(255, 255, 255, 0.12);
 }
+.user-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.88);
+  font: 500 13px/1.2 system-ui, sans-serif;
+}
+.user-pill-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #6ee7b7;
+  flex: 0 0 auto;
+}
 .user-menu .user-name {
-  color: rgba(255, 255, 255, 0.78);
-  max-width: 24ch;
+  max-width: 18ch;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -84,14 +116,200 @@ header.site > a img {
   margin: 0;
 }
 .user-menu button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   background: transparent;
-  border: 1px solid rgba(255, 255, 255, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.34);
   color: white;
+  border-radius: 6px;
   padding: 7px 12px;
-  font: 600 14px/1.4 system-ui, sans-serif;
+  font: 600 13px/1.2 system-ui, sans-serif;
 }
 .user-menu button:hover {
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.14);
+}
+.mobile-menu-trigger {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  color: white;
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+.mobile-menu-trigger:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+.mobile-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(12, 28, 23, 0.52);
+  backdrop-filter: blur(2px);
+  z-index: 920;
+}
+.mobile-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(300px, 84vw);
+  background: #183e33;
+  color: white;
+  border-left: 2px solid #c69a45;
+  display: flex;
+  flex-direction: column;
+  z-index: 930;
+  box-shadow: -12px 0 36px rgba(10, 24, 19, 0.35);
+}
+.mobile-drawer[hidden] {
+  display: none;
+}
+.mobile-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 18px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+.mobile-drawer-brand {
+  font: 20px/1 Georgia, serif;
+  letter-spacing: 0.05em;
+  color: #f4f7f5;
+}
+.mobile-drawer-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.1);
+  color: white;
+  border: 0;
+  cursor: pointer;
+}
+.mobile-drawer-close:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+.mobile-drawer-nav {
+  padding: 16px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+}
+.mobile-drawer-nav a {
+  color: #f4f7f5;
+  text-decoration: none;
+  font: 600 15px/1.3 system-ui, sans-serif;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+}
+.mobile-drawer-nav a:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+.mobile-drawer-footer {
+  padding: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(0, 0, 0, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.mobile-drawer-user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.mobile-drawer-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  background: #245c4a;
+  border: 1px solid #c69a45;
+  color: #f4f7f5;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 700;
+  flex: 0 0 auto;
+}
+.mobile-drawer-user-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.mobile-drawer-user-info strong {
+  font-size: 14px;
+  color: white;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mobile-drawer-user-info span {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.72);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mobile-drawer-footer form {
+  margin: 0;
+}
+.mobile-drawer-logout {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  background: rgba(255, 255, 255, 0.1);
+  color: white;
+  font: 600 14px/1.2 system-ui, sans-serif;
+  cursor: pointer;
+}
+.mobile-drawer-logout:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+.mobile-drawer-install {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(224, 186, 104, 0.55);
+  background: rgba(224, 186, 104, 0.16);
+  color: #fff6df;
+  font: 600 14px/1.2 system-ui, sans-serif;
+  cursor: pointer;
+}
+.mobile-drawer-install:hover {
+  background: rgba(224, 186, 104, 0.26);
+}
+.mobile-drawer-install[hidden],
+.user-menu-install[hidden] {
+  display: none;
+}
+.user-menu .user-menu-install {
+  border-color: rgba(224, 186, 104, 0.55);
+  background: rgba(224, 186, 104, 0.14);
+  color: #fff6df;
+}
+.user-menu .user-menu-install:hover {
+  background: rgba(224, 186, 104, 0.24);
 }
 table.data {
   width: 100%;
@@ -143,8 +361,6 @@ table.data th {
   header.site {
     padding: 12px 16px;
     gap: 10px;
-  }
-  header.site:has(.header-actions):not(:has(.user-menu)) {
     flex-wrap: nowrap;
   }
   header.site:has(.header-actions) > a {
@@ -168,11 +384,14 @@ table.data th {
   header.site:has(.header-actions) .header-actions a.header-link {
     padding: 7px 8px;
   }
-  header.site:has(.header-actions) .user-menu {
-    width: 100%;
-    justify-content: flex-end;
-    padding-top: 8px;
-    border-top: 1px solid rgba(255, 255, 255, 0.14);
+  header.site:has(.mobile-menu-trigger) .header-actions a.header-link {
+    display: none;
+  }
+  .user-menu {
+    display: none;
+  }
+  .mobile-menu-trigger {
+    display: inline-flex;
   }
 }
 @media (max-width: 360px) {
@@ -195,22 +414,175 @@ table.data th {
     padding: 6px 6px;
   }
 }
-</style></head><body><header class="site">
+</style></head><body>
+<header class="site">
   <a href="/" aria-label="AstroCabala — Início">
     <img src="{{ url_for('static', filename='logo-astrocabala-light.svg') }}" width="32" height="32" alt="">
     <span>AstroCabala</span>
   </a>
   {% block header_actions %}{% endblock %}
-  {% if current_user and not local_dev_mode %}
+  {% if current_user %}
   <nav class="user-menu" aria-label="Conta">
+    <span class="user-menu-divider" aria-hidden="true"></span>
     {% if current_user.role == 'admin' %}
     <a href="/admin/atendimentos">Administração</a>
     {% endif %}
-    <span class="user-name" title="{{ current_user.email }}">{{ current_user.name or current_user.email }}</span>
+    <span class="user-pill" title="{{ current_user.email }}">
+      <span class="user-pill-dot" aria-hidden="true"></span>
+      <span class="user-name">{{ current_user.name or current_user.email }}</span>
+    </span>
+    <button
+      type="button"
+      class="user-menu-install"
+      data-pwa-install-trigger
+      data-pwa-install-context="portal"
+    >
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+        <polyline points="7 10 12 15 17 10"></polyline>
+        <line x1="12" y1="15" x2="12" y2="3"></line>
+      </svg>
+      <span>Instalar app</span>
+    </button>
     <form method="post" action="/logout">
       <input type="hidden" name="csrf" value="{{ csrf }}">
-      <button type="submit">Sair</button>
+      <button type="submit">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+          <polyline points="16 17 21 12 16 7"></polyline>
+          <line x1="21" y1="12" x2="9" y2="12"></line>
+        </svg>
+        <span>Sair</span>
+      </button>
     </form>
   </nav>
+  <button
+    type="button"
+    class="mobile-menu-trigger"
+    id="mobile-menu-trigger"
+    aria-label="Abrir menu da conta"
+    aria-expanded="false"
+    aria-controls="mobile-drawer"
+  >
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </button>
   {% endif %}
-</header><main>{% block body %}{% endblock %}</main></body></html>
+</header>
+<main>{% block body %}{% endblock %}</main>
+{% if current_user %}
+  {% set display_name = current_user.name or current_user.email %}
+  {% set name_parts = display_name.split() %}
+  {% if name_parts | length >= 2 %}
+    {% set user_initials = (name_parts[0][0] ~ name_parts[-1][0]) | upper %}
+  {% else %}
+    {% set user_initials = display_name[:2] | upper %}
+  {% endif %}
+<div class="mobile-drawer-backdrop" id="mobile-drawer-backdrop" hidden></div>
+<aside
+  class="mobile-drawer"
+  id="mobile-drawer"
+  aria-label="Menu e conta"
+  hidden
+>
+  <div class="mobile-drawer-head">
+    <span class="mobile-drawer-brand">AstroCabala</span>
+    <button
+      type="button"
+      class="mobile-drawer-close"
+      id="mobile-drawer-close"
+      aria-label="Fechar menu"
+    >
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <line x1="18" y1="6" x2="6" y2="18"></line>
+        <line x1="6" y1="6" x2="18" y2="18"></line>
+      </svg>
+    </button>
+  </div>
+  <nav class="mobile-drawer-nav" aria-label="Navegação">
+    <a href="/">Atendimentos</a>
+    {% if current_user.role == 'admin' %}
+    <a href="/admin/atendimentos">Administração</a>
+    <a href="/admin/usuarios">Usuários</a>
+    {% endif %}
+  </nav>
+  <div class="mobile-drawer-footer">
+    <div class="mobile-drawer-user">
+      <span class="mobile-drawer-avatar" aria-hidden="true">{{ user_initials }}</span>
+      <div class="mobile-drawer-user-info">
+        <strong>{{ display_name }}</strong>
+        <span>{{ current_user.email }}</span>
+      </div>
+    </div>
+    <button
+      type="button"
+      class="mobile-drawer-install"
+      data-pwa-install-trigger
+      data-pwa-install-context="portal"
+    >
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+        <polyline points="7 10 12 15 17 10"></polyline>
+        <line x1="12" y1="15" x2="12" y2="3"></line>
+      </svg>
+      <span>Instalar aplicativo</span>
+    </button>
+    <form method="post" action="/logout">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button type="submit" class="mobile-drawer-logout">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+          <polyline points="16 17 21 12 16 7"></polyline>
+          <line x1="21" y1="12" x2="9" y2="12"></line>
+        </svg>
+        <span>Sair da conta</span>
+      </button>
+    </form>
+  </div>
+</aside>
+<script>
+(function () {
+  var trigger = document.getElementById('mobile-menu-trigger');
+  var drawer = document.getElementById('mobile-drawer');
+  var backdrop = document.getElementById('mobile-drawer-backdrop');
+  var closeBtn = document.getElementById('mobile-drawer-close');
+  if (!trigger || !drawer || !backdrop) {
+    return;
+  }
+
+  function setOpen(open) {
+    trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+    drawer.hidden = !open;
+    backdrop.hidden = !open;
+    document.body.style.overflow = open ? 'hidden' : '';
+    if (open && closeBtn) {
+      closeBtn.focus();
+    } else if (!open) {
+      trigger.focus();
+    }
+  }
+
+  trigger.addEventListener('click', function () {
+    setOpen(true);
+  });
+  if (closeBtn) {
+    closeBtn.addEventListener('click', function () {
+      setOpen(false);
+    });
+  }
+  backdrop.addEventListener('click', function () {
+    setOpen(false);
+  });
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && !drawer.hidden) {
+      setOpen(false);
+    }
+  });
+})();
+</script>
+{% endif %}
+<script src="{{ url_for('static', filename='pwa_install.js') }}" defer></script>
+</body></html>

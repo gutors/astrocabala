@@ -16,6 +16,7 @@ from flask import Blueprint, current_app, redirect, render_template, request, se
 GOOGLE_METADATA_URL = 'https://accounts.google.com/.well-known/openid-configuration'
 SESSION_USER_KEY = 'user_id'
 SESSION_NEXT_KEY = 'login_next'
+SESSION_LOCAL_LOGGED_OUT_KEY = 'local_logged_out'
 
 
 @dataclass(frozen=True)
@@ -153,7 +154,7 @@ def login_user(user):
     return redirect(next_path or url_for('index'))
 
 
-def create_auth_blueprint(store, config, cf_verifier=None):
+def create_auth_blueprint(store, config, cf_verifier=None, local_dev_email=None):
     blueprint = Blueprint('auth', __name__)
     oauth_client = None
 
@@ -181,6 +182,7 @@ def create_auth_blueprint(store, config, cf_verifier=None):
             'login.html',
             google_enabled=config.google_enabled,
             cloudflare_enabled=config.cloudflare_enabled,
+            local_dev_enabled=bool(local_dev_email),
             error=error,
         ), status
 
@@ -194,6 +196,8 @@ def create_auth_blueprint(store, config, cf_verifier=None):
     @blueprint.get('/login')
     def login():
         if session.get(SESSION_USER_KEY):
+            return redirect(url_for('index'))
+        if local_dev_email and not session.get(SESSION_LOCAL_LOGGED_OUT_KEY):
             return redirect(url_for('index'))
         next_path = safe_next_path(request.args.get('next'))
         if next_path:
@@ -253,9 +257,21 @@ def create_auth_blueprint(store, config, cf_verifier=None):
         store.record_login(user['id'])
         return login_user(user)
 
+    @blueprint.post('/auth/local')
+    def local_login():
+        if not local_dev_email:
+            return render_login('Login local não está habilitado.', 404)
+        user = authorize_email(local_dev_email)
+        if user is None:
+            return render_login('Usuário local não encontrado.', 403)
+        store.record_login(user['id'])
+        return login_user(user)
+
     @blueprint.post('/logout')
     def logout():
         session.clear()
+        if local_dev_email:
+            session[SESSION_LOCAL_LOGGED_OUT_KEY] = True
         return redirect(url_for('auth.login'))
 
     return blueprint

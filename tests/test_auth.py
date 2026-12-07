@@ -321,5 +321,42 @@ class SafeNextTests(unittest.TestCase):
                 self.assertIsNone(safe_next_path(value))
 
 
+class LocalDevAuthTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_local_dev_supports_logout_and_relogin(self):
+        app = create_app(data_dir=self.root)
+        client = app.test_client()
+
+        home = client.get('/')
+        self.assertEqual(home.status_code, 200)
+        self.assertIn(b'Sair', home.data)
+        self.assertIn(b'mobile-menu-trigger', home.data)
+
+        token = re.search(rb'name="csrf" value="([^"]+)"', home.data).group(1).decode()
+        logout = client.post('/logout', data={'csrf': token})
+        self.assertEqual(logout.status_code, 302)
+        self.assertTrue(logout.location.endswith('/login'))
+
+        blocked = client.get('/')
+        self.assertEqual(blocked.status_code, 302)
+        self.assertIn('/login', blocked.location)
+
+        login_page = client.get('/login')
+        self.assertEqual(login_page.status_code, 200)
+        self.assertIn('Entrar como Astrólogo local'.encode(), login_page.data)
+
+        login_token = re.search(rb'name="csrf" value="([^"]+)"', login_page.data).group(1).decode()
+        relogin = client.post('/auth/local', data={'csrf': login_token})
+        self.assertEqual(relogin.status_code, 302)
+        self.assertTrue(relogin.location.endswith('/'))
+        self.assertEqual(client.get('/').status_code, 200)
+
+
 if __name__ == '__main__':
     unittest.main()

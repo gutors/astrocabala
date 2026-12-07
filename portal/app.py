@@ -14,7 +14,12 @@ from flask import Flask, Response, abort, g, jsonify, redirect, render_template,
 from io import BytesIO
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from portal.auth import SESSION_USER_KEY, AuthConfig, create_auth_blueprint
+from portal.auth import (
+    SESSION_LOCAL_LOGGED_OUT_KEY,
+    SESSION_USER_KEY,
+    AuthConfig,
+    create_auth_blueprint,
+)
 
 from portal.astrocartography import (
     ALL_BODIES,
@@ -448,6 +453,8 @@ PUBLIC_GET_PATHS = (
     '/login',
     '/favicon.ico',
     '/robots.txt',
+    '/manifest.webmanifest',
+    '/sw.js',
 )
 
 # Parâmetro de rota -> tipo de recurso cujo dono precisa ser o usuário logado.
@@ -522,13 +529,22 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
         SESSION_COOKIE_SECURE=trust_proxy,
         # Lax é necessário para o retorno do Google (navegação vinda de outro site).
         SESSION_COOKIE_SAMESITE='Lax',
-        PERMANENT_SESSION_LIFETIME=timedelta(days=7),
+        PERMANENT_SESSION_LIFETIME=timedelta(days=30),
     )
 
-    app.register_blueprint(create_auth_blueprint(store, auth_config, cf_verifier))
+    app.register_blueprint(
+        create_auth_blueprint(
+            store,
+            auth_config,
+            cf_verifier,
+            local_dev_email=LOCAL_DEV_USER_EMAIL if local_dev_mode else None,
+        )
+    )
 
     def _current_user():
         if local_dev_mode:
+            if session.get(SESSION_LOCAL_LOGGED_OUT_KEY):
+                return None
             return store.get_user_by_email(LOCAL_DEV_USER_EMAIL)
         user_id = session.get(SESSION_USER_KEY)
         if not user_id:
@@ -585,6 +601,9 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
         if is_public_route:
             return None
 
+        if local_dev_mode and request.method == 'POST' and request.path == '/auth/local':
+            return None
+
         g.user = _current_user()
         if g.user is None:
             if request.path.startswith('/api/'):
@@ -606,9 +625,79 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             'local_dev_mode': local_dev_mode,
         }
 
+    def _build_pwa_manifest(*, start_url='/', name='AstroCabala', description=None):
+        return {
+            'id': start_url,
+            'name': name,
+            'short_name': 'AstroCabala',
+            'description': (
+                description
+                or 'Portal de autoconhecimento, mapa natal e astrocartografia.'
+            ),
+            'lang': 'pt-BR',
+            'start_url': start_url,
+            'scope': '/',
+            'display': 'standalone',
+            'background_color': '#edf3ef',
+            'theme_color': '#183e33',
+            'icons': [
+                {
+                    'src': url_for('static', filename='icons/icon-192.png'),
+                    'sizes': '192x192',
+                    'type': 'image/png',
+                    'purpose': 'any',
+                },
+                {
+                    'src': url_for('static', filename='icons/icon-512.png'),
+                    'sizes': '512x512',
+                    'type': 'image/png',
+                    'purpose': 'any',
+                },
+                {
+                    'src': url_for('static', filename='icons/icon-512-maskable.png'),
+                    'sizes': '512x512',
+                    'type': 'image/png',
+                    'purpose': 'maskable',
+                },
+            ],
+        }
+
     @app.get('/health')
     def health():
         return jsonify({'status': 'ok'})
+
+    @app.get('/manifest.webmanifest')
+    def pwa_manifest():
+        payload = json.dumps(
+            _build_pwa_manifest(),
+            ensure_ascii=False,
+        )
+        return Response(
+            payload,
+            mimetype='application/manifest+json',
+            headers={'Cache-Control': 'public, max-age=3600'},
+        )
+
+    @app.get('/sw.js')
+    def pwa_service_worker():
+        sw_path = Path(__file__).resolve().parent / 'static' / 'sw.js'
+        response = send_file(
+            sw_path,
+            mimetype='application/javascript',
+        )
+        response.headers['Cache-Control'] = 'no-cache'
+        response.headers['Service-Worker-Allowed'] = '/'
+        return response
+
+    @app.get('/apple-touch-icon.png')
+    def apple_touch_icon():
+        icon_path = Path(__file__).resolve().parent / 'static' / 'icons' / 'apple-touch-icon.png'
+        response = send_file(
+            icon_path,
+            mimetype='image/png',
+        )
+        response.headers['Cache-Control'] = 'public, max-age=86400'
+        return response
 
     @app.get('/')
     def index():
@@ -1558,6 +1647,7 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
         return render_template(
             'astrocartography_client.html',
             client_name=appointment['name'],
+            client_token=token,
             birth_label=appointment['birth_label'],
             location_label=appointment['location_label'],
             curated_cards=curated_cards,
@@ -1569,6 +1659,30 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             client_glossary=CLIENT_ASTRO_GLOSSARY,
             regions=REGIONS,
             interactive_map_data=interactive_map_data,
+        )
+
+    @app.get('/cliente/astrocartografia/<token>/manifest.webmanifest')
+    def client_astrocartography_manifest(token):
+        _, _, _, appointment = _load_client_share(token)
+        start_url = f'/cliente/astrocartografia/{token}'
+        client_name = (appointment.get('name') or '').strip()
+        app_name = (
+            f'AstroCabala · {client_name}'
+            if client_name
+            else 'AstroCabala · Astrocartografia'
+        )
+        payload = json.dumps(
+            _build_pwa_manifest(
+                start_url=start_url,
+                name=app_name,
+                description='Seu mapa astrocartográfico personalizado da AstroCabala.',
+            ),
+            ensure_ascii=False,
+        )
+        return Response(
+            payload,
+            mimetype='application/manifest+json',
+            headers={'Cache-Control': 'private, max-age=300'},
         )
 
     @app.get('/api/cliente/astrocartografia/<token>/inspecionar')

@@ -4,11 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#183e33">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="AstroCabala">
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+  <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='icons/apple-touch-icon.png') }}">
+  <link rel="manifest" href="/cliente/astrocartografia/{{ client_token }}/manifest.webmanifest">
   <title>Mapa Astrocartográfico · {{ client_name }} · AstroCabala</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet/leaflet.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='astro_map.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='astro_client.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='pwa_install.css') }}">
 </head>
 <body>
   <header class="client-header">
@@ -26,13 +33,28 @@
         </div>
       </div>
     </div>
-    <button type="button" class="client-header-btn" id="open-client-guide">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
-        <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
-      </svg>
-      Como ler seu mapa
-    </button>
+    <div class="client-header-actions">
+      <button
+        type="button"
+        class="client-header-btn is-install"
+        data-pwa-install-trigger
+        data-pwa-install-context="client"
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+          <polyline points="7 10 12 15 17 10"></polyline>
+          <line x1="12" y1="15" x2="12" y2="3"></line>
+        </svg>
+        Instalar app
+      </button>
+      <button type="button" class="client-header-btn" id="open-client-guide">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+        </svg>
+        Como ler seu mapa
+      </button>
+    </div>
   </header>
 
   <main class="client-main">
@@ -334,5 +356,6 @@
   <script id="astro-map-data" type="application/json">{{ interactive_map_data | tojson }}</script>
   <script src="{{ url_for('static', filename='vendor/leaflet/leaflet.js') }}"></script>
   <script src="{{ url_for('static', filename='astro_map.js') }}"></script>
+  <script src="{{ url_for('static', filename='pwa_install.js') }}" defer></script>
 </body>
 </html>

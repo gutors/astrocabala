@@ -5,7 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#183e33">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="AstroCabala">
 <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+<link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='icons/apple-touch-icon.png') }}">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="{{ url_for('static', filename='pwa_install.css') }}">
 <title>Entrar · AstroCabala</title>
 <style>
 :root {
@@ -153,6 +160,19 @@ body {
 .provider.cloudflare:hover {
   background: #e1ebe5;
 }
+.provider.local {
+  background: var(--accent);
+  color: #ffffff;
+  border: 1px solid var(--accent);
+  cursor: pointer;
+}
+.provider.local:hover {
+  background: var(--deep);
+  border-color: var(--deep);
+}
+.provider-form {
+  margin: 0;
+}
 .provider:focus-visible {
   outline: 3px solid var(--gold);
   outline-offset: 2px;
@@ -213,6 +233,32 @@ body {
   .provider {
     transition: none;
   }
+}
+.login-install-btn {
+  margin-top: 16px;
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: #f4f8f5;
+  color: var(--deep);
+  font: 600 14px/1.2 system-ui, sans-serif;
+  cursor: pointer;
+}
+.login-install-btn:hover {
+  background: #e7f0eb;
+  border-color: #9bafa6;
+}
+.login-install-btn:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+.login-install-btn[hidden] {
+  display: none;
 }
 </style>
 </head>
@@ -278,14 +324,41 @@ body {
         </a>
         {% endif %}
 
-        {% if not google_enabled and not cloudflare_enabled %}
+        {% if local_dev_enabled %}
+        <form class="provider-form" method="post" action="{{ url_for('auth.local_login') }}">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <button type="submit" class="provider local">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+              <circle cx="12" cy="7" r="4"/>
+            </svg>
+            Entrar como Astrólogo local
+          </button>
+        </form>
+        {% endif %}
+
+        {% if not google_enabled and not cloudflare_enabled and not local_dev_enabled %}
         <p class="empty">Nenhuma forma de login está configurada neste servidor. Avise o administrador.</p>
         {% endif %}
       </div>
 
       <p class="footnote">Recebeu um link da sua astrocartografia? Ele abre direto, sem login.</p>
+      <button
+        type="button"
+        class="login-install-btn"
+        data-pwa-install-trigger
+        data-pwa-install-context="portal"
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+          <polyline points="7 10 12 15 17 10"></polyline>
+          <line x1="12" y1="15" x2="12" y2="3"></line>
+        </svg>
+        <span>Instalar aplicativo no celular</span>
+      </button>
     </div>
   </section>
 </main>
+<script src="{{ url_for('static', filename='pwa_install.js') }}" defer></script>
 </body>
 </html>

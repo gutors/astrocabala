@@ -80,6 +80,13 @@ summary:focus-visible {
   color: #cbe0d6;
 }
 
+.client-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
 .client-header-btn {
   display: inline-flex;
   align-items: center;
@@ -95,6 +102,20 @@ summary:focus-visible {
 
 .client-header-btn:hover {
   background: rgba(255, 255, 255, 0.2);
+}
+
+.client-header-btn.is-install {
+  border-color: rgba(224, 186, 104, 0.6);
+  background: rgba(224, 186, 104, 0.16);
+  color: #fff6df;
+}
+
+.client-header-btn.is-install:hover {
+  background: rgba(224, 186, 104, 0.26);
+}
+
+.client-header-btn[hidden] {
+  display: none;
 }
 
 .client-main {
