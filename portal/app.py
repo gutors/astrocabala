@@ -710,9 +710,41 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
 
     @app.get('/admin/atendimentos')
     def admin_appointments():
+        appointments = store.list_all_appointments_with_owner()
+        current_user_id = g.user['id']
+        own_count = 0
+        unassigned_count = 0
+        astrologers_by_id = {}
+
+        for item in appointments:
+            owner = item['owner']
+            if owner is None:
+                unassigned_count += 1
+                continue
+            owner_id = owner['id']
+            if owner_id == current_user_id:
+                own_count += 1
+                continue
+            if owner_id not in astrologers_by_id:
+                astrologers_by_id[owner_id] = {
+                    'id': owner_id,
+                    'label': owner['name'] or owner['email'],
+                    'email': owner['email'],
+                    'count': 0,
+                }
+            astrologers_by_id[owner_id]['count'] += 1
+
+        other_astrologers = sorted(
+            astrologers_by_id.values(),
+            key=lambda entry: entry['label'].casefold(),
+        )
+
         return render_template(
             'admin_appointments.html',
-            appointments=store.list_all_appointments_with_owner(),
+            appointments=appointments,
+            own_count=own_count,
+            other_astrologers=other_astrologers,
+            unassigned_count=unassigned_count,
         )
 
     @app.get('/admin/usuarios')

@@ -202,6 +202,41 @@ class ProductionAuthTests(unittest.TestCase):
         self.assertEqual(self.get(astro_client, '/admin/usuarios').status_code, 403)
         self.assertEqual(self.get(astro_client, '/admin/atendimentos').status_code, 403)
 
+    def test_admin_appointments_renders_astrologer_filter_search_and_sort(self):
+        client = self.make_client()
+        store = Storage(self.root / 'atendimentos.sqlite')
+        store.create_user(ASTRO_EMAIL, 'Astro', 'astrologer')
+        self.seed_appointment(ADMIN_EMAIL)
+        self.seed_appointment(ASTRO_EMAIL)
+        admin = store.get_user_by_email(ADMIN_EMAIL)
+        astro = store.get_user_by_email(ASTRO_EMAIL)
+        detailed_id = store.create_appointment(
+            {
+                'name': 'Maria Silva',
+                'birth_label': '12/05/1990, 14h30',
+                'location_label': 'São Paulo, SP, Brasil',
+            },
+            owner_user_id=admin['id'],
+        )
+        store.save_chart(detailed_id, {'points': {}})
+
+        self.login(client, ADMIN_EMAIL)
+        overview = self.get(client, '/admin/atendimentos')
+        self.assertEqual(overview.status_code, 200)
+        html = overview.data.decode('utf-8')
+        self.assertIn('id="astrologer-filter"', html)
+        self.assertIn('id="appointment-search"', html)
+        self.assertIn('id="appointment-sort"', html)
+        self.assertIn(f'data-astrologer-chip="owner:{admin["id"]}"', html)
+        self.assertIn(f'value="owner:{astro["id"]}"', html)
+        self.assertIn('Meus (2)', html)
+        self.assertIn('Astro (1)', html)
+        self.assertIn(f'data-name="Pessoa de {ADMIN_EMAIL}"', html)
+        self.assertIn(f'data-name="Pessoa de {ASTRO_EMAIL}"', html)
+        self.assertIn('12/05/1990, 14h30 · São Paulo, SP, Brasil', html)
+        self.assertIn('class="appointment-details"', html)
+        self.assertIn('Abrir mapa', html)
+
     def test_admin_registers_and_deactivates_users(self):
         client = self.make_client()
         self.login(client, ADMIN_EMAIL)

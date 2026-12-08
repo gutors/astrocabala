@@ -311,6 +311,15 @@ header.site:has(.header-actions) .user-menu-divider {
 .user-menu .user-menu-install:hover {
   background: rgba(224, 186, 104, 0.24);
 }
+.layout > *,
+.panel {
+  min-width: 0;
+}
+.table-scroll {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
 table.data {
   width: 100%;
   border-collapse: collapse;
@@ -321,6 +330,7 @@ table.data td {
   padding: 10px 8px;
   border-bottom: 1px solid var(--line);
   vertical-align: top;
+  overflow-wrap: anywhere;
 }
 table.data th {
   font-size: 13px;
@@ -342,6 +352,7 @@ table.data th {
 }
 .admin-nav {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin: 0 0 24px;
 }
@@ -392,6 +403,60 @@ table.data th {
   }
   .mobile-menu-trigger {
     display: inline-flex;
+  }
+  main {
+    padding: 20px 16px 64px;
+  }
+  .layout,
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .panel {
+    padding: 18px 16px;
+  }
+  .table-scroll {
+    overflow-x: visible;
+  }
+  table.data,
+  table.data tbody,
+  table.data tr,
+  table.data td {
+    display: block;
+    width: 100%;
+  }
+  table.data thead {
+    display: none;
+  }
+  table.data tr {
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  table.data tr:first-child {
+    padding-top: 4px;
+  }
+  table.data tr:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+  table.data td {
+    padding: 4px 0;
+    border-bottom: 0;
+  }
+  table.data td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    margin-bottom: 2px;
+  }
+  table.data td.table-cell-empty {
+    display: none;
+  }
+  table.data td form {
+    margin-top: 4px;
   }
 }
 @media (max-width: 360px) {

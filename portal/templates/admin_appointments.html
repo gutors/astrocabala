@@ -1,4 +1,238 @@
 {% extends 'base.html' %}{% block body %}
+<style>
+.admin-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0 0 14px;
+}
+.admin-filter-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.filter-chips {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+.filter-chip {
+  background: #e4ece7;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 7px 12px;
+  font: 600 13px/1.2 system-ui, sans-serif;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.filter-chip:hover {
+  background: #d6e4dc;
+}
+.filter-chip[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: white;
+}
+.admin-filter-row select {
+  margin-top: 0;
+  width: auto;
+  flex: 1 1 200px;
+  min-width: 0;
+  padding: 8px 10px;
+  font-size: 14px;
+}
+.admin-search-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.admin-search-row input[type="search"] {
+  margin-top: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 8px 12px;
+  font-size: 14px;
+}
+.admin-search-row select {
+  margin-top: 0;
+  width: auto;
+  flex: 0 0 auto;
+  padding: 8px 10px;
+  font-size: 14px;
+}
+.admin-results-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.admin-clear-btn {
+  background: transparent;
+  color: var(--accent);
+  border: 0;
+  padding: 2px 4px;
+  font: 600 13px/1.2 system-ui, sans-serif;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.admin-clear-btn[hidden] {
+  display: none;
+}
+.appointment-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+.appointment-row {
+  border-bottom: 1px solid var(--line);
+}
+.appointment-row[hidden] {
+  display: none;
+}
+.appointment-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 4px;
+}
+.appointment-main:hover {
+  background: rgba(36, 92, 74, 0.05);
+}
+.appointment-name {
+  flex: 1 1 0;
+  min-width: 0;
+  font-weight: 600;
+  color: var(--accent);
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+a.appointment-name:hover {
+  text-decoration: underline;
+}
+.appointment-name-btn {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  font: 600 16px/1.5 system-ui, sans-serif;
+  color: var(--ink);
+  cursor: default;
+}
+.appointment-birth {
+  flex: 0 1 48%;
+  max-width: 48%;
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.appointment-owner {
+  flex: 0 0 auto;
+  max-width: 190px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.appointment-chevron {
+  display: none;
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1;
+  transition: transform 0.16s ease;
+}
+.appointment-details {
+  display: none;
+}
+@media (max-width: 700px) {
+  .admin-filter-row select {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+  .admin-search-row {
+    gap: 6px;
+  }
+  .admin-search-row select {
+    max-width: 132px;
+    padding: 8px 6px;
+    font-size: 13px;
+  }
+  .appointment-main {
+    gap: 8px;
+    padding: 9px 2px;
+    cursor: pointer;
+  }
+  .appointment-name-btn {
+    cursor: pointer;
+  }
+  .appointment-birth {
+    display: none;
+  }
+  .appointment-owner {
+    max-width: 104px;
+    font-size: 11px;
+    padding: 2px 7px;
+  }
+  .appointment-chevron {
+    display: inline-block;
+  }
+  .appointment-row.is-expanded .appointment-chevron {
+    transform: rotate(180deg);
+  }
+  .appointment-details {
+    display: block;
+    padding: 10px 12px 12px;
+    margin: 0 0 8px;
+    background: #f5f9f6;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+  }
+  .appointment-details[hidden] {
+    display: none;
+  }
+  .appointment-meta {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 14px;
+  }
+  .appointment-meta div {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .appointment-meta dt {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+  }
+  .appointment-meta dd {
+    margin: 0;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+  .appointment-open-btn {
+    margin-top: 10px;
+    padding: 8px 14px;
+    font-size: 14px;
+  }
+}
+</style>
+
 <h1>Administração</h1>
 <p class="lead">Área separada para acompanhar todos os astrólogos do portal.</p>
 
@@ -10,36 +244,305 @@
 <section class="panel">
   <h2>Todos os atendimentos</h2>
   {% if appointments %}
-  <table class="data">
-    <thead>
-      <tr>
-        <th scope="col">Pessoa</th>
-        <th scope="col">Nascimento</th>
-        <th scope="col">Astrólogo</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for item in appointments %}
-      <tr>
-        <td>
-          {% if item.latest_chart_id %}
-          <a href="/mapas/{{ item.latest_chart_id }}">{{ item.data.name }}</a>
-          {% else %}
+  <div class="admin-toolbar">
+    <div class="admin-filter-row">
+      <div class="filter-chips" role="group" aria-label="Filtro rápido de astrólogo">
+        <button
+          type="button"
+          class="filter-chip"
+          data-astrologer-chip="all"
+          aria-pressed="true"
+        >
+          Todos ({{ appointments | length }})
+        </button>
+        <button
+          type="button"
+          class="filter-chip"
+          data-astrologer-chip="owner:{{ current_user.id }}"
+          aria-pressed="false"
+        >
+          Meus ({{ own_count }})
+        </button>
+      </div>
+      <select id="astrologer-filter" aria-label="Escolher astrólogo">
+        <option value="all">Todos os astrólogos ({{ appointments | length }})</option>
+        <option value="owner:{{ current_user.id }}">
+          Meus — {{ current_user.name or current_user.email }} ({{ own_count }})
+        </option>
+        {% for astro in other_astrologers %}
+        <option value="owner:{{ astro.id }}">
+          {{ astro.label }} ({{ astro.count }})
+        </option>
+        {% endfor %}
+        {% if unassigned_count %}
+        <option value="none">Sem responsável ({{ unassigned_count }})</option>
+        {% endif %}
+      </select>
+    </div>
+
+    <div class="admin-search-row">
+      <input
+        type="search"
+        id="appointment-search"
+        placeholder="Buscar por nome..."
+        aria-label="Buscar atendimento por nome"
+        autocomplete="off"
+      >
+      <select id="appointment-sort" aria-label="Ordenar atendimentos">
+        <option value="recent">Recentes</option>
+        <option value="name-asc">Nome (A–Z)</option>
+        <option value="name-desc">Nome (Z–A)</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="admin-results-bar">
+    <span id="appointment-count" aria-live="polite">
+      {{ appointments | length }} {{ 'atendimento' if appointments | length == 1 else 'atendimentos' }}
+    </span>
+    <button type="button" class="admin-clear-btn" id="appointment-clear" hidden>
+      Limpar filtros
+    </button>
+  </div>
+
+  <ul class="appointment-list" id="appointment-list">
+    {% for item in appointments %}
+    {% set owner_key = 'owner:' ~ item.owner.id if item.owner else 'none' %}
+    {% set owner_label = (item.owner.name or item.owner.email) if item.owner else 'Sem responsável' %}
+    {% if item.data.birth_label and item.data.location_label %}
+      {% set birth_summary = item.data.birth_label ~ ' · ' ~ item.data.location_label %}
+    {% else %}
+      {% set birth_summary = item.data.birth_label or item.data.location_label or '' %}
+    {% endif %}
+    <li
+      class="appointment-row"
+      data-index="{{ loop.index0 }}"
+      data-owner="{{ owner_key }}"
+      data-name="{{ item.data.name }}"
+      title="{{ item.data.name }}{% if birth_summary %} · {{ birth_summary }}{% endif %} · {{ owner_label }}"
+    >
+      <div class="appointment-main">
+        {% if item.latest_chart_id %}
+        <a
+          class="appointment-name"
+          href="/mapas/{{ item.latest_chart_id }}"
+          aria-expanded="false"
+        >
           {{ item.data.name }}
+        </a>
+        {% else %}
+        <button
+          type="button"
+          class="appointment-name appointment-name-btn"
+          aria-expanded="false"
+        >
+          {{ item.data.name }}
+        </button>
+        {% endif %}
+
+        {% if birth_summary %}
+        <span class="appointment-birth">{{ birth_summary }}</span>
+        {% endif %}
+
+        {% if item.owner %}
+        <span class="tag appointment-owner">{{ owner_label }}</span>
+        {% else %}
+        <span class="tag off appointment-owner">Sem responsável</span>
+        {% endif %}
+
+        <span class="appointment-chevron" aria-hidden="true">▾</span>
+      </div>
+
+      <div class="appointment-details" hidden>
+        <dl class="appointment-meta">
+          {% if item.data.birth_label %}
+          <div>
+            <dt>Nascimento</dt>
+            <dd>{{ item.data.birth_label }}</dd>
+          </div>
           {% endif %}
-        </td>
-        <td class="muted">{{ item.data.birth_label }}</td>
-        <td>
-          {% if item.owner %}
-          {{ item.owner.name or item.owner.email }}
-          {% else %}
-          <span class="tag off">Sem responsável</span>
+          {% if item.data.location_label %}
+          <div>
+            <dt>Local</dt>
+            <dd>{{ item.data.location_label }}</dd>
+          </div>
           {% endif %}
-        </td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+          <div>
+            <dt>Astrólogo</dt>
+            <dd>{{ owner_label }}</dd>
+          </div>
+        </dl>
+        {% if item.latest_chart_id %}
+        <a class="button appointment-open-btn" href="/mapas/{{ item.latest_chart_id }}">
+          Abrir mapa
+        </a>
+        {% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+
+  <p class="hint" id="appointment-empty" hidden>
+    Nenhum atendimento encontrado com esse filtro.
+  </p>
+
+  <script>
+  (function () {
+    var list = document.getElementById('appointment-list');
+    var select = document.getElementById('astrologer-filter');
+    var search = document.getElementById('appointment-search');
+    var sort = document.getElementById('appointment-sort');
+    var countEl = document.getElementById('appointment-count');
+    var clearBtn = document.getElementById('appointment-clear');
+    var emptyEl = document.getElementById('appointment-empty');
+    var mobileMedia = window.matchMedia('(max-width: 700px)');
+    var chips = Array.prototype.slice.call(
+      document.querySelectorAll('[data-astrologer-chip]')
+    );
+
+    if (!list || !select || !search || !sort) {
+      return;
+    }
+
+    var rows = Array.prototype.slice.call(
+      list.querySelectorAll('.appointment-row')
+    );
+    var total = rows.length;
+
+    function normalizeText(value) {
+      return (value || '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .trim();
+    }
+
+    var items = rows.map(function (row) {
+      return {
+        row: row,
+        index: Number(row.getAttribute('data-index') || 0),
+        owner: row.getAttribute('data-owner') || 'none',
+        name: row.getAttribute('data-name') || '',
+        searchName: normalizeText(row.getAttribute('data-name') || '')
+      };
+    });
+
+    function toggleRow(row) {
+      var details = row.querySelector('.appointment-details');
+      var trigger = row.querySelector('.appointment-name');
+      if (!details) {
+        return;
+      }
+      var expanded = row.classList.toggle('is-expanded');
+      details.hidden = !expanded;
+      if (trigger) {
+        trigger.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+      }
+    }
+
+    rows.forEach(function (row) {
+      var main = row.querySelector('.appointment-main');
+      if (!main) {
+        return;
+      }
+      main.addEventListener('click', function (event) {
+        if (!mobileMedia.matches) {
+          return;
+        }
+        event.preventDefault();
+        toggleRow(row);
+      });
+    });
+
+    function syncChips(ownerValue) {
+      chips.forEach(function (chip) {
+        var active = chip.getAttribute('data-astrologer-chip') === ownerValue;
+        chip.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+    }
+
+    function applySort(mode) {
+      var sorted = items.slice();
+      if (mode === 'name-asc') {
+        sorted.sort(function (a, b) {
+          return a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' });
+        });
+      } else if (mode === 'name-desc') {
+        sorted.sort(function (a, b) {
+          return b.name.localeCompare(a.name, 'pt-BR', { sensitivity: 'base' });
+        });
+      } else {
+        sorted.sort(function (a, b) {
+          return a.index - b.index;
+        });
+      }
+
+      var fragment = document.createDocumentFragment();
+      sorted.forEach(function (item) {
+        fragment.appendChild(item.row);
+      });
+      list.appendChild(fragment);
+    }
+
+    function applyFilters() {
+      var ownerValue = select.value;
+      var query = normalizeText(search.value);
+      var visible = 0;
+
+      syncChips(ownerValue);
+
+      items.forEach(function (item) {
+        var matchesOwner = ownerValue === 'all' || item.owner === ownerValue;
+        var matchesQuery = !query || item.searchName.indexOf(query) !== -1;
+        var show = matchesOwner && matchesQuery;
+        item.row.hidden = !show;
+        if (show) {
+          visible += 1;
+        }
+      });
+
+      var filtered = ownerValue !== 'all' || query !== '';
+      if (countEl) {
+        if (filtered) {
+          countEl.textContent = 'Mostrando ' + visible + ' de ' + total;
+        } else {
+          countEl.textContent =
+            total + (total === 1 ? ' atendimento' : ' atendimentos');
+        }
+      }
+
+      if (clearBtn) {
+        clearBtn.hidden = !filtered;
+      }
+      if (emptyEl) {
+        emptyEl.hidden = visible > 0;
+      }
+      list.hidden = visible === 0;
+    }
+
+    chips.forEach(function (chip) {
+      chip.addEventListener('click', function () {
+        select.value = chip.getAttribute('data-astrologer-chip');
+        applyFilters();
+      });
+    });
+
+    select.addEventListener('change', applyFilters);
+    search.addEventListener('input', applyFilters);
+    sort.addEventListener('change', function () {
+      applySort(sort.value);
+    });
+
+    if (clearBtn) {
+      clearBtn.addEventListener('click', function () {
+        select.value = 'all';
+        search.value = '';
+        applyFilters();
+        search.focus();
+      });
+    }
+  })();
+  </script>
   {% else %}
   <p class="hint">Nenhum atendimento cadastrado ainda.</p>
   {% endif %}
