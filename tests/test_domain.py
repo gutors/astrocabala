@@ -5,10 +5,12 @@ from portal.civil_time import utc_candidates
 from portal.domain import (
     SIGNS,
     WEIGHTS,
+    default_aspect_comment,
     default_elements_notes,
     default_point_comment,
     element_analysis,
     element_score,
+    normalize_questions,
     sign_for_longitude,
     tikun_for_sign,
 )
@@ -94,6 +96,76 @@ class DomainTests(unittest.TestCase):
         self.assertIn("sente vivo", default_point_comment("sun", "sagittarius", gender="male"))
         self.assertIn("sente segura", default_point_comment("moon", "capricorn", gender="female"))
         self.assertIn("sente seguro", default_point_comment("moon", "capricorn", gender="male"))
+
+    def test_default_point_comment_covers_all_planets_and_points_for_all_signs(self):
+        all_points = (
+            "ascendant",
+            "sun",
+            "moon",
+            "mercury",
+            "venus",
+            "mars",
+            "jupiter",
+            "saturn",
+            "uranus",
+            "neptune",
+            "pluto",
+            "north_node",
+            "south_node",
+            "midheaven",
+        )
+        for key in all_points:
+            for sign in SIGNS:
+                for gender in ("female", "male"):
+                    text = default_point_comment(key, sign, gender=gender)
+                    self.assertTrue(len(text) > 40, (key, sign, gender))
+                    self.assertNotIn("{", text)
+                    self.assertNotIn("}", text)
+
+    def test_default_aspect_comment_covers_all_pairs_and_aspect_types(self):
+        aspect_points = (
+            "sun",
+            "moon",
+            "mercury",
+            "venus",
+            "mars",
+            "jupiter",
+            "saturn",
+            "uranus",
+            "neptune",
+            "pluto",
+            "north_node",
+            "south_node",
+        )
+        aspect_types = ("conjunction", "sextile", "square", "trine", "opposition")
+        for idx, first in enumerate(aspect_points):
+            for second in aspect_points[idx + 1:]:
+                if {first, second} == {"north_node", "south_node"}:
+                    continue
+                for aspect_type in aspect_types:
+                    text = default_aspect_comment(first, second, aspect_type, gender="female")
+                    self.assertTrue(len(text) > 60, (first, second, aspect_type))
+                    self.assertNotIn("{", text)
+                    self.assertNotIn("}", text)
+                    reversed_text = default_aspect_comment(second, first, aspect_type, gender="male")
+                    self.assertTrue(len(reversed_text) > 60, (second, first, aspect_type))
+                    self.assertNotIn("{", reversed_text)
+
+    def test_normalize_questions_handles_single_multiple_and_cap(self):
+        self.assertEqual(
+            normalize_questions({"question": "Q1", "answer": "A1"}),
+            [{"question": "Q1", "answer": "A1"}],
+        )
+        many = {
+            "questions": [
+                {"question": "Q1", "answer": "A1"},
+                {"question": "Q2", "answer": "A2"},
+                {"question": "Q3", "answer": "A3"},
+                {"question": "Q4", "answer": "A4"},
+            ],
+        }
+        self.assertEqual(len(normalize_questions(many)), 3)
+        self.assertEqual(normalize_questions(many)[2]["question"], "Q3")
 
 
 if __name__ == "__main__":

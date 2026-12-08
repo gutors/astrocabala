@@ -64,14 +64,17 @@ from portal.astrocartography_methodology import (
     profile_for_line,
     serialize_goals_for_client,
 )
-from ephemvis.wheel import PLANET_GLYPHS
+from ephemvis.wheel import PLANET_GLYPHS, font_face_css
 from portal.astrocartography_pdf import export_astrocartography_pdf, render_astrocartography_pdf
 from portal.astrocartography_svg import ANGLE_STYLES, BODY_COLORS, load_map_data
 from portal.civil_time import pinned_zone, utc_candidates
 from portal.domain import (
+    MAX_AUTHORIAL_QUESTIONS,
+    default_aspect_comment,
     default_elements_notes,
     default_point_comment,
     element_analysis,
+    normalize_questions,
     sign_for_longitude,
     tikun_for_sign,
 )
@@ -87,6 +90,7 @@ from portal.report import LEVEL_LABELS, POINT_LABELS
 from portal.service import calculate_exact, calculate_range
 from portal.storage import USER_ROLES, RevisionConflict, Storage
 from portal.natal import EphemerisError
+from portal.wheel import wheel_svg
 
 
 def _pdf_filename(name, suffix, fallback_id):
@@ -110,6 +114,122 @@ def available_blocks(chart):
         label = f"{names[aspect['first']]} · {aspects[aspect['type']]} · {names[aspect['second']]}"
         result.append((f'aspect_{index}', label))
     return result
+
+
+def _house_for_longitude(longitude, cusps):
+    if not cusps or len(cusps) != 12:
+        return None
+    lon = longitude % 360
+    for index in range(12):
+        start = cusps[index] % 360
+        end = cusps[(index + 1) % 12] % 360
+        if start < end:
+            if start <= lon < end:
+                return index + 1
+        elif lon >= start or lon < end:
+            return index + 1
+    return 1
+
+
+def _build_mandala_context(chart, sign_names):
+    points = chart.get('points') or {}
+    cusps = chart.get('houses') or []
+    uncertain = bool(chart.get('uncertainty'))
+
+    def format_longitude(longitude):
+        longitude %= 360
+        minutes = min(1799, int((longitude % 30) * 60 + 0.5))
+        return f"{sign_names[sign_for_longitude(longitude)]} {minutes // 60}°{minutes % 60:02d}′"
+
+    point_meta = {}
+    mandala_positions = []
+    for key, glyph_key, label in POINT_LABELS:
+        value = points.get(key)
+        if not value:
+            continue
+        is_axis = glyph_key is None
+        symbol = PLANET_GLYPHS[glyph_key] if glyph_key else ('AC' if key == 'ascendant' else 'MC')
+        if value['longitude'] is None:
+            sign_text = (
+                format_longitude(value['range']['minimum'])
+                + ' – '
+                + format_longitude(value['range']['maximum'])
+            )
+            house = None
+            is_retro = False
+        else:
+            sign_text = format_longitude(value['longitude'])
+            if key == 'ascendant':
+                house = 1 if cusps else None
+            elif key == 'midheaven':
+                house = 10 if cusps else None
+            else:
+                house = _house_for_longitude(value['longitude'], cusps)
+            is_retro = bool(value.get('retrograde'))
+        item = {
+            'key': key,
+            'symbol': symbol,
+            'is_axis': is_axis,
+            'label': label,
+            'sign_text': sign_text,
+            'house': house,
+            'retrograde': is_retro,
+        }
+        mandala_positions.append(item)
+        point_meta[key] = item
+
+    aspect_meta = {
+        'conjunction': ('☌', 'Conjunção', 'neutral'),
+        'opposition': ('☍', 'Oposição', 'tense'),
+        'square': ('□', 'Quadratura', 'tense'),
+        'trine': ('△', 'Trígono', 'harmonic'),
+        'sextile': ('⚹', 'Sêxtil', 'harmonic'),
+    }
+    mandala_aspects = []
+    for aspect in chart.get('aspects') or []:
+        first = point_meta.get(aspect['first'])
+        second = point_meta.get(aspect['second'])
+        if not first or not second:
+            continue
+        glyph, type_label, nature = aspect_meta.get(aspect['type'], ('•', aspect['type'], 'neutral'))
+        mandala_aspects.append({
+            'first_key': first['key'],
+            'second_key': second['key'],
+            'first_symbol': first['symbol'],
+            'second_symbol': second['symbol'],
+            'first_label': first['label'],
+            'second_label': second['label'],
+            'first_retro': first['retrograde'],
+            'second_retro': second['retrograde'],
+            'type': aspect['type'],
+            'glyph': glyph,
+            'type_label': type_label,
+            'nature': nature,
+            'orb': round(float(aspect['orb']), 1),
+        })
+
+    north = points.get('north_node')
+    south = points.get('south_node')
+    if north and south and north.get('sign') and south.get('sign'):
+        tikun_label = f"{sign_names[north['sign']]} / {sign_names[south['sign']]}"
+    else:
+        tikun_label = 'Pendente'
+
+    settings_label = (
+        'Zodíaco tropical · Nodo Norte verdadeiro'
+        if chart.get('uncertainty') == 'unknown'
+        else 'Zodíaco tropical · Casas Placidus · Nodo Norte verdadeiro'
+    )
+
+    return {
+        'svg': wheel_svg(chart),
+        'font_css': font_face_css(),
+        'positions': mandala_positions,
+        'aspects': mandala_aspects,
+        'tikun_label': tikun_label,
+        'settings_label': settings_label,
+        'uncertain': uncertain,
+    }
 
 
 def _build_edit_context(store, chart_id, *, error=None):
@@ -160,6 +280,25 @@ def _build_edit_context(store, chart_id, *, error=None):
         for key in ('ascendant', 'sun', 'moon')
         if chart['points'].get(key) and chart['points'][key].get('sign')
     }
+    default_extra_comments = {
+        key: default_point_comment(key, chart['points'][key]['sign'], gender=gender)
+        for key, _, _ in POINT_LABELS
+        if key not in ('ascendant', 'sun', 'moon')
+        and chart['points'].get(key)
+        and chart['points'][key].get('sign')
+    }
+    default_aspect_comments = {}
+    for index, aspect in enumerate(chart.get('aspects', [])):
+        if {aspect['first'], aspect['second']} == {'north_node', 'south_node'}:
+            continue
+        text = default_aspect_comment(
+            aspect['first'],
+            aspect['second'],
+            aspect['type'],
+            gender=gender,
+        )
+        if text:
+            default_aspect_comments[f'aspect_{index}'] = text
     if data is None:
         data = {
             'elements': default_elements,
@@ -171,16 +310,24 @@ def _build_edit_context(store, chart_id, *, error=None):
             'tikun': '',
             'question': appointment['question'],
             'answer': '',
+            'questions': [
+                {'question': appointment['question'], 'answer': ''},
+            ],
         }
     elif 'elements' not in data:
         data['elements'] = default_elements
+    questions = normalize_questions(data)
     return {
         'chart': chart,
         'chart_id': chart_id,
         'appointment': appointment,
         'revision': data,
+        'questions': questions,
+        'max_questions': MAX_AUTHORIAL_QUESTIONS,
         'default_elements': default_elements,
         'default_comments': default_comments,
+        'default_extra_comments': default_extra_comments,
+        'default_aspect_comments': default_aspect_comments,
         'version': latest['number'] if latest else 0,
         'points': available_blocks(chart),
         'positions': positions,
@@ -189,6 +336,7 @@ def _build_edit_context(store, chart_id, *, error=None):
         'level_labels': LEVEL_LABELS,
         'pending_labels': pending_labels,
         'exports': store.list_exports(saved['appointment_id']),
+        'mandala': _build_mandala_context(chart, sign_names),
         'error': error,
     }
 
@@ -949,12 +1097,27 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             selected = request.form.getlist('points')
             if any(key not in available for key in selected):
                 abort(400)
+            qa_items = [
+                {
+                    'question': request.form.get('question', ''),
+                    'answer': request.form.get('answer', ''),
+                },
+            ]
+            for idx in range(2, MAX_AUTHORIAL_QUESTIONS + 1):
+                q_val = request.form.get(f'question_{idx}', '')
+                a_val = request.form.get(f'answer_{idx}', '')
+                if q_val.strip() or a_val.strip():
+                    qa_items.append({
+                        'question': q_val,
+                        'answer': a_val,
+                    })
             data = {
                 'elements': request.form.get('elements', ''),
                 'comments': [{'title': available[key], 'text': request.form.get('comment_' + key, '')} for key in selected],
                 'tikun': request.form.get('tikun', ''),
-                'question': request.form.get('question', ''),
-                'answer': request.form.get('answer', ''),
+                'question': qa_items[0]['question'],
+                'answer': qa_items[0]['answer'],
+                'questions': qa_items,
             }
             revision_id, _ = store.save_revision(chart_id, data, int(request.form['version']))
             _, document = render_revision(saved['data'], appointment, data)

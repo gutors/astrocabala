@@ -1,0 +1,431 @@
+{
+  "version": "1.0",
+  "description": "Interpretações padrão acessíveis para todos os aspectos astrológicos entre planetas e nodos lunares, com flexão de gênero ({fem|masc}).",
+  "point_names": {
+    "sun": "Sol",
+    "moon": "Lua",
+    "mercury": "Mercúrio",
+    "venus": "Vênus",
+    "mars": "Marte",
+    "jupiter": "Júpiter",
+    "saturn": "Saturno",
+    "uranus": "Urano",
+    "neptune": "Netuno",
+    "pluto": "Plutão",
+    "north_node": "Nodo Norte",
+    "south_node": "Nodo Sul"
+  },
+  "aspect_labels": {
+    "conjunction": "Conjunção",
+    "sextile": "Sextil",
+    "square": "Quadratura",
+    "trine": "Trígono",
+    "opposition": "Oposição"
+  },
+  "aspect_openers": {
+    "conjunction": "{first} em conjunção com {second} une e intensifica essas duas forças no seu mapa: {fusion}",
+    "trine": "{first} em trígono com {second} cria um fluxo natural e harmonioso entre essas energias: {harmony}",
+    "sextile": "{first} em sextil com {second} abre oportunidades criativas quando você coloca essas forças em movimento: {harmony}",
+    "square": "{first} em quadratura com {second} gera tensão criativa e aprendizado ativo entre esses dois lados: {tension}",
+    "opposition": "{first} em oposição a {second} pede equilíbrio consciente entre dois polos que se espelham na sua vida: {tension}"
+  },
+  "aspect_closers": {
+    "conjunction": "Com consciência, essa fusão se torna um traço marcante de potência e autenticidade. {advice}",
+    "trine": "É um talento fluido que rende ainda mais quando cultivado com intenção. {advice}",
+    "sextile": "Sempre que você toma iniciativa, esse aspecto responde com leveza e boas portas abertas. {advice}",
+    "square": "Quando acolhida sem pressa, essa fricção impulsiona amadurecimento e conquistas reais. {advice}",
+    "opposition": "O caminho está em integrar os dois lados em vez de oscilar entre extremos. {advice}"
+  },
+  "pairs": {
+    "sun__moon": {
+      "fusion": "sua identidade consciente e seu mundo emocional caminham juntos, trazendo foco, autenticidade e alinhamento entre o que você sente e o que busca realizar.",
+      "harmony": "vontade e emoção cooperam com facilidade, favorecendo equilíbrio interior, bem-estar nos vínculos e clareza sobre o que faz sentido para você.",
+      "tension": "pode haver um cabo de guerra entre o que você deseja conquistar no mundo e o que precisa emocionalmente para se sentir acolhid{a|o}.",
+      "advice": "Ouvir o coração antes de grandes escolhas fortalece sua inteireza."
+    },
+    "sun__mercury": {
+      "fusion": "mente e identidade operam em sintonia direta, dando força às suas ideias, expressão pessoal marcante e desejo de compreender tudo por si mesm{a|o}.",
+      "harmony": "sua comunicação expressa com clareza quem você é, facilitando aprendizados, trocas e decisões coerentes.",
+      "tension": "pensamento e orgulho pessoal podem entrar em atrito, gerando excesso de análise ou resistência a revisar pontos de vista.",
+      "advice": "Equilibrar convicção com escuta aberta amplia o alcance da sua voz."
+    },
+    "sun__venus": {
+      "fusion": "essência, afeto e senso estético se misturam, trazendo carisma natural, busca por harmonia e forte valorização dos relacionamentos e da beleza.",
+      "harmony": "há facilidade para criar conexões agradáveis, expressar gentileza e atrair boas parcerias.",
+      "tension": "pode surgir conflito entre afirmar sua individualidade e ceder demais para manter a paz ou agradar quem você ama.",
+      "advice": "Honrar seus valores próprios torna seus vínculos mais verdadeiros."
+    },
+    "sun__mars": {
+      "fusion": "vitalidade, coragem e força de ação se somam, impulsionando iniciativa direta, determinação e disposição para encarar desafios de frente.",
+      "harmony": "você canaliza energia com confiança e objetividade, transformando vontade em realizações concretas sem desgaste desnecessário.",
+      "tension": "o desejo de agir rápido pode gerar impaciência, disputas ou sensação de precisar provar sua força o tempo todo.",
+      "advice": "Direcionar o entusiasmo com estratégia transforma impulso em liderança madura."
+    },
+    "sun__jupiter": {
+      "fusion": "essência e expansão se amplificam, trazendo otimismo, generosidade, confiança na vida e sede de crescer além de limites pequenos.",
+      "harmony": "fé, visão ampla e vitalidade fluem juntas, favorecendo oportunidades, aprendizado e presença inspiradora.",
+      "tension": "o entusiasmo pode levar a exageros, promessas acima da conta ou dispersão por querer abraçar tudo ao mesmo tempo.",
+      "advice": "Aliar confiança com senso de medida consolida sua prosperidade."
+    },
+    "sun__saturn": {
+      "fusion": "identidade e senso de responsabilidade se unem, trazendo maturidade, integridade, foco e capacidade de construir realizações sólidas ao longo do tempo.",
+      "harmony": "disciplina e autoconfiança trabalham a favor uma da outra, sustentando projetos consistentes e credibilidade natural.",
+      "tension": "a autocobrança ou o medo de falhar podem pesar sobre a sua espontaneidade e adiar a expressão livre de quem você é.",
+      "advice": "Reconhecer cada avanço com gentileza fortalece sua autoridade interior."
+    },
+    "sun__uranus": {
+      "fusion": "essência e originalidade se fundem, despertando forte desejo de liberdade, autenticidade e caminhos próprios fora do convencional.",
+      "harmony": "inovação e criatividade fluem com naturalidade, permitindo renovar sua vida e inspirar mudanças positivas.",
+      "tension": "a busca por independência pode gerar inquietação, rupturas bruscas ou resistência a rotinas e compromissos estáveis.",
+      "advice": "Criar espaços de liberdade consciente evita quebrar o que você valoriza."
+    },
+    "sun__neptune": {
+      "fusion": "identidade e sensibilidade espiritual se entrelaçam, trazendo empatia profunda, imaginação criativa e sintonia com causas ou artes inspiradoras.",
+      "harmony": "intuição e compaixão iluminam suas escolhas, favorecendo expressão artística, acolhimento e visão elevada.",
+      "tension": "dúvidas sobre direção pessoal, idealizações ou absorção do clima alheio podem embaçar sua clareza de propósito.",
+      "advice": "Cultivar limites simples e passos práticos ancora sua inspiração."
+    },
+    "sun__pluto": {
+      "fusion": "vitalidade e poder de transformação se intensificam, trazendo presença marcante, profundidade e grande capacidade de renascer diante de crises.",
+      "harmony": "força interior e foco se alinham, ajudando você a atravessar mudanças com lucidez e reconstruir caminhos com firmeza.",
+      "tension": "lutas de controle, intensidade excessiva ou resistência a soltar ciclos antigos podem gerar desgastes profundos.",
+      "advice": "Usar sua potência para transformar a si mesm{a|o} traz liberdade verdadeira."
+    },
+    "sun__north_node": {
+      "fusion": "sua identidade caminha muito próxima da sua missão evolutiva, destacando talentos pessoais que pedem expressão corajosa no mundo.",
+      "harmony": "ser quem você é naturalmente abre portas alinhadas ao seu crescimento e às pessoas certas para sua jornada.",
+      "tension": "pode haver momentos em que seus desejos imediatos parecem desalinhados com o próximo passo de amadurecimento da alma.",
+      "advice": "Alinhar autenticidade com propósito renova seu sentido de direção."
+    },
+    "sun__south_node": {
+      "fusion": "você carrega forte familiaridade com padrões antigos de identidade, o que traz talentos prontos mas pede cuidado para não repetir papéis superados.",
+      "harmony": "sua bagagem de experiências serve de apoio sereno para sustentar sua confiança no presente.",
+      "tension": "velhos hábitos de autoafirmação podem puxar você para a zona de conforto quando a vida pede renovação.",
+      "advice": "Aproveitar o que já domina como ponte para o novo libera sua vitalidade."
+    },
+    "moon__mercury": {
+      "fusion": "sentimento e pensamento caminham lado a lado, trazendo memória afetiva apurada e necessidade de conversar sobre o que se passa por dentro.",
+      "harmony": "razão e intuição se escutam bem, facilitando expressar emoções com clareza e compreender o ponto de vista alheio.",
+      "tension": "a mente pode tentar racionalizar o que pede acolhimento, ou as emoções podem nublar a objetividade nas conversas.",
+      "advice": "Dar nome ao que sente com calma une clareza mental e alívio emocional."
+    },
+    "moon__venus": {
+      "fusion": "acolhimento emocional e afeto se unem, trazendo doçura, senso estético, carinho genuíno e desejo de ambientes harmoniosos e seguros.",
+      "harmony": "há grande facilidade para nutrir vínculos afetuosos, cultivar beleza no dia a dia e transmitir conforto às pessoas.",
+      "tension": "pode surgir sensibilidade excessiva à rejeição ou tendência a confundir cuidado afetivo com agradar sem limites.",
+      "advice": "Cuidar das próprias necessidades afetivas torna suas trocas mais leves."
+    },
+    "moon__mars": {
+      "fusion": "emoções e impulsos de ação se somam, gerando intensidade afetiva, coragem protetora e reações rápidas diante do que importa.",
+      "harmony": "instinto e iniciativa cooperam bem, dando energia emocional para defender seus limites e agir com sinceridade.",
+      "tension": "irritabilidade, pressa emocional ou respostas defensivas podem surgir quando você se sente pressionad{a|o} ou vulnerável.",
+      "advice": "Respirar antes de reagir canaliza essa força em proteção e assertividade."
+    },
+    "moon__jupiter": {
+      "fusion": "mundo emocional e expansão se ampliam, trazendo coração generoso, otimismo afetivo, fé intuitiva e desejo de acolher em grande escala.",
+      "harmony": "confiança emocional e bom humor fluem juntos, favorecendo bem-estar, hospitalidade e recuperação rápida após desafios.",
+      "tension": "oscilações entre excesso de expectativa emocional e busca por conforto imediato podem pedir mais equilíbrio interno.",
+      "advice": "Cultivar gratidão no simples mantém sua abundância emocional estável."
+    },
+    "moon__saturn": {
+      "fusion": "sensibilidade e senso de dever se encontram, trazendo lealdade profunda, autocontrole emocional e grande capacidade de cuidar com responsabilidade.",
+      "harmony": "estabilidade e maturidade sustentam seus sentimentos, criando vínculos confiáveis e serenidade diante de desafios.",
+      "tension": "reserva afetiva, autocrítica emocional ou sensação de carregar responsabilidades demais podem endurecer o coração.",
+      "advice": "Permitir-se pedir colo e acolher sua vulnerabilidade traz alívio real."
+    },
+    "moon__uranus": {
+      "fusion": "emoções e necessidade de liberdade se misturam, trazendo intuição rápida, originalidade afetiva e busca por relações sem sufocamento.",
+      "harmony": "abertura emocional e criatividade fluem bem, facilitando adaptar-se a mudanças com leveza e frescor.",
+      "tension": "mudanças súbitas de humor ou impulso de se distanciar quando a intimidade aperta podem gerar instabilidade interna.",
+      "advice": "Criar rotinas flexíveis concilia autonomia com segurança emocional."
+    },
+    "moon__neptune": {
+      "fusion": "sensibilidade emocional e empatia espiritual se amplificam, trazendo imaginação fértil, compaixão profunda e forte captação do clima ao redor.",
+      "harmony": "intuição, arte e acolhimento caminham juntos, nutrindo sua alma com inspiração e doçura.",
+      "tension": "fronteiras emocionais muito porosas podem levar a absorver dores alheias ou criar expectativas idealizadas nos vínculos.",
+      "advice": "Pausas de silêncio e limites claros protegem sua paz interior."
+    },
+    "moon__pluto": {
+      "fusion": "sentimentos e profundidade psicológica se intensificam, trazendo percepção penetrante, lealdade absoluta e grande força de cura emocional.",
+      "harmony": "sua capacidade de regeneração afetiva permite atravessar perdas e mudanças com coragem e lucidez.",
+      "tension": "medo de abandono, ciúme ou necessidade de controle emocional podem gerar tempestades internas intensas.",
+      "advice": "Compartilhar sentimentos com confiança transforma intensidade em intimidade segura."
+    },
+    "moon__north_node": {
+      "fusion": "sua intuição e suas necessidades emocionais apontam diretamente para o caminho de evolução, trazendo sintonia natural com pessoas e ambientes certos.",
+      "harmony": "escutar seus instintos facilita escolhas alinhadas ao seu crescimento e ao pertencimento verdadeiro.",
+      "tension": "hábitos afetivos conhecidos podem hesitar diante das mudanças emocionais que seu crescimento pede.",
+      "advice": "Confiar na sensibilidade como bússola abre espaço para relações mais nutritivas."
+    },
+    "moon__south_node": {
+      "fusion": "há forte memória afetiva e apego a modos antigos de buscar segurança, trazendo acolhimento instintivo mas pedindo renovação emocional.",
+      "harmony": "sua vivência emocional passada oferece base madura e intuitiva para apoiar o presente.",
+      "tension": "padrões emocionais automáticos podem se repetir em momentos de cansaço ou insegurança.",
+      "advice": "Acolher o passado sem ficar pres{a|o} a ele renova sua liberdade afetiva."
+    },
+    "mercury__venus": {
+      "fusion": "palavra e sensibilidade estética se unem, trazendo comunicação gentil, persuasiva, diplomática e apreço por conversas agradáveis e arte.",
+      "harmony": "há facilidade natural para negociar, escrever com beleza e criar pontes harmoniosas pelo diálogo.",
+      "tension": "pode haver hesitação em dizer verdades difíceis por receio de quebrar o clima agradável.",
+      "advice": "Unir gentileza com clareza fortalece sua expressão."
+    },
+    "mercury__mars": {
+      "fusion": "mente ágil e energia de ação se fundem, trazendo raciocínio rápido, franqueza, poder de argumentação e facilidade para decidir e executar.",
+      "harmony": "pensamento estratégico e iniciativa trabalham juntos, acelerando projetos, estudos e soluções práticas.",
+      "tension": "impaciência mental, fala cortante ou discussões acaloradas podem surgir quando o ritmo dos outros parece lento.",
+      "advice": "Fazer uma pausa antes de responder transforma rapidez em precisão."
+    },
+    "mercury__jupiter": {
+      "fusion": "intelecto e visão ampla se somam, trazendo mente curiosa, otimismo comunicativo, gosto por ensinar, aprender e conectar grandes ideias.",
+      "harmony": "facilidade para sintetizar conhecimentos, planejar o futuro e comunicar com entusiasmo inspirador.",
+      "tension": "excesso de ideias simultâneas ou saltar detalhes importantes pode dispersar o foco dos projetos.",
+      "advice": "Revisar os passos práticos dá solidez às suas melhores ideias."
+    },
+    "mercury__saturn": {
+      "fusion": "pensamento e disciplina se unem, trazendo foco profundo, rigor lógico, responsabilidade na fala e talento para planejamento estruturado.",
+      "harmony": "organização mental e clareza sustentam estudos sérios, decisões maduras e comunicação confiável.",
+      "tension": "autocrítica mental, preocupação excessiva ou pessimismo podem travar a fluidez na hora de se expressar.",
+      "advice": "Trocar a cobrança por curiosidade paciente libera sua inteligência."
+    },
+    "mercury__uranus": {
+      "fusion": "mente e originalidade se eletrizam, trazendo insights súbitos, pensamento rápido, criatividade inventiva e olhar fora do padrão.",
+      "harmony": "facilidade para aprender novidades, resolver problemas de forma criativa e comunicar ideias modernas.",
+      "tension": "mente acelerada demais, inquietação ou dificuldade de sustentar rotinas lineares podem gerar cansaço mental.",
+      "advice": "Anotar insights e descansar a mente preserva sua clareza."
+    },
+    "mercury__neptune": {
+      "fusion": "raciocínio e imaginação se misturam, trazendo pensamento simbólico, comunicação poética, sensibilidade artística e forte intuição.",
+      "harmony": "criatividade e empatia enriquecem sua fala, facilitando compreender sutilezas e inspirar pessoas.",
+      "tension": "distração, mal-entendidos ou dificuldade de separar intuição de suposição podem gerar confusão prática.",
+      "advice": "Confirmar acordos com clareza protege sua imaginação fértil."
+    },
+    "mercury__pluto": {
+      "fusion": "mente e profundidade investigativa se unem, trazendo olhar penetrante, foco intenso, poder de persuasão e interesse por verdades essenciais.",
+      "harmony": "capacidade de ir direto ao ponto, pesquisar a fundo e transformar perspectivas por meio da palavra.",
+      "tension": "pensamentos obsessivos, desconfiança ou disputas intelectuais podem drenar sua energia mental.",
+      "advice": "Usar sua lucidez para esclarecer e curar fortalece sua comunicação."
+    },
+    "mercury__north_node": {
+      "fusion": "sua mente, seus estudos e sua comunicação estão diretamente ligados ao seu caminho de crescimento e às trocas que impulsionam sua vida.",
+      "harmony": "conversar, aprender e compartilhar ideias abre portas relevantes para o seu futuro.",
+      "tension": "dúvidas mentais ou medo de se posicionar podem adiar conversas importantes para sua evolução.",
+      "advice": "Expressar suas descobertas com autenticidade amplia seus horizontes."
+    },
+    "mercury__south_node": {
+      "fusion": "há grande familiaridade com certos estilos de pensamento e análise, trazendo agilidade conhecida mas pedindo abertura a novas formas de aprender.",
+      "harmony": "seus conhecimentos acumulados apoiam decisões atuais com facilidade.",
+      "tension": "repetir argumentos antigos ou excesso de racionalização pode manter você em círculos mentais.",
+      "advice": "Fazer perguntas novas renova sua forma de enxergar a vida."
+    },
+    "venus__mars": {
+      "fusion": "desejo e afeto se unem com magnetismo, trazendo paixão, criatividade vibrante, carisma e entusiasmo nas relações e projetos.",
+      "harmony": "sensualidade, iniciativa e gentileza cooperam bem, favorecendo trocas afetivas vivas e expressão criativa fluida.",
+      "tension": "pode haver atrito entre querer harmonia e querer impor seu ritmo, gerando dinâmicas intensas de atração e impasse.",
+      "advice": "Equilibrar entrega afetiva com respeito aos limites mantém a chama saudável."
+    },
+    "venus__jupiter": {
+      "fusion": "afeto e abundância se expandem, trazendo generosidade, encanto social, apreço pelos prazeres da vida e coração aberto.",
+      "harmony": "leveza, sorte nas parcerias, hospitalidade e facilidade para atrair beleza e prosperidade.",
+      "tension": "tendência a excessos em gastos, prazeres ou expectativas altas demais nos relacionamentos.",
+      "advice": "Celebrar a abundância com discernimento sustenta sua alegria."
+    },
+    "venus__saturn": {
+      "fusion": "amor e compromisso caminham juntos, trazendo lealdade duradoura, seriedade afetiva e valorização de vínculos sólidos e respeitosos.",
+      "harmony": "constância, maturidade e bom senso fortalecem relações estáveis e decisões financeiras prudentes.",
+      "tension": "medo de rejeição, rigidez afetiva ou sensação de precisar merecer amor pelo esforço podem limitar a leveza.",
+      "advice": "Reconhecer seu valor intrínseco abre espaço para vínculos mais serenos."
+    },
+    "venus__uranus": {
+      "fusion": "afeto e liberdade se combinam, trazendo magnetismo original, gosto pelo diferente e relações baseadas em autenticidade e espaço pessoal.",
+      "harmony": "criatividade estética, amizades estimulantes e facilidade para manter os vínculos vivos e renovados.",
+      "tension": "oscilação entre desejo de proximidade e medo de perder autonomia pode gerar idas e vindas afetivas.",
+      "advice": "Construir acordos sinceros permite amar sem abrir mão da liberdade."
+    },
+    "venus__neptune": {
+      "fusion": "amor e espiritualidade se fundem, trazendo romantismo elevado, compaixão profunda, talento artístico e sensibilidade refinada.",
+      "harmony": "doçura, inspiração estética e empatia genuína enriquecem seus vínculos e criações.",
+      "tension": "idealização afetiva, decepções por não ver sinais claros ou sacrifícios excessivos pelo outro podem surgir.",
+      "advice": "Amar com os olhos abertos preserva a beleza sem perder o chão."
+    },
+    "venus__pluto": {
+      "fusion": "afeto e intensidade transformadora se unem, trazendo vínculos profundos, magnetismo marcante e busca por entrega verdadeira.",
+      "harmony": "lealdade, poder de renovação nos relacionamentos e capacidade de criar beleza com forte impacto emocional.",
+      "tension": "apego intenso, ciúme ou jogos de poder nos vínculos podem testar sua confiança emocional.",
+      "advice": "Escolher transparência e desapego do controle aprofunda o amor."
+    },
+    "venus__north_node": {
+      "fusion": "relacionamentos, valores e expressão criativa ocupam papel central na sua evolução, atraindo parcerias significativas para o seu caminho.",
+      "harmony": "cultivar harmonia, beleza e trocas verdadeiras impulsiona seu crescimento com naturalidade.",
+      "tension": "escolhas afetivas ou financeiras podem pedir coragem para sair de padrões cômodos.",
+      "advice": "Valorizar o que nutre sua alma alinha seus vínculos ao seu propósito."
+    },
+    "venus__south_node": {
+      "fusion": "você traz facilidade natural para o encanto e para dinâmicas afetivas já conhecidas, mas precisa evitar repetir laços por hábito.",
+      "harmony": "seu senso estético e diplomacia servem de base agradável para apoiar novas etapas.",
+      "tension": "antigos padrões de agradar ou depender emocionalmente podem reaparecer em momentos de escolha.",
+      "advice": "Renovar seus critérios de valor traz relações mais autênticas."
+    },
+    "mars__jupiter": {
+      "fusion": "ação e expansão se multiplicam, trazendo grande energia, coragem empreendedora, otimismo prático e impulso para conquistar metas ambiciosas.",
+      "harmony": "entusiasmo e iniciativa caminham em sintonia, favorecendo avanços rápidos, viagens, projetos e liderança inspiradora.",
+      "tension": "excesso de confiança ou agir sem medir riscos pode gerar desgaste ou dispersão de energia.",
+      "advice": "Combinar ousadia com planejamento realista potencializa suas vitórias."
+    },
+    "mars__saturn": {
+      "fusion": "força de ação e disciplina se unem, trazendo resistência notável, foco paciente e capacidade de sustentar esforços difíceis até o fim.",
+      "harmony": "estratégia e persistência trabalham juntas, gerando resultados sólidos, técnica apurada e respeito pelo próprio ritmo.",
+      "tension": "sensação de freio e acelerador ao mesmo tempo pode provocar frustração quando o progresso parece lento.",
+      "advice": "Transformar pressa em constância paciente vence qualquer obstáculo."
+    },
+    "mars__uranus": {
+      "fusion": "impulso e inovação se acendem juntos, trazendo audácia, reflexos rápidos, independência ativa e coragem para romper estagnações.",
+      "harmony": "originalidade na ação e agilidade criativa permitem abrir caminhos novos com energia vibrante.",
+      "tension": "impulsividade, intolerância a restrições ou mudanças bruscas podem gerar atritos e sobrecarga nervosa.",
+      "advice": "Canalizar essa faísca em projetos inovadores traz liberdade com segurança."
+    },
+    "mars__neptune": {
+      "fusion": "ação e inspiração se combinam, trazendo energia guiada por propósito, criatividade sensível, empatia ativa e movimentos sutis.",
+      "harmony": "intuição e prática fluem juntas, favorecendo arte, cura, espiritualidade aplicada e ações compassivas.",
+      "tension": "oscilações de motivação, dúvidas sobre como agir ou dispersão de energia podem dificultar a constância.",
+      "advice": "Definir metas claras e gentis ajuda a materializar sua inspiração."
+    },
+    "mars__pluto": {
+      "fusion": "vontade e poder pessoal se intensificam, trazendo foco extraordinário, coragem diante de crises e grande capacidade de superação.",
+      "harmony": "determinação serena e força regeneradora permitem realizar mudanças profundas com precisão.",
+      "tension": "teimosia, disputas de força ou acúmulo de raiva podem criar embates desgastantes.",
+      "advice": "Direcionar essa potência para causas construtivas gera resultados transformadores."
+    },
+    "mars__north_node": {
+      "fusion": "sua coragem, iniciativa e capacidade de agir estão diretamente conectadas ao avanço da sua jornada evolutiva.",
+      "harmony": "tomar a frente com autenticidade abre caminhos alinhados ao seu propósito.",
+      "tension": "agir no impulso ou evitar confrontos necessários pode atrasar passos importantes.",
+      "advice": "Unir ação decidida com consciência de propósito acelera seu crescimento."
+    },
+    "mars__south_node": {
+      "fusion": "você carrega memória forte de luta, defesa e ação autônoma, trazendo coragem pronta mas pedindo cuidado com reações automáticas.",
+      "harmony": "sua experiência prática e vigor ajudam a sustentar projetos atuais com firmeza.",
+      "tension": "velhos impulsos combativos podem surgir quando uma situação pede diálogo em vez de disputa.",
+      "advice": "Escolher onde investir sua energia evita batalhas desnecessárias."
+    },
+    "jupiter__saturn": {
+      "fusion": "expansão e estrutura se encontram, unindo visão de futuro com senso prático para construir realizações duradouras e maduras.",
+      "harmony": "otimismo realista e disciplina cooperam bem, favorecendo crescimento sustentável na carreira e nos projetos de vida.",
+      "tension": "alternância entre querer expandir sem limites e temer arriscar pode gerar dúvidas sobre o momento certo de avançar.",
+      "advice": "Crescer passo a passo com planejamento une liberdade e segurança."
+    },
+    "jupiter__uranus": {
+      "fusion": "expansão e inovação se potencializam, trazendo mente aberta, desejo de liberdade, descobertas inesperadas e saltos criativos.",
+      "harmony": "visão progressista e boas oportunidades fluem juntas, favorecendo reinvenções e horizontes originais.",
+      "tension": "inquietação diante de rotinas ou impulsos de mudança sem base sólida podem gerar instabilidade.",
+      "advice": "Testar ideias ousadas com pés no chão multiplica seu alcance."
+    },
+    "jupiter__neptune": {
+      "fusion": "fé e sensibilidade espiritual se ampliam, trazendo imaginação generosa, compaixão, idealismo elevado e conexão com o sagrado.",
+      "harmony": "inspiração artística, empatia e confiança na vida fluem com doçura e amplitude.",
+      "tension": "excesso de idealismo ou confiança sem checar a realidade pode abrir brechas para ilusões.",
+      "advice": "Unir coração aberto com discernimento prático sustenta seus sonhos."
+    },
+    "jupiter__pluto": {
+      "fusion": "expansão e poder de transformação se unem, trazendo ambição profunda, visão estratégica e capacidade de gerar grande impacto.",
+      "harmony": "recursos internos, coragem e sabedoria cooperam para renovar caminhos e multiplicar resultados.",
+      "tension": "vontade intensa de controlar resultados ou impor convicções pode gerar conflitos de poder.",
+      "advice": "Colocar sua força a serviço do bem comum amplia sua prosperidade."
+    },
+    "jupiter__north_node": {
+      "fusion": "crescimento, estudos, fé e abertura de horizontes caminham em sintonia direta com o seu destino evolutivo.",
+      "harmony": "confiar na expansão, aprender e compartilhar sabedoria atrai oportunidades favoráveis.",
+      "tension": "crenças antigas ou excesso de conforto podem pedir revisão para que você cresça em uma nova direção.",
+      "advice": "Manter a mente aberta ao aprendizado guia você às melhores portas."
+    },
+    "jupiter__south_node": {
+      "fusion": "você carrega uma bagagem rica de conhecimento, fé ou experiências amplas que trazem confiança, mas pedem renovação no presente.",
+      "harmony": "sua sabedoria acumulada apoia escolhas atuais com generosidade e perspectiva.",
+      "tension": "apego a certezas antigas pode dificultar escutar novas visões no dia a dia.",
+      "advice": "Compartilhar o que sabe com humildade renova sua expansão."
+    },
+    "saturn__uranus": {
+      "fusion": "tradição e inovação se encontram, trazendo capacidade rara de modernizar estruturas sem destruir o que funciona.",
+      "harmony": "disciplina criativa permite transformar ideias originais em sistemas concretos e estáveis.",
+      "tension": "conflito interno entre preservar segurança e buscar liberdade pode criar períodos de pressão por mudança.",
+      "advice": "Renovar estruturas em etapas planejadas concilia estabilidade e autonomia."
+    },
+    "saturn__neptune": {
+      "fusion": "forma e imaginação se unem, convidando a materializar sonhos, estruturar a espiritualidade e dar contornos reais à sensibilidade.",
+      "harmony": "inspiração disciplinada permite criar obras, projetos ou práticas de cuidado com profundidade e consistência.",
+      "tension": "oscilação entre realismo rígido e sensação de desânimo ou incerteza pode testar sua confiança.",
+      "advice": "Manter rotinas simples e fé serena dissolve medos vagos."
+    },
+    "saturn__pluto": {
+      "fusion": "disciplina e poder transformador se concentram, trazendo resiliência admirável, seriedade e força para reconstruir bases sólidas.",
+      "harmony": "persistência profunda e lucidez permitem sustentar grandes responsabilidades e atravessar ciclos exigentes.",
+      "tension": "rigidez, resistência a mudanças inevitáveis ou peso excessivo de dever podem gerar tensão prolongada.",
+      "advice": "Aceitar renovações conscientes transforma esforço pesado em maestria."
+    },
+    "saturn__north_node": {
+      "fusion": "amadurecimento, responsabilidade e construção paciente ocupam lugar essencial na sua rota de evolução.",
+      "harmony": "disciplina serena e compromisso real abrem caminho para conquistas duradouras alinhadas ao seu propósito.",
+      "tension": "medo de errar ou cobranças rígidas podem atrasar decisões importantes de crescimento.",
+      "advice": "Avançar com passos firmes e constância traz segurança verdadeira."
+    },
+    "saturn__south_node": {
+      "fusion": "há familiaridade profunda com dever, autocontrole e responsabilidades antigas, trazendo solidez mas pedindo alívio de cargas excessivas.",
+      "harmony": "sua experiência e disciplina passadas oferecem base confiável para o presente.",
+      "tension": "rigidez ou hábito de carregar pesos sozinh{a|o} pode limitar sua leveza atual.",
+      "advice": "Soltar cobranças ultrapassadas libera energia para novos caminhos."
+    },
+    "uranus__neptune": {
+      "fusion": "visão de futuro e sensibilidade espiritual se entrelaçam, despertando criatividade original, intuição aguçada e ideais renovadores.",
+      "harmony": "imaginação livre e sintonia com novas linguagens fluem com facilidade em projetos inspiradores.",
+      "tension": "inquietação sutil ou dificuldade de ancorar grandes visões na rotina podem pedir mais clareza prática.",
+      "advice": "Traduzir intuições em ações simples dá força às suas ideias."
+    },
+    "uranus__pluto": {
+      "fusion": "impulso de liberdade e força transformadora se amplificam, trazendo coragem para questionar estruturas antigas e viver renovações profundas.",
+      "harmony": "capacidade de reinventar caminhos com lucidez e sustentar mudanças significativas.",
+      "tension": "pressão interna por rupturas radicais ou resistência a controles externos pode gerar fases intensas.",
+      "advice": "Direcionar sua sede de mudança com consciência cria transformações libertadoras."
+    },
+    "uranus__north_node": {
+      "fusion": "autenticidade, inovação e coragem para seguir caminhos originais impulsionam diretamente sua evolução.",
+      "harmony": "abrir-se ao novo e a redes afinadas traz surpresas positivas para sua jornada.",
+      "tension": "imprevistos ou necessidade de quebrar padrões antigos podem tirar você da zona de conforto.",
+      "advice": "Acolher sua originalidade abre caminhos únicos e libertadores."
+    },
+    "uranus__south_node": {
+      "fusion": "há memória forte de independência, rupturas ou postura fora do padrão, trazendo originalidade mas pedindo cuidado com distanciamento automático.",
+      "harmony": "sua visão livre e criativa apoia novas etapas sem prender você ao passado.",
+      "tension": "impulsos de romper antes da hora podem se repetir quando surge vulnerabilidade.",
+      "advice": "Unir liberdade com presença constante equilibra sua trajetória."
+    },
+    "neptune__pluto": {
+      "fusion": "profundidade psicológica e sensibilidade espiritual operam juntas, despertando percepção sutil e sintonia com processos de cura e renovação.",
+      "harmony": "intuição profunda e capacidade de transformação interior fluem de forma silenciosa e regeneradora.",
+      "tension": "emoções sutis e intensas podem pedir discernimento para não se perder em dúvidas ou exageros internos.",
+      "advice": "Cultivar clareza emocional e práticas contemplativas fortalece seu eixo."
+    },
+    "neptune__north_node": {
+      "fusion": "espiritualidade, arte, compaixão e confiança intuitiva têm papel especial na direção de crescimento da sua alma.",
+      "harmony": "seguir a sensibilidade com leveza aproxima você de experiências inspiradoras e significativas.",
+      "tension": "neblina sobre escolhas práticas ou idealizações podem pedir mais discernimento no caminho.",
+      "advice": "Equilibrar fé intuitiva com pés no chão ilumina seus passos."
+    },
+    "neptune__south_node": {
+      "fusion": "você traz grande sensibilidade e memória intuitiva, mas precisa cuidar para não se refugiar na fuga ou na indefinição diante da realidade.",
+      "harmony": "sua empatia e imaginação oferecem recursos gentis para enriquecer o presente.",
+      "tension": "confusão de limites ou nostalgia podem dificultar decisões objetivas.",
+      "advice": "Trazer clareza prática honra sua sensibilidade sem dispersá-la."
+    },
+    "pluto__north_node": {
+      "fusion": "coragem para se transformar, aprofundar vínculos e assumir seu poder pessoal impulsiona diretamente seu propósito evolutivo.",
+      "harmony": "sua resiliência e lucidez facilitam atravessar mudanças que levam você mais longe.",
+      "tension": "desapegar de controles antigos pode parecer desafiador, mas abre portas decisivas de renovação.",
+      "advice": "Confiar nos ciclos de renascimento fortalece sua jornada."
+    },
+    "pluto__south_node": {
+      "fusion": "há bagagem intensa de resiliência, profundidade e autoproteção, trazendo força interior mas pedindo desapego de velhas defesas.",
+      "harmony": "sua capacidade de superar crises serve como base firme para o presente.",
+      "tension": "padrões de controle ou desconfiança antiga podem ressurgir diante do novo.",
+      "advice": "Escolher leveza e confiança renova sua força pessoal."
+    }
+  }
+}

@@ -5,6 +5,7 @@ from html import escape
 from weasyprint import HTML, default_url_fetcher
 
 from portal.branding import report_colophon_html
+from portal.domain import normalize_questions
 from portal.report import comments_page, elements_page, first_page, tikun_page
 
 MIN_REPORT_PAGES = 5
@@ -111,7 +112,41 @@ REPORT_STYLES = """<style>
   .comment-body p { font-size: 9.4pt; line-height: 1.44; color: #172e2b; margin: 0 0 2mm !important; }
   .comment-body p:last-child { margin-bottom: 0 !important; }
   .comment-empty { color: #5b706a; font-style: italic; }
+  .qa-section { border-top: 1px solid #d4dfd8; padding-top: 3mm; margin-top: 3.5mm; break-inside: avoid; }
+  .qa-section:first-of-type { border-top: 0; padding-top: 0; margin-top: 0; }
+  .qa-section h2 { margin: 0 0 1.6mm; }
+  .qa-section h3 { margin: 2.4mm 0 1.2mm; color: #245c4a; }
 </style>"""
+
+
+def _questions_page_html(revision):
+    items = normalize_questions(revision)
+    if len(items) == 1:
+        item = items[0]
+        return (
+            '<article class="report-page">'
+            f'<h1>Sua pergunta</h1><p>{_text(item.get("question"))}</p>'
+            f'<h2>Leitura</h2><p>{_text(item.get("answer"))}</p>'
+            + report_colophon_html()
+            + '</article>'
+        )
+    sections = []
+    for index, item in enumerate(items, start=1):
+        sections.append(
+            '<section class="qa-section">'
+            f'<h2>Pergunta {index}</h2>'
+            f'<p>{_text(item.get("question"))}</p>'
+            '<h3>Leitura</h3>'
+            f'<p>{_text(item.get("answer"))}</p>'
+            '</section>'
+        )
+    return (
+        '<article class="report-page">'
+        '<h1>Suas perguntas</h1>'
+        + ''.join(sections)
+        + report_colophon_html()
+        + '</article>'
+    )
 
 
 def render_revision(chart, appointment, revision):
@@ -125,10 +160,7 @@ def render_revision(chart, appointment, revision):
         comments
         + elements
         + tikun
-        + f'<article class="report-page"><h1>Sua pergunta</h1><p>{_text(revision.get("question"))}</p>'
-        + f'<h2>Leitura</h2><p>{_text(revision.get("answer"))}</p>'
-        + report_colophon_html()
-        + '</article>'
+        + _questions_page_html(revision)
     )
     html = page.replace('<header>', REPORT_STYLES + '<header>', 1).replace('</html>', chapters + '</html>')
     document = HTML(string=html, url_fetcher=_safe_fetch).render()

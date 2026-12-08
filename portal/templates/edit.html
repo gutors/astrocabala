@@ -53,6 +53,73 @@
     margin: 0 0 6px;
     font: 1.1rem/1.2 Georgia, serif;
   }
+  details.collapsible-step {
+    padding: 0;
+    overflow: hidden;
+  }
+  .step-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 16px;
+    list-style: none;
+    cursor: pointer;
+    user-select: none;
+  }
+  .step-summary::-webkit-details-marker {
+    display: none;
+  }
+  .step-summary-title {
+    min-width: 0;
+  }
+  .step-summary-title h3 {
+    margin: 0;
+  }
+  .step-summary-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex: 0 0 auto;
+  }
+  .step-count-badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: #e4ece7;
+    color: #245c4a;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .step-chevron {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 999px;
+    background: #edf3ef;
+    color: #245c4a;
+    transition: transform 0.18s ease;
+    flex: 0 0 auto;
+  }
+  details.collapsible-step[open] > .step-summary .step-chevron {
+    transform: rotate(180deg);
+  }
+  .step-body {
+    padding: 0 16px 14px;
+    border-top: 1px solid var(--line);
+  }
+  .step-body > .hint:first-child {
+    margin-top: 12px;
+  }
+  .fill-defaults-row {
+    margin: 10px 0 6px;
+  }
+  .fill-defaults-row[hidden] {
+    display: none;
+  }
   .toggle-editor[hidden] {
     display: none;
   }
@@ -60,6 +127,94 @@
     margin-top: 12px;
     padding-top: 12px;
     border-top: 1px solid var(--line);
+  }
+  .qa-list {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .qa-block {
+    padding: 14px 16px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fbfdfb;
+  }
+  .qa-block-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .qa-block-title {
+    font-size: 13px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: #245c4a;
+  }
+  .qa-remove-btn {
+    padding: 5px 10px;
+    font-size: 13px;
+    background: #f3e3e1;
+    color: #7d251f;
+  }
+  .qa-block label + label {
+    margin-top: 12px;
+  }
+  .qa-toolbar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 12px;
+  }
+  .qa-counter {
+    margin: 0;
+    font-size: 14px;
+  }
+  .textarea-wrap {
+    position: relative;
+    display: block;
+    margin-top: 5px;
+  }
+  .textarea-wrap > textarea {
+    display: block;
+    margin-top: 0;
+  }
+  .textarea-corner-handle {
+    display: none;
+    position: absolute;
+    right: 2px;
+    bottom: 2px;
+    width: 28px;
+    height: 28px;
+    align-items: flex-end;
+    justify-content: flex-end;
+    padding: 4px;
+    color: #5d786f;
+    cursor: ns-resize;
+    touch-action: none;
+    user-select: none;
+    background: transparent;
+  }
+  @media (max-width: 700px), (pointer: coarse) {
+    .textarea-wrap > textarea {
+      resize: none;
+      padding-bottom: 18px;
+    }
+    .textarea-corner-handle {
+      display: inline-flex;
+    }
+    .step-summary {
+      padding: 12px 14px;
+    }
+    .step-body {
+      padding: 0 14px 12px;
+    }
+    .qa-block {
+      padding: 12px 14px;
+    }
   }
 </style>
 
@@ -97,14 +252,14 @@
 {% endif %}
 
 <div class="layout">
-  <form class="panel" method="post" action="/mapas/{{ chart_id }}/revisar">
+  <form class="panel" id="map-edit-form" method="post" action="/mapas/{{ chart_id }}/revisar">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <input type="hidden" name="version" value="{{ version }}">
 
     {% set selected = revision.comments | map(attribute='title') | list %}
     {% set core_keys = ['ascendant', 'sun', 'moon'] %}
 
-    <h2>Tríade da Personalidade (página 2)</h2>
+    <h2>Tríade da Personalidade</h2>
     <p class="hint">Ascendente, Sol e Lua vêm com leitura inicial simples e explicação do significado de cada ponto no PDF. Edite livremente como quiser.</p>
     <p class="hint">
       <button type="button" class="secondary" id="reset-comments-btn">Preencher leitura padrão (Ascendente, Sol e Lua)</button>
@@ -122,62 +277,111 @@
       {% endif %}
     {% endfor %}
 
-    <div class="step-block">
-      <span class="step-label">Opcional · Outros planetas e pontos</span>
-      <h3>Selecionar outros pontos do mapa</h3>
-      <p class="hint">Marque apenas os pontos extras que deseja comentar. O campo de texto aparece logo abaixo.</p>
-      <div class="choice-grid">
+    <details class="step-block collapsible-step" id="extra-points-section">
+      <summary class="step-summary">
+        <div class="step-summary-title">
+          <span class="step-label">Opcional · Outros planetas e pontos</span>
+          <h3>Selecionar outros pontos do mapa</h3>
+        </div>
+        <div class="step-summary-meta">
+          <span class="step-count-badge" id="extra-points-count">0 selecionados</span>
+          <span class="step-chevron" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="3.5 6 8 10.5 12.5 6"></polyline>
+            </svg>
+          </span>
+        </div>
+      </summary>
+      <div class="step-body">
+        <p class="hint">Marque apenas os pontos extras que deseja comentar. O campo de texto aparece logo abaixo.</p>
+        <div class="choice-grid">
+          {% for key, label in points %}
+            {% if key not in core_keys and not key.startswith('aspect_') %}
+              <label class="choice-chip">
+                <input
+                  type="checkbox"
+                  name="points"
+                  value="{{ key }}"
+                  data-toggle-editor="editor_{{ key }}"
+                  data-extra-point-choice="yes"
+                  {% if label in selected %}checked{% endif %}
+                >
+                <span>{{ label }}</span>
+              </label>
+            {% endif %}
+          {% endfor %}
+        </div>
+        <p class="hint fill-defaults-row" id="fill-extra-points-row" hidden>
+          <button type="button" class="secondary" id="fill-extra-points-btn">Carregar interpretação padrão nos pontos escolhidos</button>
+        </p>
         {% for key, label in points %}
           {% if key not in core_keys and not key.startswith('aspect_') %}
-            <label class="choice-chip">
-              <input type="checkbox" name="points" value="{{ key }}" data-toggle-editor="editor_{{ key }}" {% if label in selected %}checked{% endif %}>
-              <span>{{ label }}</span>
-            </label>
+            {% set match = revision.comments | selectattr('title', 'equalto', label) | list %}
+            <div class="toggle-editor" id="editor_{{ key }}" {% if label not in selected %}hidden{% endif %}>
+              <label>Comentário sobre {{ label }}
+                <textarea name="comment_{{ key }}" aria-label="Comentário sobre {{ label }}">{{ match[0].text if match else '' }}</textarea>
+              </label>
+            </div>
           {% endif %}
         {% endfor %}
       </div>
-      {% for key, label in points %}
-        {% if key not in core_keys and not key.startswith('aspect_') %}
-          {% set match = revision.comments | selectattr('title', 'equalto', label) | list %}
-          <div class="toggle-editor" id="editor_{{ key }}" {% if label not in selected %}hidden{% endif %}>
-            <label>Comentário sobre {{ label }}
-              <textarea name="comment_{{ key }}" aria-label="Comentário sobre {{ label }}">{{ match[0].text if match else '' }}</textarea>
-            </label>
-          </div>
-        {% endif %}
-      {% endfor %}
-    </div>
+    </details>
 
-    <div class="step-block">
-      <span class="step-label">Etapa 1 · Aspectos</span>
-      <h3>Selecione os aspectos que entrarão no relatório</h3>
-      <p class="hint">Escolha primeiro quais aspectos deseja comentar; na etapa 2 abaixo você escreve o texto de cada aspecto selecionado.</p>
-      <div class="choice-grid">
+    <details class="step-block collapsible-step" id="aspects-section">
+      <summary class="step-summary">
+        <div class="step-summary-title">
+          <span class="step-label">Etapa 1 · Aspectos</span>
+          <h3>Selecione os aspectos que entrarão no relatório</h3>
+        </div>
+        <div class="step-summary-meta">
+          <span class="step-count-badge" id="aspects-count">0 selecionados</span>
+          <span class="step-chevron" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="3.5 6 8 10.5 12.5 6"></polyline>
+            </svg>
+          </span>
+        </div>
+      </summary>
+      <div class="step-body">
+        <p class="hint">Escolha primeiro quais aspectos deseja comentar; na etapa 2 abaixo você escreve o texto de cada aspecto selecionado.</p>
+        <div class="choice-grid">
+          {% for key, label in points %}
+            {% if key.startswith('aspect_') %}
+              <label class="choice-chip">
+                <input
+                  type="checkbox"
+                  name="points"
+                  value="{{ key }}"
+                  data-toggle-editor="editor_{{ key }}"
+                  data-aspect-choice="yes"
+                  {% if label in selected %}checked{% endif %}
+                >
+                <span>{{ label }}</span>
+              </label>
+            {% endif %}
+          {% endfor %}
+        </div>
+
+        <p class="hint fill-defaults-row" id="fill-aspects-row" hidden>
+          <button type="button" class="secondary" id="fill-aspects-btn">Carregar interpretação padrão nos aspectos escolhidos</button>
+        </p>
+
+        <span class="step-label" style="margin-top:8px">Etapa 2 · Texto dos aspectos selecionados</span>
+        <p class="hint" id="aspects-empty-hint">Nenhum aspecto selecionado ainda. Marque um ou mais aspectos acima para escrever o texto.</p>
         {% for key, label in points %}
           {% if key.startswith('aspect_') %}
-            <label class="choice-chip">
-              <input type="checkbox" name="points" value="{{ key }}" data-toggle-editor="editor_{{ key }}" data-aspect-choice="yes" {% if label in selected %}checked{% endif %}>
-              <span>{{ label }}</span>
-            </label>
+            {% set match = revision.comments | selectattr('title', 'equalto', label) | list %}
+            <div class="toggle-editor" id="editor_{{ key }}" {% if label not in selected %}hidden{% endif %}>
+              <label>{{ label }}
+                <textarea name="comment_{{ key }}" aria-label="Comentário sobre {{ label }}">{{ match[0].text if match else '' }}</textarea>
+              </label>
+            </div>
           {% endif %}
         {% endfor %}
       </div>
+    </details>
 
-      <span class="step-label" style="margin-top:8px">Etapa 2 · Texto dos aspectos selecionados</span>
-      <p class="hint" id="aspects-empty-hint">Nenhum aspecto selecionado ainda. Marque um ou mais aspectos acima para escrever o texto.</p>
-      {% for key, label in points %}
-        {% if key.startswith('aspect_') %}
-          {% set match = revision.comments | selectattr('title', 'equalto', label) | list %}
-          <div class="toggle-editor" id="editor_{{ key }}" {% if label not in selected %}hidden{% endif %}>
-            <label>{{ label }}
-              <textarea name="comment_{{ key }}" aria-label="Comentário sobre {{ label }}">{{ match[0].text if match else '' }}</textarea>
-            </label>
-          </div>
-        {% endif %}
-      {% endfor %}
-    </div>
-
-    <h2>Elementos (página 3)</h2>
+    <h2>Elementos</h2>
     <p class="hint">Recomendações pré-preenchidas conforme faltas (0–2) e excessos (12+) na pontuação efetiva. Edite livremente para personalizar a entrega.</p>
     <label>Leitura e recomendações dos elementos
       <textarea id="elements-textarea" name="elements" rows="8">{{ revision.elements }}</textarea>
@@ -193,8 +397,32 @@
     </label>
 
     <h2>Leitura autoral</h2>
-    <label>Pergunta<textarea name="question">{{ revision.question }}</textarea></label>
-    <label>Sua resposta<textarea name="answer">{{ revision.answer }}</textarea></label>
+    <div class="qa-list" id="questions-list">
+      {% for item in questions %}
+        {% set q_index = loop.index %}
+        <div class="qa-block" data-qa-block="yes">
+          <div class="qa-block-head">
+            <span class="qa-block-title">Pergunta {{ q_index }}</span>
+            {% if q_index > 1 %}
+              <button type="button" class="qa-remove-btn" data-remove-qa="yes">Remover</button>
+            {% endif %}
+          </div>
+          <label>
+            <span class="qa-question-label">Pergunta</span>
+            <textarea name="{% if q_index == 1 %}question{% else %}question_{{ q_index }}{% endif %}">{{ item.question }}</textarea>
+          </label>
+          <label>
+            <span class="qa-answer-label">Sua resposta</span>
+            <textarea name="{% if q_index == 1 %}answer{% else %}answer_{{ q_index }}{% endif %}">{{ item.answer }}</textarea>
+          </label>
+        </div>
+      {% endfor %}
+    </div>
+    <div class="qa-toolbar">
+      <button type="button" class="secondary" id="add-question-btn">+ Adicionar pergunta</button>
+      <p class="hint qa-counter" id="questions-counter"></p>
+    </div>
+
     <div class="actions">
       <button>Revisar relatório</button>
       <a href="/">Voltar aos atendimentos</a>
@@ -259,12 +487,107 @@
 
 <script>
   (function () {
+    var MIN_TEXTAREA_HEIGHT = 105;
+    var MAX_TEXTAREA_HEIGHT = 720;
+    var MAX_QUESTIONS = {{ max_questions | tojson }};
+
+    function clampHeight(height) {
+      return Math.max(MIN_TEXTAREA_HEIGHT, Math.min(MAX_TEXTAREA_HEIGHT, Math.round(height)));
+    }
+
+    function autoFitTextarea(area) {
+      if (!area) {
+        return;
+      }
+      var current = area.getBoundingClientRect().height || MIN_TEXTAREA_HEIGHT;
+      var needed = Math.min(280, Math.max(MIN_TEXTAREA_HEIGHT, area.scrollHeight + 8));
+      if (needed > current) {
+        area.style.height = clampHeight(needed) + 'px';
+      }
+    }
+
+    function attachMobileResizer(area) {
+      if (!area || area.dataset.mobileResizerAttached === 'yes') {
+        return;
+      }
+      area.dataset.mobileResizerAttached = 'yes';
+
+      var wrap = document.createElement('div');
+      wrap.className = 'textarea-wrap';
+      area.parentNode.insertBefore(wrap, area);
+      wrap.appendChild(area);
+
+      var handle = document.createElement('span');
+      handle.className = 'textarea-corner-handle';
+      handle.setAttribute('role', 'separator');
+      handle.setAttribute('aria-orientation', 'horizontal');
+      handle.setAttribute('aria-label', 'Redimensionar caixa de texto');
+      handle.innerHTML = (
+        '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true">' +
+        '<line x1="3" y1="11" x2="11" y2="3"></line>' +
+        '<line x1="7" y1="11" x2="11" y2="7"></line>' +
+        '</svg>'
+      );
+
+      var dragStartY = 0;
+      var dragStartHeight = MIN_TEXTAREA_HEIGHT;
+      var activePointerId = null;
+
+      handle.addEventListener('pointerdown', function (event) {
+        activePointerId = event.pointerId;
+        dragStartY = event.clientY;
+        dragStartHeight = area.getBoundingClientRect().height || MIN_TEXTAREA_HEIGHT;
+        if (handle.setPointerCapture) {
+          handle.setPointerCapture(event.pointerId);
+        }
+        event.preventDefault();
+      });
+
+      handle.addEventListener('pointermove', function (event) {
+        if (activePointerId !== event.pointerId) {
+          return;
+        }
+        var nextHeight = clampHeight(dragStartHeight + (event.clientY - dragStartY));
+        area.style.height = nextHeight + 'px';
+      });
+
+      function stopDrag(event) {
+        if (activePointerId !== event.pointerId) {
+          return;
+        }
+        activePointerId = null;
+      }
+
+      handle.addEventListener('pointerup', stopDrag);
+      handle.addEventListener('pointercancel', stopDrag);
+
+      wrap.appendChild(handle);
+    }
+
+    var editForm = document.getElementById('map-edit-form');
+    if (editForm) {
+      editForm.querySelectorAll('textarea').forEach(attachMobileResizer);
+    }
+
+    var mobileMedia = window.matchMedia('(max-width: 700px)');
+    var extraSection = document.getElementById('extra-points-section');
+    var aspectsSection = document.getElementById('aspects-section');
+    if (!mobileMedia.matches) {
+      if (extraSection) {
+        extraSection.open = true;
+      }
+      if (aspectsSection) {
+        aspectsSection.open = true;
+      }
+    }
+
     var elBtn = document.getElementById('reset-elements-btn');
     var elField = document.getElementById('elements-textarea');
     var defaultElements = {{ default_elements | tojson }};
     if (elBtn && elField) {
       elBtn.addEventListener('click', function () {
         elField.value = defaultElements;
+        autoFitTextarea(elField);
       });
     }
 
@@ -280,18 +603,71 @@
           }
           if (area && defaultComments[key]) {
             area.value = defaultComments[key];
+            autoFitTextarea(area);
           }
         });
       });
     }
 
+    var defaultExtraComments = {{ default_extra_comments | tojson }};
+    var defaultAspectComments = {{ default_aspect_comments | tojson }};
+    var fillExtraRow = document.getElementById('fill-extra-points-row');
+    var fillExtraBtn = document.getElementById('fill-extra-points-btn');
+    var fillAspectsRow = document.getElementById('fill-aspects-row');
+    var fillAspectsBtn = document.getElementById('fill-aspects-btn');
+    var extraCountBadge = document.getElementById('extra-points-count');
+    var aspectsCountBadge = document.getElementById('aspects-count');
     var emptyHint = document.getElementById('aspects-empty-hint');
-    function updateAspectEmptyHint() {
-      if (!emptyHint) {
-        return;
+
+    function formatSelectedCount(count) {
+      return count === 1 ? '1 selecionado' : count + ' selecionados';
+    }
+
+    function syncOptionalSections() {
+      var checkedExtras = document.querySelectorAll('input[data-extra-point-choice="yes"]:checked');
+      var checkedAspects = document.querySelectorAll('input[data-aspect-choice="yes"]:checked');
+
+      if (extraCountBadge) {
+        extraCountBadge.textContent = formatSelectedCount(checkedExtras.length);
       }
-      var anyChecked = document.querySelector('input[data-aspect-choice="yes"]:checked');
-      emptyHint.hidden = Boolean(anyChecked);
+      if (aspectsCountBadge) {
+        aspectsCountBadge.textContent = formatSelectedCount(checkedAspects.length);
+      }
+      if (fillExtraRow) {
+        fillExtraRow.hidden = checkedExtras.length === 0;
+      }
+      if (fillAspectsRow) {
+        fillAspectsRow.hidden = checkedAspects.length === 0;
+      }
+      if (emptyHint) {
+        emptyHint.hidden = checkedAspects.length > 0;
+      }
+    }
+
+    if (fillExtraBtn) {
+      fillExtraBtn.addEventListener('click', function () {
+        document.querySelectorAll('input[data-extra-point-choice="yes"]:checked').forEach(function (box) {
+          var key = box.value;
+          var area = document.querySelector('textarea[name="comment_' + key + '"]');
+          if (area && defaultExtraComments[key]) {
+            area.value = defaultExtraComments[key];
+            autoFitTextarea(area);
+          }
+        });
+      });
+    }
+
+    if (fillAspectsBtn) {
+      fillAspectsBtn.addEventListener('click', function () {
+        document.querySelectorAll('input[data-aspect-choice="yes"]:checked').forEach(function (box) {
+          var key = box.value;
+          var area = document.querySelector('textarea[name="comment_' + key + '"]');
+          if (area && defaultAspectComments[key]) {
+            area.value = defaultAspectComments[key];
+            autoFitTextarea(area);
+          }
+        });
+      });
     }
 
     document.querySelectorAll('input[data-toggle-editor]').forEach(function (box) {
@@ -300,10 +676,123 @@
         if (target) {
           target.hidden = !box.checked;
         }
-        updateAspectEmptyHint();
+        syncOptionalSections();
       });
     });
-    updateAspectEmptyHint();
+    syncOptionalSections();
+
+    var questionsList = document.getElementById('questions-list');
+    var addQuestionBtn = document.getElementById('add-question-btn');
+    var questionsCounter = document.getElementById('questions-counter');
+
+    function syncQuestionsUI() {
+      if (!questionsList) {
+        return;
+      }
+      var blocks = questionsList.querySelectorAll('[data-qa-block="yes"]');
+      blocks.forEach(function (block, idx) {
+        var num = idx + 1;
+        var title = block.querySelector('.qa-block-title');
+        if (title) {
+          title.textContent = 'Pergunta ' + num;
+        }
+        var areas = block.querySelectorAll('textarea');
+        if (areas[0]) {
+          areas[0].name = num === 1 ? 'question' : 'question_' + num;
+        }
+        if (areas[1]) {
+          areas[1].name = num === 1 ? 'answer' : 'answer_' + num;
+        }
+        var removeBtn = block.querySelector('[data-remove-qa="yes"]');
+        if (removeBtn) {
+          removeBtn.hidden = num === 1;
+        }
+      });
+      if (addQuestionBtn) {
+        addQuestionBtn.hidden = blocks.length >= MAX_QUESTIONS;
+      }
+      if (questionsCounter) {
+        if (blocks.length >= MAX_QUESTIONS) {
+          questionsCounter.textContent = 'Limite de ' + MAX_QUESTIONS + ' perguntas atingido.';
+        } else {
+          questionsCounter.textContent = blocks.length + ' de ' + MAX_QUESTIONS + ' perguntas';
+        }
+      }
+    }
+
+    function createQuestionBlock(num) {
+      var block = document.createElement('div');
+      block.className = 'qa-block';
+      block.setAttribute('data-qa-block', 'yes');
+
+      var head = document.createElement('div');
+      head.className = 'qa-block-head';
+
+      var title = document.createElement('span');
+      title.className = 'qa-block-title';
+      title.textContent = 'Pergunta ' + num;
+
+      var removeBtn = document.createElement('button');
+      removeBtn.type = 'button';
+      removeBtn.className = 'qa-remove-btn';
+      removeBtn.setAttribute('data-remove-qa', 'yes');
+      removeBtn.textContent = 'Remover';
+
+      head.appendChild(title);
+      head.appendChild(removeBtn);
+
+      var qLabel = document.createElement('label');
+      qLabel.innerHTML = '<span class="qa-question-label">Pergunta</span>';
+      var qArea = document.createElement('textarea');
+      qArea.name = 'question_' + num;
+      qLabel.appendChild(qArea);
+
+      var aLabel = document.createElement('label');
+      aLabel.innerHTML = '<span class="qa-answer-label">Sua resposta</span>';
+      var aArea = document.createElement('textarea');
+      aArea.name = 'answer_' + num;
+      aLabel.appendChild(aArea);
+
+      block.appendChild(head);
+      block.appendChild(qLabel);
+      block.appendChild(aLabel);
+
+      attachMobileResizer(qArea);
+      attachMobileResizer(aArea);
+      return block;
+    }
+
+    if (questionsList) {
+      questionsList.addEventListener('click', function (event) {
+        var btn = event.target.closest('[data-remove-qa="yes"]');
+        if (!btn) {
+          return;
+        }
+        var block = btn.closest('[data-qa-block="yes"]');
+        if (block && questionsList.querySelectorAll('[data-qa-block="yes"]').length > 1) {
+          block.remove();
+          syncQuestionsUI();
+        }
+      });
+    }
+
+    if (addQuestionBtn && questionsList) {
+      addQuestionBtn.addEventListener('click', function () {
+        var count = questionsList.querySelectorAll('[data-qa-block="yes"]').length;
+        if (count >= MAX_QUESTIONS) {
+          return;
+        }
+        var block = createQuestionBlock(count + 1);
+        questionsList.appendChild(block);
+        syncQuestionsUI();
+        var firstArea = block.querySelector('textarea');
+        if (firstArea) {
+          firstArea.focus();
+        }
+      });
+    }
+
+    syncQuestionsUI();
   })();
 </script>
 {% endblock %}

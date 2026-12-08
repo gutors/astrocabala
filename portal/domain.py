@@ -222,9 +222,66 @@ def apply_gender(text, gender="female"):
 
 
 def default_point_comment(point_key, sign, *, gender="female", dictionary_path=None):
-    """Retorna leitura inicial simples para Sol, Lua ou Ascendente em um signo confirmado."""
+    """Retorna leitura inicial simples para qualquer planeta ou ponto em um signo confirmado."""
     if not sign or sign not in SIGNS:
         return ""
     data = point_readings_dictionary(dictionary_path)
     template = data.get("readings", {}).get(point_key, {}).get(sign, "")
     return apply_gender(template, gender)
+
+
+def aspect_readings_dictionary(dictionary_path=None):
+    path = (
+        Path(dictionary_path)
+        if dictionary_path
+        else Path(__file__).resolve().parent.parent / "aspect_readings_dictionary.json"
+    )
+    with path.open(encoding="utf-8") as source:
+        return json.load(source)
+
+
+def default_aspect_comment(first, second, aspect_type, *, gender="female", dictionary_path=None):
+    """Retorna interpretação padrão para um aspecto entre dois planetas/pontos."""
+    data = aspect_readings_dictionary(dictionary_path)
+    pairs = data.get("pairs", {})
+    pair = pairs.get(f"{first}__{second}") or pairs.get(f"{second}__{first}")
+    if not pair:
+        return ""
+    opener_template = data.get("aspect_openers", {}).get(aspect_type)
+    closer_template = data.get("aspect_closers", {}).get(aspect_type)
+    if not opener_template or not closer_template:
+        return ""
+    point_names = data.get("point_names", {})
+    first_name = point_names.get(first, first)
+    second_name = point_names.get(second, second)
+    opener = opener_template.format(
+        first=first_name,
+        second=second_name,
+        fusion=pair["fusion"],
+        harmony=pair["harmony"],
+        tension=pair["tension"],
+    )
+    closer = closer_template.format(advice=pair["advice"])
+    return apply_gender(f"{opener} {closer}", gender)
+
+
+MAX_AUTHORIAL_QUESTIONS = 3
+
+
+def normalize_questions(revision, *, max_questions=MAX_AUTHORIAL_QUESTIONS):
+    """Normaliza perguntas e respostas da leitura autoral (1 a 3 itens), preservando compatibilidade."""
+    raw_list = revision.get("questions") if isinstance(revision, dict) else None
+    items = []
+    if isinstance(raw_list, list) and raw_list:
+        for entry in raw_list[:max_questions]:
+            if isinstance(entry, dict):
+                items.append({
+                    "question": str(entry.get("question") or ""),
+                    "answer": str(entry.get("answer") or ""),
+                })
+    if not items:
+        items.append({
+            "question": str((revision or {}).get("question") or ""),
+            "answer": str((revision or {}).get("answer") or ""),
+        })
+    return items

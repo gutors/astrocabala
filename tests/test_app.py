@@ -20,8 +20,8 @@ class AppTests(unittest.TestCase):
             app.testing = True
             client = app.test_client()
             initial = client.get('/')
-            self.assertIn('♀ Feminino'.encode(), initial.data)
-            self.assertIn('♂ Masculino'.encode(), initial.data)
+            self.assertIn('Feminino'.encode(), initial.data)
+            self.assertIn('Masculino'.encode(), initial.data)
             token = re.search(rb'name="csrf" value="([^"]+)"', initial.data).group(1).decode()
             results = client.get('/localidades?q=maceio').get_json()
             place = next(item for item in results if item['region'] == 'AL' and item['source'] == 'IBGE')
@@ -32,15 +32,41 @@ class AppTests(unittest.TestCase):
             self.assertIn('Pessoa Teste'.encode(), editing.data)
             self.assertNotIn('Nodo Norte · oposição · Nodo Sul'.encode(), editing.data)
             self.assertEqual(editing.status_code, 200)
+            self.assertNotIn('(página 2)'.encode(), editing.data)
+            self.assertNotIn('(página 3)'.encode(), editing.data)
+            self.assertIn('id="extra-points-section"'.encode(), editing.data)
+            self.assertIn('id="aspects-section"'.encode(), editing.data)
+            self.assertIn('id="fill-extra-points-btn"'.encode(), editing.data)
+            self.assertIn('id="fill-aspects-btn"'.encode(), editing.data)
+            self.assertIn('id="add-question-btn"'.encode(), editing.data)
             self.assertIn('Etapa 1 · Aspectos'.encode(), editing.data)
             self.assertIn('Etapa 2 · Texto dos aspectos selecionados'.encode(), editing.data)
-            review = client.post(calculated.location + '/revisar', data={'csrf': token, 'version': '0', 'points': ['ascendant', 'sun', 'moon'],
-                                  'comment_sun': 'Meu Sol', 'question': 'Minha pergunta', 'answer': 'Minha leitura', 'tikun': 'Minha correção'})
+            review = client.post(
+                calculated.location + '/revisar',
+                data={
+                    'csrf': token,
+                    'version': '0',
+                    'points': ['ascendant', 'sun', 'moon'],
+                    'comment_sun': 'Meu Sol',
+                    'question': 'Minha pergunta',
+                    'answer': 'Minha leitura',
+                    'question_2': 'Segunda pergunta',
+                    'answer_2': 'Segunda leitura',
+                    'question_3': 'Terceira pergunta',
+                    'answer_3': 'Terceira leitura',
+                    'tikun': 'Minha correção',
+                },
+            )
             self.assertEqual(review.status_code, 200)
             self.assertIn('id="pdf-zoom-in"'.encode(), review.data)
             revision_id = re.search(rb'/revisoes/(\d+)/previa', review.data).group(1).decode()
             preview = client.get(f'/revisoes/{revision_id}/previa')
             self.assertIn('Minha leitura'.encode(), preview.data)
+            self.assertIn('Segunda leitura'.encode(), preview.data)
+            self.assertIn('Terceira leitura'.encode(), preview.data)
+            reopened = client.get(calculated.location)
+            self.assertIn('Segunda pergunta'.encode(), reopened.data)
+            self.assertIn('Terceira pergunta'.encode(), reopened.data)
             preview_pdf = client.get(f'/revisoes/{revision_id}/previa-pdf')
             self.assertEqual(preview_pdf.status_code, 200)
             self.assertEqual(preview_pdf.mimetype, 'application/pdf')

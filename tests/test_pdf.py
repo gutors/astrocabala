@@ -78,3 +78,21 @@ class PDFTests(unittest.TestCase):
             self.assertIn('ASTROCABALA', text)
             self.assertIn('Gustavo Schmid de Jesus', text)
             self.assertIn('gustavoastrocabala@gmail.com', text)
+
+    def test_pdf_renders_up_to_three_questions(self):
+        revision = {
+            **self.revision,
+            'questions': [
+                {'question': 'Primeira pergunta?', 'answer': 'Primeira resposta.'},
+                {'question': 'Segunda pergunta?', 'answer': 'Segunda resposta.'},
+                {'question': 'Terceira pergunta?', 'answer': 'Terceira resposta.'},
+            ],
+        }
+        html, document = render_revision(self.chart, self.appointment, revision)
+        self.assertIn('Suas perguntas', html)
+        self.assertIn('Pergunta 1', html)
+        self.assertIn('Pergunta 2', html)
+        self.assertIn('Pergunta 3', html)
+        self.assertIn('Segunda resposta.', html)
+        self.assertIn('Terceira resposta.', html)
+        self.assertTrue(document.write_pdf().startswith(b'%PDF-'))
