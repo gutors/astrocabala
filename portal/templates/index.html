@@ -1,39 +1,1309 @@
-{% extends 'base.html' %}{% block body %}
-<h1>Novo atendimento</h1><p class="lead">Informe os dados de nascimento e confira a localidade antes de calcular o mapa.</p>
-{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
-<div class="layout"><form class="panel" method="post" action="/calcular"><input type="hidden" name="csrf" value="{{ csrf }}">
-<div class="grid"><label class="wide">Nome de preferência<input name="name" required autocomplete="off"></label>
-<div class="wide">
-  <span style="display:block;font-weight:600;margin-bottom:5px">Sexo (para concordância das leituras)</span>
-  <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
-    <label style="display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border:1px solid #9bafa6;border-radius:6px;background:white;cursor:pointer">
-      <input type="radio" name="gender" value="female" checked>♀ Feminino
+{% extends 'base.html' %}
+{% block body %}
+<style>
+  .intake-form {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .intake-form label {
+    font-weight: 600;
+    font-size: 13.5px;
+    margin: 0;
+  }
+
+  .intake-form input,
+  .intake-form select,
+  .intake-form textarea {
+    margin-top: 0;
+    min-height: 44px;
+    padding: 9px 11px;
+    font-size: 15px;
+    border-radius: 6px;
+    font-variant-numeric: tabular-nums;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .intake-form input[type="date"],
+  .intake-form input[type="time"] {
+    height: 44px;
+    line-height: 1.2;
+    padding: 8px 10px;
+    -webkit-appearance: none;
+    appearance: none;
+    background-color: #ffffff;
+  }
+
+  .intake-form textarea {
+    min-height: 86px;
+  }
+
+  .intake-row-name-gender {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px;
+    align-items: end;
+  }
+
+  .intake-row-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    align-items: end;
+  }
+
+  .intake-row-datetime {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: 10px;
+    align-items: end;
+  }
+
+  .intake-datetime-meta {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    margin-top: 2px;
+  }
+
+  .intake-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+  }
+
+  .intake-field-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 20px;
+  }
+
+  .intake-label {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .intake-optional {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--muted);
+  }
+
+  .intake-segmented {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 3px;
+    border: 1px solid #9bafa6;
+    border-radius: 8px;
+    background: #f6faf8;
+    gap: 3px;
+    min-height: 42px;
+  }
+
+  .intake-segmented-option {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 0 12px;
+    min-height: 34px;
+    border-radius: 6px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--muted);
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+    transition: background 140ms ease, color 140ms ease;
+  }
+
+  .intake-segmented-option input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+    width: 1px;
+    height: 1px;
+    min-height: 0;
+    padding: 0;
+    margin: 0;
+  }
+
+  .intake-segmented-option svg {
+    display: block;
+    width: 15px;
+    height: 15px;
+    flex: 0 0 auto;
+  }
+
+  .intake-segmented-option:has(input:checked) {
+    background: var(--accent);
+    color: #ffffff;
+    box-shadow: 0 1px 3px rgba(23, 46, 43, 0.18);
+  }
+
+  .intake-segmented-option:has(input:focus-visible) {
+    outline: 3px solid #b77b18;
+    outline-offset: 1px;
+  }
+
+  .intake-link-btn {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--accent);
+    font: 600 12.5px/1.2 system-ui, sans-serif;
+    padding: 2px 4px;
+    border-radius: 4px;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+  }
+
+  .intake-link-btn:hover {
+    color: #183e33;
+    background: #e6f0ec;
+  }
+
+  .intake-micro-pills {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 3px;
+    padding: 3px;
+    background: #ffffff;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    width: 100%;
+  }
+
+  .intake-micro-pill {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font: 600 13px/1.2 system-ui, sans-serif;
+    padding: 8px 6px;
+    border-radius: 6px;
+    cursor: pointer;
+    text-align: center;
+    white-space: nowrap;
+    transition: background 140ms ease, color 140ms ease;
+  }
+
+  .intake-micro-pill.is-active {
+    background: var(--accent);
+    color: #ffffff;
+  }
+
+  .intake-sub-box {
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #f6faf8;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .intake-sub-box[hidden] {
+    display: none;
+  }
+
+  .intake-sub-note {
+    margin: 0;
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .intake-city-combobox {
+    position: relative;
+  }
+
+  .intake-city-combobox[hidden] {
+    display: none;
+  }
+
+  .intake-city-search-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  .intake-city-icon {
+    position: absolute;
+    left: 11px;
+    color: var(--muted);
+    pointer-events: none;
+    display: flex;
+  }
+
+  .intake-form .intake-city-input {
+    padding-left: 34px;
+  }
+
+  .intake-city-results {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    z-index: 40;
+    background: #ffffff;
+    border: 1px solid #9bafa6;
+    border-radius: 8px;
+    box-shadow: 0 10px 26px rgba(23, 46, 43, 0.14);
+    max-height: 240px;
+    overflow-y: auto;
+    display: none;
+  }
+
+  .intake-city-results.is-open {
+    display: block;
+  }
+
+  .intake-city-item {
+    width: 100%;
+    text-align: left;
+    background: transparent;
+    color: var(--ink);
+    border: 0;
+    border-bottom: 1px solid #eef2f0;
+    border-radius: 0;
+    padding: 10px 12px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font: 500 14px/1.3 system-ui, sans-serif;
+  }
+
+  .intake-city-item:last-child {
+    border-bottom: 0;
+  }
+
+  .intake-city-item:hover {
+    background: #e6f0ec;
+  }
+
+  .intake-city-item-name {
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .intake-city-item-meta {
+    font-size: 12px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .intake-city-selected {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 12px;
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    background: #e6f0ec;
+  }
+
+  .intake-city-selected[hidden] {
+    display: none;
+  }
+
+  .intake-city-selected-text {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  .intake-city-selected-text strong {
+    font-size: 14px;
+    color: var(--ink);
+  }
+
+  .intake-city-selected-text span {
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .intake-city-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: 0 0 auto;
+  }
+
+  .intake-city-clear {
+    appearance: none;
+    border: 1px solid #9bafa6;
+    background: #ffffff;
+    color: var(--ink);
+    border-radius: 6px;
+    padding: 5px 10px;
+    font: 600 12.5px/1.2 system-ui, sans-serif;
+    cursor: pointer;
+  }
+
+  .intake-city-clear:hover {
+    background: #f4f8f6;
+  }
+
+  .intake-city-helper {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+
+  .intake-inline-error {
+    margin: 0;
+    font-size: 13px;
+    color: #9e2a23;
+    font-weight: 600;
+  }
+
+  .intake-inline-error[hidden] {
+    display: none;
+  }
+
+  .intake-context-notice {
+    border: 1px solid #d4a644;
+    background: #fff8e6;
+    color: #5c430d;
+    border-radius: 8px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 13.5px;
+  }
+
+  .intake-context-notice[hidden] {
+    display: none;
+  }
+
+  .intake-context-notice p {
+    margin: 0;
+    line-height: 1.45;
+  }
+
+  .intake-context-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .intake-context-title {
+    font-weight: 700;
+    color: #4d3709;
+  }
+
+  .intake-utc-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .intake-utc-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 9px 10px;
+    border: 1px solid #d4a644;
+    border-radius: 6px;
+    background: #ffffff;
+    cursor: pointer;
+    color: var(--ink);
+  }
+
+  .intake-utc-card input {
+    min-height: 0;
+    margin-top: 2px;
+    accent-color: var(--accent);
+  }
+
+  .intake-utc-card strong {
+    display: block;
+    font-size: 13px;
+  }
+
+  .intake-utc-card span {
+    display: block;
+    font-size: 12px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .intake-submit {
+    width: 100%;
+    padding: 13px 18px;
+    border-radius: 8px;
+    font-size: 15.5px;
+  }
+
+  .intake-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(16, 38, 32, 0.56);
+    z-index: 950;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+
+  .intake-modal-backdrop[hidden] {
+    display: none;
+  }
+
+  .intake-modal-card {
+    width: 100%;
+    max-width: 490px;
+    max-height: 90vh;
+    overflow-y: auto;
+    background: #ffffff;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 20px;
+    box-shadow: 0 14px 36px rgba(16, 38, 32, 0.28);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .intake-modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .intake-modal-head h2 {
+    margin: 0;
+    font-size: 1.3rem;
+  }
+
+  .intake-modal-close {
+    appearance: none;
+    border: 1px solid var(--line);
+    background: #f6faf8;
+    color: var(--ink);
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 20px;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .intake-guide-tip {
+    background: #f6faf8;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.45;
+  }
+
+  .intake-guide-tip strong {
+    color: var(--ink);
+  }
+
+  .intake-check-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    font-size: 13.5px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .intake-check-row input {
+    min-height: 0;
+    width: auto;
+    margin: 3px 0 0;
+    accent-color: var(--accent);
+  }
+
+  .intake-modal-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .intake-appt-item {
+    padding: 10px 0;
+    border-bottom: 1px solid #eef2f0;
+  }
+
+  .intake-appt-item:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+
+  .intake-appt-item a {
+    color: #183e33;
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .intake-appt-item a:hover {
+    text-decoration: underline;
+  }
+
+  @media (max-width: 700px) {
+    .intake-row-name-gender {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .intake-utc-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 420px) {
+    .intake-row-datetime {
+      grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+      gap: 8px;
+    }
+
+    .intake-form input[type="date"],
+    .intake-form input[type="time"] {
+      font-size: 14px;
+      padding: 8px 8px;
+    }
+
+    .intake-sub-box .intake-row-2 {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>
+
+<h1>Novo atendimento</h1>
+<p class="lead">Informe os dados de nascimento e selecione a cidade para calcular o mapa.</p>
+
+{% if error %}
+  <p class="error" role="alert">{{ error }}</p>
+{% endif %}
+
+<div class="layout">
+  <form class="panel intake-form" id="intake-form" method="post" action="/calcular">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="time_certainty" id="time-certainty" value="exact">
+    <input type="hidden" name="location_id" id="location-id" value="">
+    <input type="hidden" name="manual" id="manual-flag" value="">
+    <input type="hidden" name="manual_confirmed" id="manual-confirmed-hidden" value="">
+    <input type="hidden" name="manual_name" id="manual-name-hidden" value="">
+    <input type="hidden" name="manual_region" id="manual-region-hidden" value="">
+    <input type="hidden" name="manual_country" id="manual-country-hidden" value="">
+    <input type="hidden" name="manual_latitude" id="manual-lat-hidden" value="">
+    <input type="hidden" name="manual_longitude" id="manual-lng-hidden" value="">
+    <input type="hidden" name="manual_timezone" id="manual-tz-hidden" value="">
+    <input type="hidden" name="historical_review" id="historical-review-hidden" value="">
+    <input type="hidden" name="historical_source" id="historical-source-hidden" value="">
+    <input type="hidden" name="covers_window" id="covers-window-hidden" value="">
+    <input type="hidden" name="selected_utc" id="selected-utc-hidden" value="">
+    <input type="hidden" name="selected_end_utc" id="selected-end-utc-hidden" value="">
+    <input type="hidden" name="question" value="">
+
+    <div class="intake-row-name-gender">
+      <div class="intake-field">
+        <label for="intake-name">Nome de preferência</label>
+        <input id="intake-name" name="name" required autocomplete="off" placeholder="Ex.: Maria Clara">
+      </div>
+
+      <div class="intake-field">
+        <span class="intake-label">Sexo</span>
+        <div class="intake-segmented" role="radiogroup" aria-label="Sexo para concordância das leituras">
+          <label class="intake-segmented-option">
+            <input type="radio" name="gender" value="female" checked>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="9" r="5"></circle>
+              <line x1="12" y1="14" x2="12" y2="21"></line>
+              <line x1="9" y1="18" x2="15" y2="18"></line>
+            </svg>
+            <span>Feminino</span>
+          </label>
+          <label class="intake-segmented-option">
+            <input type="radio" name="gender" value="male">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="10" cy="14" r="5"></circle>
+              <line x1="13.8" y1="10.2" x2="20" y2="4"></line>
+              <polyline points="15 4 20 4 20 9"></polyline>
+            </svg>
+            <span>Masculino</span>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <div class="intake-field">
+      <div class="intake-row-datetime">
+        <div class="intake-field">
+          <label for="birth-date">Data de nascimento</label>
+          <input type="date" id="birth-date" name="birth_date" required>
+        </div>
+
+        <div class="intake-field" id="start-field">
+          <label for="birth-time" id="start-label">Hora</label>
+          <input type="time" id="birth-time" name="birth_time" required>
+        </div>
+      </div>
+
+      <div class="intake-datetime-meta">
+        <button type="button" class="intake-link-btn" id="certainty-toggle">Hora não é exata?</button>
+      </div>
+
+      <div class="intake-sub-box" id="certainty-box" hidden>
+        <div class="intake-field">
+          <span class="intake-label">Precisão do horário</span>
+          <div class="intake-micro-pills" role="group" aria-label="Precisão do horário">
+            <button type="button" class="intake-micro-pill is-active" data-certainty="exact">Exata</button>
+            <button type="button" class="intake-micro-pill" data-certainty="approximate">Aproximada</button>
+            <button type="button" class="intake-micro-pill" data-certainty="unknown">Sem hora</button>
+          </div>
+        </div>
+
+        <div id="end-fields" hidden>
+          <div class="intake-row-2">
+            <div class="intake-field">
+              <label for="end-time">Fim da faixa</label>
+              <input type="time" id="end-time" name="end_time">
+            </div>
+            <div class="intake-field">
+              <label for="end-date">Outro dia? <span class="intake-optional">(opcional)</span></label>
+              <input type="date" id="end-date" name="end_date">
+            </div>
+          </div>
+        </div>
+
+        <p class="intake-sub-note" id="unknown-note" hidden>
+          O sistema vai avaliar o dia civil inteiro (00h00 a 23h59) e indicar os pontos que mudam de signo ao longo do dia.
+        </p>
+      </div>
+    </div>
+
+    <div class="intake-context-notice" id="dst-start-notice" hidden>
+      <span class="intake-context-title">Horário repetido por fim de horário de verão</span>
+      <p>Nessa madrugada o relógio atrasou 1 hora, então o horário informado aconteceu duas vezes. Escolha qual passagem usar:</p>
+      <div class="intake-utc-grid" id="dst-start-options"></div>
+    </div>
+
+    <div class="intake-context-notice" id="dst-end-notice" hidden>
+      <span class="intake-context-title">Fim da faixa em horário repetido</span>
+      <p>O horário de término da faixa aconteceu duas vezes nessa data. Escolha qual passagem usar:</p>
+      <div class="intake-utc-grid" id="dst-end-options"></div>
+    </div>
+
+    <div class="intake-context-notice" id="historical-notice" hidden>
+      <div class="intake-context-head">
+        <span class="intake-context-title">Fuso histórico anterior a 1970</span>
+        <button type="button" class="intake-link-btn" id="historical-toggle">Ajustar fuso agora</button>
+      </div>
+      <p>Nascimentos antes de 1970 podem ter diferença de fuso na base histórica. Você pode calcular normalmente e conferir na tela do mapa antes de exportar o PDF, ou ajustar a diferença de horas agora.</p>
+
+      <div class="intake-field" id="historical-fields" hidden>
+        <label for="offset-minutes">Diferença do relógio local para o horário mundial (UTC) nessa data</label>
+        <select name="offset_minutes" id="offset-minutes">
+          <option value="">Usar fuso automático e conferir depois</option>
+          <option value="-180">−3h · Padrão Brasília (maior parte do Brasil)</option>
+          <option value="-120">−2h · Horário de verão de Brasília / Fernando de Noronha</option>
+          <option value="-240">−4h · Manaus / Cuiabá / Campo Grande / Rondônia</option>
+          <option value="-300">−5h · Acre / Nova York (inverno)</option>
+          <option value="0">0h · Lisboa (inverno) / Londres (UTC)</option>
+          <option value="60">+1h · Lisboa (verão) / Europa Ocidental</option>
+          <option value="120">+2h · Europa Central (verão) / Israel (inverno)</option>
+          <option value="180">+3h · Israel (verão) / Moscou</option>
+          <option value="-720">−12h (UTC−12)</option>
+          <option value="-660">−11h (UTC−11)</option>
+          <option value="-600">−10h (UTC−10 · Havaí)</option>
+          <option value="-540">−9h (UTC−9 · Alasca)</option>
+          <option value="-480">−8h (UTC−8 · Califórnia inverno)</option>
+          <option value="-420">−7h (UTC−7 · Montanhas EUA)</option>
+          <option value="-360">−6h (UTC−6 · México / Central EUA)</option>
+          <option value="-210">−3h30 (UTC−3:30 · Terra Nova)</option>
+          <option value="-60">−1h (UTC−1 · Açores / Cabo Verde)</option>
+          <option value="210">+3h30 (UTC+3:30 · Irã)</option>
+          <option value="240">+4h (UTC+4 · Dubai)</option>
+          <option value="270">+4h30 (UTC+4:30 · Cabul)</option>
+          <option value="300">+5h (UTC+5 · Paquistão)</option>
+          <option value="330">+5h30 (UTC+5:30 · Índia)</option>
+          <option value="360">+6h (UTC+6)</option>
+          <option value="420">+7h (UTC+7 · Tailândia)</option>
+          <option value="480">+8h (UTC+8 · China / Singapura)</option>
+          <option value="540">+9h (UTC+9 · Japão / Coreia)</option>
+          <option value="570">+9h30 (UTC+9:30 · Austrália Central)</option>
+          <option value="600">+10h (UTC+10 · Sydney)</option>
+          <option value="660">+11h (UTC+11)</option>
+          <option value="720">+12h (UTC+12 · Nova Zelândia)</option>
+          <option value="780">+13h (UTC+13)</option>
+          <option value="840">+14h (UTC+14)</option>
+        </select>
+        <p class="intake-sub-note">
+          Indique quantas horas o relógio do local estava atrás (−) ou à frente (+) de Londres/UTC na época. Ex.: Brasil normal = −3h; se estava em horário de verão = −2h.
+        </p>
+      </div>
+    </div>
+
+    <div class="intake-field">
+      <label for="place-search">Cidade de nascimento</label>
+      <div class="intake-city-combobox" id="city-combobox">
+        <div class="intake-city-search-wrap">
+          <span class="intake-city-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+          </span>
+          <input
+            id="place-search"
+            class="intake-city-input"
+            autocomplete="off"
+            placeholder="Digite pelo menos 2 letras (ex.: Maceió, São Paulo, Lisboa...)"
+          >
+        </div>
+        <div class="intake-city-results" id="place-results" role="listbox" aria-label="Cidades encontradas"></div>
+      </div>
+
+      <div class="intake-city-selected" id="city-selected" hidden>
+        <div class="intake-city-selected-text">
+          <strong id="city-selected-name"></strong>
+          <span id="city-selected-meta"></span>
+        </div>
+        <div class="intake-city-actions">
+          <button type="button" class="intake-city-clear" id="city-edit-manual" hidden>Editar</button>
+          <button type="button" class="intake-city-clear" id="city-clear">Trocar</button>
+        </div>
+      </div>
+
+      <p class="intake-inline-error" id="city-error" role="alert" hidden>
+        Selecione uma cidade na lista ou informe o local manualmente.
+      </p>
+
+      <div class="intake-city-helper">
+        <span>Busca automática com fuso horário oficial</span>
+        <button type="button" class="intake-link-btn" id="open-manual-modal">Não encontrou? Informar local manualmente</button>
+      </div>
+    </div>
+
+    <button type="submit" class="intake-submit">Calcular mapa</button>
+  </form>
+
+  <aside class="panel">
+    <h2>Atendimentos</h2>
+    {% for item in appointments %}
+      {% if item.latest_chart_id %}
+        <div class="intake-appt-item">
+          <a href="/mapas/{{ item.latest_chart_id }}">{{ item.data.name }}</a><br>
+          <span class="muted">{{ item.data.birth_label }}</span>
+        </div>
+      {% endif %}
+    {% else %}
+      <p class="hint">Os atendimentos salvos neste computador aparecerão aqui.</p>
+    {% endfor %}
+  </aside>
+</div>
+
+<div class="intake-modal-backdrop" id="manual-modal" hidden>
+  <div class="intake-modal-card" role="dialog" aria-modal="true" aria-labelledby="manual-modal-title">
+    <div class="intake-modal-head">
+      <h2 id="manual-modal-title">Informar local manualmente</h2>
+      <button type="button" class="intake-modal-close" id="manual-modal-close" aria-label="Fechar">×</button>
+    </div>
+
+    <div class="intake-guide-tip">
+      <strong>Como encontrar fácil:</strong> no Google Maps, clique com o botão direito (ou toque e segure no celular) no local de nascimento para copiar as coordenadas (ex.: <code>-9.6658, -35.7353</code>) e cole abaixo.
+    </div>
+
+    <div class="intake-field">
+      <label for="m-coords">Colar coordenadas do Google Maps <span class="intake-optional">(atalho)</span></label>
+      <input id="m-coords" placeholder="Ex.: -9.6658, -35.7353" autocomplete="off">
+    </div>
+
+    <div class="intake-field">
+      <label for="m-name">Nome da localidade</label>
+      <input id="m-name" placeholder="Ex.: Marechal Deodoro" autocomplete="off">
+    </div>
+
+    <div class="intake-row-2">
+      <div class="intake-field">
+        <label for="m-region">Estado / Região</label>
+        <input id="m-region" placeholder="Ex.: AL" autocomplete="off">
+      </div>
+      <div class="intake-field">
+        <label for="m-country">País</label>
+        <input id="m-country" value="Brasil" autocomplete="off">
+      </div>
+    </div>
+
+    <div class="intake-row-2">
+      <div class="intake-field">
+        <label for="m-lat">Latitude</label>
+        <input id="m-lat" type="number" step="any" min="-90" max="90" placeholder="-9.6658">
+      </div>
+      <div class="intake-field">
+        <label for="m-lng">Longitude</label>
+        <input id="m-lng" type="number" step="any" min="-180" max="180" placeholder="-35.7353">
+      </div>
+    </div>
+
+    <div class="intake-field">
+      <label for="m-tz">Fuso horário (IANA)</label>
+      <input id="m-tz" list="common-iana-zones" placeholder="Ex.: America/Sao_Paulo ou America/Maceio" autocomplete="off">
+      <datalist id="common-iana-zones">
+        <option value="America/Sao_Paulo">Brasília / Sudeste / Sul</option>
+        <option value="America/Maceio">Alagoas / Sergipe</option>
+        <option value="America/Recife">Pernambuco</option>
+        <option value="America/Fortaleza">Ceará / Maranhão / RN / PB / PI</option>
+        <option value="America/Bahia">Bahia</option>
+        <option value="America/Belem">Pará / Amapá</option>
+        <option value="America/Manaus">Amazonas</option>
+        <option value="America/Cuiaba">Mato Grosso</option>
+        <option value="America/Campo_Grande">Mato Grosso do Sul</option>
+        <option value="America/Porto_Velho">Rondônia</option>
+        <option value="America/Boa_Vista">Roraima</option>
+        <option value="America/Rio_Branco">Acre</option>
+        <option value="Europe/Lisbon">Portugal (Lisboa)</option>
+      </datalist>
+    </div>
+
+    <label class="intake-check-row">
+      <input type="checkbox" id="m-confirmed">
+      <span>Conferi as coordenadas e o fuso horário deste local</span>
     </label>
-    <label style="display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border:1px solid #9bafa6;border-radius:6px;background:white;cursor:pointer">
-      <input type="radio" name="gender" value="male">♂ Masculino
-    </label>
+
+    <p class="intake-inline-error" id="manual-modal-error" role="alert" hidden></p>
+
+    <div class="intake-modal-footer">
+      <button type="button" class="secondary" id="manual-modal-cancel">Cancelar</button>
+      <button type="button" id="manual-modal-save">Confirmar local</button>
+    </div>
   </div>
 </div>
-<label>Data de nascimento<input type="date" name="birth_date" required></label><label>Grau de certeza<select name="time_certainty" id="certainty"><option value="exact">Hora exata</option><option value="approximate">Hora aproximada</option><option value="unknown">Hora desconhecida</option></select></label>
-<label id="start-label">Hora local ou início da faixa<input type="time" name="birth_time" id="birth-time" required></label><div id="end-fields" hidden><label>Fim da faixa<input type="time" name="end_time" id="end-time"></label><label>Data do fim, se for outro dia<input type="date" name="end_date"></label></div>
-<label class="wide">Buscar cidade ou localidade<input id="place-search" autocomplete="off" placeholder="Digite pelo menos duas letras"></label>
-<label class="wide">Escolha a localidade<select name="location_id" id="places" required><option value="">Busque e selecione uma localidade</option></select></label>
-<label class="wide">Pergunta da pessoa<textarea name="question"></textarea></label></div>
-<details><summary>Informar local manualmente</summary><p class="hint">Use coordenadas verificadas e confirme o fuso IANA.</p>
-<label><input type="checkbox" name="manual" id="manual" value="yes">Usar localidade informada manualmente</label><label>Localidade<input name="manual_name"></label><label>Região<input name="manual_region"></label><label>País<input name="manual_country"></label><label>Latitude<input name="manual_latitude" type="number" step="any" min="-90" max="90"></label><label>Longitude<input name="manual_longitude" type="number" step="any" min="-180" max="180"></label><label>Fuso IANA<input name="manual_timezone" placeholder="America/Maceio"></label><label><input type="checkbox" name="manual_confirmed" value="yes">Conferi as coordenadas e o fuso</label></details>
-<details><summary>Conferência de horário histórico</summary><p class="hint">Para nascimentos antes de 1970 ou quando houver dúvida, confirme o horário usado ou registre uma correção com sua fonte.</p>
-<label><input type="checkbox" name="timezone_doubt" value="yes">Há uma divergência conhecida no fuso</label>
-<label><input type="radio" name="historical_review" value="" checked>Conferir após o cálculo</label><label><input type="radio" name="historical_review" value="correction">Uma correção para toda a faixa</label><label><input type="radio" name="historical_review" value="corrections">Duas regras em trechos diferentes</label>
-<label>Offset em minutos em relação ao UTC<input name="offset_minutes" type="number" min="-1439" max="1439" placeholder="Ex.: -180"></label><label>Fonte da correção<input name="historical_source"></label>
-<label><input type="checkbox" name="covers_window" value="yes">A fonte cobre toda a faixa informada</label>
-<label>Início do segundo trecho local<input type="datetime-local" name="split_local"></label><label>Offset do segundo trecho em minutos<input type="number" name="second_offset_minutes" min="-1439" max="1439"></label><label>Fonte do segundo trecho<input name="second_source"></label>
-<label>Opção UTC para horário repetido<input name="selected_utc" placeholder="Ex.: 2019-02-17T02:30:00+00:00"></label></details>
-<label>Opção UTC do fim da faixa, se repetido<input name="selected_end_utc" placeholder="Ex.: 2019-02-17T02:30:00+00:00"></label>
-<button type="submit">Calcular mapa</button></form>
-<aside class="panel"><h2>Atendimentos</h2>{% for item in appointments %}{% if item.latest_chart_id %}<p><a href="/mapas/{{ item.latest_chart_id }}">{{ item.data.name }}</a><br><span class="muted">{{ item.data.birth_label }}</span></p>{% endif %}{% else %}<p class="hint">Os atendimentos salvos neste computador aparecerão aqui.</p>{% endfor %}</aside></div>
+
 <script>
-const input=document.getElementById('place-search'), select=document.getElementById('places');let serial=0;
-document.getElementById('manual').addEventListener('change',event=>{select.required=!event.target.checked});
-document.getElementById('certainty').addEventListener('change',event=>{const mode=event.target.value;document.getElementById('start-label').hidden=mode==='unknown';document.getElementById('birth-time').required=mode!=='unknown';document.getElementById('end-fields').hidden=mode!=='approximate';document.getElementById('end-time').required=mode==='approximate'});
-input.addEventListener('input',async()=>{const current=++serial;select.replaceChildren(new Option('Busque e selecione uma localidade',''));if(input.value.trim().length<2)return;const response=await fetch('/localidades?q='+encodeURIComponent(input.value));if(!response.ok||current!==serial)return;for(const row of await response.json()){const label=[row.name,row.municipality&&row.municipality!==row.name?row.municipality:'',row.region,row.country,row.timezone||'fuso pendente'].filter(Boolean).join(' · ');select.add(new Option(label,row.id))}});
-</script>{% endblock %}
+(function () {
+  var form = document.getElementById('intake-form');
+  var certaintyHidden = document.getElementById('time-certainty');
+  var certaintyToggle = document.getElementById('certainty-toggle');
+  var certaintyBox = document.getElementById('certainty-box');
+  var startField = document.getElementById('start-field');
+  var startLabel = document.getElementById('start-label');
+  var birthDate = document.getElementById('birth-date');
+  var birthTime = document.getElementById('birth-time');
+  var endFields = document.getElementById('end-fields');
+  var endTime = document.getElementById('end-time');
+  var endDate = document.getElementById('end-date');
+  var unknownNote = document.getElementById('unknown-note');
+
+  var placeSearch = document.getElementById('place-search');
+  var placeResults = document.getElementById('place-results');
+  var cityCombobox = document.getElementById('city-combobox');
+  var citySelected = document.getElementById('city-selected');
+  var citySelectedName = document.getElementById('city-selected-name');
+  var citySelectedMeta = document.getElementById('city-selected-meta');
+  var cityClear = document.getElementById('city-clear');
+  var cityEditManual = document.getElementById('city-edit-manual');
+  var cityError = document.getElementById('city-error');
+  var locationIdHidden = document.getElementById('location-id');
+
+  var manualFlag = document.getElementById('manual-flag');
+  var manualConfirmedHidden = document.getElementById('manual-confirmed-hidden');
+  var manualNameHidden = document.getElementById('manual-name-hidden');
+  var manualRegionHidden = document.getElementById('manual-region-hidden');
+  var manualCountryHidden = document.getElementById('manual-country-hidden');
+  var manualLatHidden = document.getElementById('manual-lat-hidden');
+  var manualLngHidden = document.getElementById('manual-lng-hidden');
+  var manualTzHidden = document.getElementById('manual-tz-hidden');
+
+  var historicalNotice = document.getElementById('historical-notice');
+  var historicalToggle = document.getElementById('historical-toggle');
+  var historicalFields = document.getElementById('historical-fields');
+  var offsetSelect = document.getElementById('offset-minutes');
+  var historicalReviewHidden = document.getElementById('historical-review-hidden');
+  var historicalSourceHidden = document.getElementById('historical-source-hidden');
+  var coversWindowHidden = document.getElementById('covers-window-hidden');
+
+  var dstStartNotice = document.getElementById('dst-start-notice');
+  var dstStartOptions = document.getElementById('dst-start-options');
+  var dstEndNotice = document.getElementById('dst-end-notice');
+  var dstEndOptions = document.getElementById('dst-end-options');
+  var selectedUtcHidden = document.getElementById('selected-utc-hidden');
+  var selectedEndUtcHidden = document.getElementById('selected-end-utc-hidden');
+
+  var manualModal = document.getElementById('manual-modal');
+  var openManualBtn = document.getElementById('open-manual-modal');
+  var closeManualBtn = document.getElementById('manual-modal-close');
+  var cancelManualBtn = document.getElementById('manual-modal-cancel');
+  var saveManualBtn = document.getElementById('manual-modal-save');
+  var manualModalError = document.getElementById('manual-modal-error');
+  var mCoords = document.getElementById('m-coords');
+  var mName = document.getElementById('m-name');
+  var mRegion = document.getElementById('m-region');
+  var mCountry = document.getElementById('m-country');
+  var mLat = document.getElementById('m-lat');
+  var mLng = document.getElementById('m-lng');
+  var mTz = document.getElementById('m-tz');
+  var mConfirmed = document.getElementById('m-confirmed');
+
+  var activeTimezone = '';
+  var searchSerial = 0;
+  var dstSerial = 0;
+
+  /* --- Precisão do horário --- */
+  function setCertainty(mode) {
+    certaintyHidden.value = mode;
+    document.querySelectorAll('[data-certainty]').forEach(function (btn) {
+      btn.classList.toggle('is-active', btn.getAttribute('data-certainty') === mode);
+    });
+    var isUnknown = mode === 'unknown';
+    var isApprox = mode === 'approximate';
+    birthTime.required = !isUnknown;
+    birthTime.disabled = isUnknown;
+    startField.style.opacity = isUnknown ? '0.45' : '1';
+    startLabel.textContent = isApprox ? 'Início da faixa' : 'Hora';
+    certaintyToggle.textContent = mode === 'exact'
+      ? 'Hora não é exata?'
+      : (isApprox ? 'Alterar precisão (faixa aproximada)' : 'Alterar precisão (sem hora)');
+    endFields.hidden = !isApprox;
+    endTime.required = isApprox;
+    unknownNote.hidden = !isUnknown;
+    syncHistoricalHidden();
+    checkAmbiguousTimes();
+  }
+
+  certaintyToggle.addEventListener('click', function () {
+    certaintyBox.hidden = !certaintyBox.hidden;
+  });
+
+  document.querySelectorAll('[data-certainty]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      setCertainty(btn.getAttribute('data-certainty'));
+    });
+  });
+
+  /* --- Aviso contextual: antes de 1970 --- */
+  function syncHistoricalHidden() {
+    var val = offsetSelect.value;
+    if (!historicalNotice.hidden && !historicalFields.hidden && val !== '') {
+      historicalReviewHidden.value = 'correction';
+      historicalSourceHidden.value = 'Confirmado pelo astrólogo no atendimento';
+      coversWindowHidden.value = certaintyHidden.value === 'exact' ? '' : 'yes';
+    } else {
+      historicalReviewHidden.value = '';
+      historicalSourceHidden.value = '';
+      coversWindowHidden.value = '';
+    }
+  }
+
+  function evaluatePre1970() {
+    var dateVal = birthDate.value;
+    var year = dateVal ? parseInt(dateVal.slice(0, 4), 10) : 2000;
+    var isPre1970 = !isNaN(year) && year < 1970;
+    historicalNotice.hidden = !isPre1970;
+    if (!isPre1970) {
+      historicalFields.hidden = true;
+      offsetSelect.value = '';
+    }
+    syncHistoricalHidden();
+  }
+
+  historicalToggle.addEventListener('click', function () {
+    historicalFields.hidden = !historicalFields.hidden;
+    historicalToggle.textContent = historicalFields.hidden ? 'Ajustar fuso agora' : 'Ocultar ajuste';
+    syncHistoricalHidden();
+  });
+
+  offsetSelect.addEventListener('change', syncHistoricalHidden);
+
+  /* --- Aviso contextual: horário repetido por fim de horário de verão --- */
+  function renderDstOptions(container, noticeEl, options, radioName, hiddenInput) {
+    container.innerHTML = '';
+    if (!options || options.length <= 1) {
+      noticeEl.hidden = true;
+      hiddenInput.value = '';
+      return;
+    }
+    options.forEach(function (opt, idx) {
+      var label = document.createElement('label');
+      label.className = 'intake-utc-card';
+
+      var radio = document.createElement('input');
+      radio.type = 'radio';
+      radio.name = radioName;
+      radio.value = opt.iso;
+      if (idx === 0) {
+        radio.checked = true;
+        hiddenInput.value = opt.iso;
+      }
+      radio.addEventListener('change', function () {
+        if (radio.checked) {
+          hiddenInput.value = opt.iso;
+        }
+      });
+
+      var textWrap = document.createElement('div');
+      var title = document.createElement('strong');
+      title.textContent = opt.label;
+      var meta = document.createElement('span');
+      meta.textContent = opt.iso.replace('T', ' ').replace('+00:00', ' UTC');
+      textWrap.appendChild(title);
+      textWrap.appendChild(meta);
+
+      label.appendChild(radio);
+      label.appendChild(textWrap);
+      container.appendChild(label);
+    });
+    noticeEl.hidden = false;
+  }
+
+  function checkAmbiguousTimes() {
+    var mode = certaintyHidden.value;
+    if (mode === 'unknown' || !activeTimezone || !birthDate.value || !birthTime.value) {
+      dstStartNotice.hidden = true;
+      dstEndNotice.hidden = true;
+      selectedUtcHidden.value = '';
+      selectedEndUtcHidden.value = '';
+      return;
+    }
+    var params = new URLSearchParams();
+    params.set('timezone', activeTimezone);
+    params.set('birth_date', birthDate.value);
+    params.set('birth_time', birthTime.value);
+    if (mode === 'approximate' && endTime.value) {
+      params.set('end_date', endDate.value || birthDate.value);
+      params.set('end_time', endTime.value);
+    }
+    var current = ++dstSerial;
+    fetch('/localidades/verificar-horario?' + params.toString())
+      .then(function (resp) {
+        return resp.ok ? resp.json() : null;
+      })
+      .then(function (data) {
+        if (!data || current !== dstSerial) {
+          return;
+        }
+        renderDstOptions(dstStartOptions, dstStartNotice, data.start_options, 'dst_start_choice', selectedUtcHidden);
+        renderDstOptions(dstEndOptions, dstEndNotice, data.end_options, 'dst_end_choice', selectedEndUtcHidden);
+      })
+      .catch(function () {});
+  }
+
+  birthDate.addEventListener('change', function () {
+    evaluatePre1970();
+    checkAmbiguousTimes();
+  });
+  birthTime.addEventListener('change', checkAmbiguousTimes);
+  endTime.addEventListener('change', checkAmbiguousTimes);
+  endDate.addEventListener('change', checkAmbiguousTimes);
+
+  /* --- Autocomplete de cidade após 2 letras --- */
+  function showSelectedCity(title, meta, timezone, isManual) {
+    citySelectedName.textContent = title;
+    citySelectedMeta.textContent = meta;
+    activeTimezone = timezone || '';
+    cityCombobox.hidden = true;
+    citySelected.hidden = false;
+    cityEditManual.hidden = !isManual;
+    placeResults.classList.remove('is-open');
+    cityError.hidden = true;
+    checkAmbiguousTimes();
+  }
+
+  function clearSelectedCity() {
+    locationIdHidden.value = '';
+    manualFlag.value = '';
+    manualConfirmedHidden.value = '';
+    activeTimezone = '';
+    citySelected.hidden = true;
+    cityCombobox.hidden = false;
+    placeSearch.value = '';
+    placeResults.classList.remove('is-open');
+    checkAmbiguousTimes();
+    placeSearch.focus();
+  }
+
+  placeSearch.addEventListener('input', function () {
+    var query = placeSearch.value.trim();
+    var current = ++searchSerial;
+    placeResults.innerHTML = '';
+    if (query.length < 2) {
+      placeResults.classList.remove('is-open');
+      return;
+    }
+    fetch('/localidades?q=' + encodeURIComponent(query))
+      .then(function (resp) {
+        return resp.ok ? resp.json() : [];
+      })
+      .then(function (rows) {
+        if (current !== searchSerial) {
+          return;
+        }
+        placeResults.innerHTML = '';
+        if (!rows.length) {
+          var empty = document.createElement('div');
+          empty.className = 'intake-city-item';
+          empty.style.cursor = 'default';
+          empty.innerHTML =
+            '<span class="intake-city-item-name">Nenhuma localidade encontrada</span>' +
+            '<span class="intake-city-item-meta">Use "Informar local manualmente" logo abaixo</span>';
+          placeResults.appendChild(empty);
+          placeResults.classList.add('is-open');
+          return;
+        }
+        rows.forEach(function (row) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'intake-city-item';
+          var mainParts = [
+            row.name,
+            row.municipality && row.municipality !== row.name ? row.municipality : '',
+            row.region
+          ].filter(Boolean);
+          var metaParts = [
+            row.country,
+            row.timezone || 'fuso pendente'
+          ].filter(Boolean);
+
+          var nameSpan = document.createElement('span');
+          nameSpan.className = 'intake-city-item-name';
+          nameSpan.textContent = mainParts.join(' · ');
+
+          var metaSpan = document.createElement('span');
+          metaSpan.className = 'intake-city-item-meta';
+          metaSpan.textContent = metaParts.join(' · ');
+
+          btn.appendChild(nameSpan);
+          btn.appendChild(metaSpan);
+          btn.addEventListener('click', function () {
+            manualFlag.value = '';
+            manualConfirmedHidden.value = '';
+            locationIdHidden.value = String(row.id);
+            showSelectedCity(mainParts.join(' · '), metaParts.join(' · '), row.timezone || '', false);
+          });
+          placeResults.appendChild(btn);
+        });
+        placeResults.classList.add('is-open');
+      })
+      .catch(function () {});
+  });
+
+  cityClear.addEventListener('click', clearSelectedCity);
+
+  document.addEventListener('click', function (event) {
+    if (!cityCombobox.contains(event.target)) {
+      placeResults.classList.remove('is-open');
+    }
+  });
+
+  /* --- Modal guiado de local manual --- */
+  function setManualModal(open) {
+    manualModal.hidden = !open;
+    manualModalError.hidden = true;
+    document.body.style.overflow = open ? 'hidden' : '';
+    if (open) {
+      mCoords.focus();
+    }
+  }
+
+  openManualBtn.addEventListener('click', function () {
+    setManualModal(true);
+  });
+  cityEditManual.addEventListener('click', function () {
+    setManualModal(true);
+  });
+  closeManualBtn.addEventListener('click', function () {
+    setManualModal(false);
+  });
+  cancelManualBtn.addEventListener('click', function () {
+    setManualModal(false);
+  });
+  manualModal.addEventListener('click', function (event) {
+    if (event.target === manualModal) {
+      setManualModal(false);
+    }
+  });
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && !manualModal.hidden) {
+      setManualModal(false);
+    }
+  });
+
+  mCoords.addEventListener('input', function () {
+    var parts = mCoords.value.split(',');
+    if (parts.length === 2) {
+      var lat = parts[0].trim();
+      var lng = parts[1].trim();
+      if (lat && lng && !isNaN(Number(lat)) && !isNaN(Number(lng))) {
+        mLat.value = lat;
+        mLng.value = lng;
+      }
+    }
+  });
+
+  saveManualBtn.addEventListener('click', function () {
+    var name = mName.value.trim();
+    var region = mRegion.value.trim();
+    var country = mCountry.value.trim();
+    var lat = mLat.value.trim();
+    var lng = mLng.value.trim();
+    var tz = mTz.value.trim();
+
+    if (!name || !region || !country || !lat || !lng || !tz) {
+      manualModalError.textContent = 'Preencha nome, estado/região, país, latitude, longitude e fuso horário.';
+      manualModalError.hidden = false;
+      return;
+    }
+    if (!mConfirmed.checked) {
+      manualModalError.textContent = 'Marque a confirmação de que conferiu as coordenadas e o fuso horário.';
+      manualModalError.hidden = false;
+      return;
+    }
+
+    locationIdHidden.value = '';
+    manualFlag.value = 'yes';
+    manualConfirmedHidden.value = 'yes';
+    manualNameHidden.value = name;
+    manualRegionHidden.value = region;
+    manualCountryHidden.value = country;
+    manualLatHidden.value = lat;
+    manualLngHidden.value = lng;
+    manualTzHidden.value = tz;
+
+    showSelectedCity(name + ' · ' + region, country + ' · ' + tz + ' (manual)', tz, true);
+    setManualModal(false);
+  });
+
+  /* --- Validação de localidade antes de enviar --- */
+  form.addEventListener('submit', function (event) {
+    if (!locationIdHidden.value && manualFlag.value !== 'yes') {
+      event.preventDefault();
+      cityError.hidden = false;
+      placeSearch.focus();
+    }
+  });
+})();
+</script>
+{% endblock %}

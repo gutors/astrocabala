@@ -67,6 +67,7 @@ from portal.astrocartography_methodology import (
 from ephemvis.wheel import PLANET_GLYPHS
 from portal.astrocartography_pdf import export_astrocartography_pdf, render_astrocartography_pdf
 from portal.astrocartography_svg import ANGLE_STYLES, BODY_COLORS, load_map_data
+from portal.civil_time import pinned_zone, utc_candidates
 from portal.domain import (
     default_elements_notes,
     default_point_comment,
@@ -753,6 +754,53 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
     @app.get('/localidades')
     def locations():
         return jsonify(search(root / 'catalog.sqlite', request.args.get('q', '')))
+
+    @app.get('/localidades/verificar-horario')
+    def check_local_time():
+        zone_name = request.args.get('timezone', '').strip()
+        location_id = request.args.get('location_id', '').strip()
+        if not zone_name and location_id:
+            try:
+                loc = get_location(root / 'catalog.sqlite', location_id)
+                zone_name = str(loc.get('timezone') or '').strip()
+            except (KeyError, ValueError):
+                zone_name = ''
+
+        def describe_options(date_str, time_str):
+            if not zone_name or not date_str or not time_str:
+                return []
+            try:
+                local_dt = datetime.fromisoformat(f'{date_str}T{time_str}')
+                candidates = utc_candidates(local_dt, zone_name)
+                if len(candidates) <= 1:
+                    return []
+                zone = pinned_zone(zone_name)
+                result = []
+                for idx, utc_dt in enumerate(candidates, start=1):
+                    offset = utc_dt.astimezone(zone).utcoffset()
+                    total_minutes = int(offset.total_seconds() // 60) if offset is not None else 0
+                    sign = '+' if total_minutes >= 0 else '-'
+                    abs_min = abs(total_minutes)
+                    hours = abs_min // 60
+                    minutes = abs_min % 60
+                    offset_label = f'UTC{sign}{hours}' if minutes == 0 else f'UTC{sign}{hours}:{minutes:02d}'
+                    result.append({
+                        'iso': utc_dt.isoformat(),
+                        'offset_label': offset_label,
+                        'label': f'{idx}ª passagem ({offset_label})',
+                    })
+                return result
+            except (ValueError, KeyError, OSError):
+                return []
+
+        birth_date = request.args.get('birth_date', '').strip()
+        birth_time = request.args.get('birth_time', '').strip()
+        end_date = request.args.get('end_date', '').strip() or birth_date
+        end_time = request.args.get('end_time', '').strip()
+        return jsonify({
+            'start_options': describe_options(birth_date, birth_time),
+            'end_options': describe_options(end_date, end_time),
+        })
 
     @app.post('/calcular')
     def calculate():

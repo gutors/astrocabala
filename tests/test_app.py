@@ -124,3 +124,22 @@ class AppTests(unittest.TestCase):
                     os.environ.pop(key, None)
                 else:
                     os.environ[key] = value
+
+    def test_check_local_time_detects_repeated_dst_hour(self):
+        with tempfile.TemporaryDirectory() as temp:
+            client = create_app(temp).test_client()
+
+            normal = client.get(
+                '/localidades/verificar-horario?timezone=America/Sao_Paulo&birth_date=1992-07-14&birth_time=14:30'
+            )
+            self.assertEqual(normal.status_code, 200)
+            self.assertEqual(normal.get_json()['start_options'], [])
+            self.assertEqual(normal.get_json()['end_options'], [])
+
+            repeated = client.get(
+                '/localidades/verificar-horario?timezone=America/Sao_Paulo&birth_date=2019-02-16&birth_time=23:30'
+            )
+            self.assertEqual(repeated.status_code, 200)
+            options = repeated.get_json()['start_options']
+            self.assertEqual(len(options), 2)
+            self.assertEqual([item['offset_label'] for item in options], ['UTC-2', 'UTC-3'])
