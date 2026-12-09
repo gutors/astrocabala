@@ -626,3 +626,105 @@ def comments_page(chart, comments):
         f'{"".join(cards)}'
         '</article>'
     )
+
+
+def transits_page(transits_data):
+    """Página opcional de Trânsitos dos 5 Planetas Lentos no relatório PDF."""
+    if not transits_data:
+        return ''
+    items = transits_data.get('items') or []
+    outer_houses = transits_data.get('outer_houses') or []
+    general_message = str(transits_data.get('general_message') or '').strip()
+    ref_label = str(transits_data.get('reference_date_label') or '').strip()
+    if not items and not general_message:
+        return ''
+
+    meta_html = f'<p class="page-meta">Referência: {escape(ref_label)}</p>' if ref_label else ''
+    intro_html = (
+        f'<div class="transits-intro">{_format_rich_text(general_message)}</div>'
+        if general_message
+        else ''
+    )
+
+    houses_html = ''
+    if outer_houses:
+        parts = []
+        for h in outer_houses:
+            house_text = (
+                f'Casa {h["house_num"]} ({h["house_short"]})'
+                if h.get('house_num')
+                else h.get('sign_formatted', '')
+            )
+            parts.append(
+                f'<span><strong>{escape(h.get("glyph", ""))} {escape(h.get("name", ""))}</strong> '
+                f'em {escape(house_text)}</span>'
+            )
+        houses_html = (
+            '<section class="transits-houses-box">'
+            '<h3>Panorama dos 5 lentos por casa</h3>'
+            f'<div class="transits-houses-list">{" · ".join(parts)}</div>'
+            '</section>'
+        )
+
+    table_html = ''
+    cards_html = ''
+    if items:
+        rows = []
+        cards = []
+        for item in items:
+            t_house = item.get('transit_house_num')
+            n_house = item.get('natal_house_num')
+            bridge = (
+                f'Casa {t_house} → Casa {n_house}'
+                if t_house and n_house
+                else (f'Casa {t_house}' if t_house else '—')
+            )
+            transit_label = (
+                f'{item.get("transit_glyph", "")} {item.get("transit_name", "")} '
+                f'{item.get("aspect_glyph", "")} {item.get("natal_name", "")} natal'
+            ).strip()
+            peak = str(item.get('peak_date_label') or '—')
+            rows.append(
+                '<tr>'
+                f'<td><strong>{escape(bridge)}</strong></td>'
+                f'<td>{escape(transit_label)}</td>'
+                f'<td>{escape(str(item.get("window_label") or ""))}</td>'
+                f'<td><strong>{escape(peak)}</strong></td>'
+                '</tr>'
+            )
+            note = str(item.get('note') or item.get('reading') or '').strip()
+            headline = str(item.get('headline') or transit_label).strip()
+            sub_parts = [transit_label]
+            if t_house and item.get('transit_house_short'):
+                sub_parts.append(f'Casa {t_house} ({item["transit_house_short"]})')
+            if n_house and item.get('natal_house_short'):
+                sub_parts.append(f'Casa {n_house} ({item["natal_house_short"]})')
+            if peak != '—':
+                sub_parts.append(f'Pico {peak}')
+            cards.append(
+                '<section class="transit-pdf-card">'
+                f'<h3>{escape(headline)}</h3>'
+                f'<p class="transit-pdf-meta">{escape(" · ".join(sub_parts))}</p>'
+                f'<div class="transit-pdf-body">{_format_rich_text(note)}</div>'
+                '</section>'
+            )
+
+        table_html = (
+            '<table class="transits-table">'
+            '<thead><tr>'
+            '<th>Ponte de Casas</th><th>Trânsito</th><th>Janela</th><th>Pico</th>'
+            '</tr></thead>'
+            f'<tbody>{"".join(rows)}</tbody>'
+            '</table>'
+        )
+        cards_html = ''.join(cards)
+
+    return (
+        '<article class="report-page transits-page">'
+        f'<div class="page-head"><h1>Trânsitos do Momento</h1>{meta_html}</div>'
+        f'{intro_html}'
+        f'{houses_html}'
+        f'{table_html}'
+        f'{cards_html}'
+        '</article>'
+    )

@@ -6,7 +6,7 @@ from weasyprint import HTML, default_url_fetcher
 
 from portal.branding import report_colophon_html
 from portal.domain import normalize_questions
-from portal.report import comments_page, elements_page, first_page, tikun_page
+from portal.report import comments_page, elements_page, first_page, tikun_page, transits_page
 
 MIN_REPORT_PAGES = 5
 MAX_REPORT_PAGES = 7
@@ -116,6 +116,18 @@ REPORT_STYLES = """<style>
   .qa-section:first-of-type { border-top: 0; padding-top: 0; margin-top: 0; }
   .qa-section h2 { margin: 0 0 1.6mm; }
   .qa-section h3 { margin: 2.4mm 0 1.2mm; color: #245c4a; }
+  .transits-intro p { font-size: 9.2pt; line-height: 1.44; color: #172e2b; margin: 0 0 2.6mm !important; }
+  .transits-houses-box { background: #f2f6f3; border: 1px solid #d4dfd8; border-radius: 1.8mm; padding: 2.4mm 3.2mm; margin: 0 0 3.2mm !important; }
+  .transits-houses-box h3 { margin: 0 0 1.2mm !important; font: 700 8.6pt/1.2 Arial, sans-serif; color: #183e33; }
+  .transits-houses-list { font-size: 8.3pt; line-height: 1.45; color: #172e2b; }
+  .transits-table { width: 100%; border-collapse: collapse; margin: 0 0 3.5mm; font-size: 8.4pt; }
+  .transits-table th, .transits-table td { text-align: left; padding: 1.8mm 2.2mm; border-bottom: 1px solid #d8e3dd; }
+  .transits-table th { background: #f4f8f5; color: #183e33; font-weight: 700; }
+  .transit-pdf-card { border-top: 1px solid #d8e3dd; padding: 2.4mm 0; margin: 0 0 1.8mm !important; break-inside: avoid; }
+  .transit-pdf-card h3 { margin: 0 0 1mm !important; font: 11.5pt/1.2 Georgia, serif; color: #183e33; }
+  .transit-pdf-meta { font-size: 8pt; color: #465e58; margin: 0 0 1.4mm !important; }
+  .transit-pdf-body p { font-size: 9pt; line-height: 1.42; color: #172e2b; margin: 0 0 1.4mm !important; }
+  .transit-pdf-body p:last-child { margin-bottom: 0 !important; }
 </style>"""
 
 
@@ -156,10 +168,12 @@ def render_revision(chart, appointment, revision):
     comments = comments_page(chart, revision.get('comments', []))
     elements = elements_page(chart, revision.get('elements'))
     tikun = tikun_page(chart, revision.get('tikun'))
+    transits = transits_page(revision.get('transits'))
     chapters = (
         comments
         + elements
         + tikun
+        + transits
         + _questions_page_html(revision)
     )
     html = page.replace('<header>', REPORT_STYLES + '<header>', 1).replace('</html>', chapters + '</html>')
@@ -172,8 +186,10 @@ def export_revision(chart, appointment, revision):
         raise ValueError('Confirme o horário histórico antes de exportar')
     _, document = render_revision(chart, appointment, revision)
     count = len(document.pages)
-    if not MIN_REPORT_PAGES <= count <= MAX_REPORT_PAGES:
+    has_transits = bool((revision.get('transits') or {}).get('items'))
+    max_pages = MAX_REPORT_PAGES + 1 if has_transits else MAX_REPORT_PAGES
+    if not MIN_REPORT_PAGES <= count <= max_pages:
         raise PageLimitError(
-            f'O relatório tem {count} páginas; ajuste o conteúdo para {MIN_REPORT_PAGES} a {MAX_REPORT_PAGES} páginas'
+            f'O relatório tem {count} páginas; ajuste o conteúdo para {MIN_REPORT_PAGES} a {max_pages} páginas'
         )
     return document.write_pdf()

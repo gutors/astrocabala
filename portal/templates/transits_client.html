@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#183e33">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="AstroCabala">
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+  <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='icons/apple-touch-icon.png') }}">
+  <link rel="manifest" href="/cliente/transitos/{{ client_token }}/manifest.webmanifest">
+  <title>Trânsitos · {{ client_name }} · AstroCabala</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='astro_client.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='transits.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='pwa_install.css') }}">
+  <style>
+    .client-header-brand h1 {
+      font-size: clamp(2.15rem, 3.4vw, 2.75rem);
+    }
+    .client-section-head h2 {
+      font-size: 1.85rem;
+    }
+    .client-feed-summary h4 {
+      font-size: 1.28rem;
+    }
+  </style>
+</head>
+<body>
+  <header class="client-header">
+    <div class="client-header-brand">
+      <div class="client-header-mark">
+        <img
+          src="{{ url_for('static', filename='logo-astrocabala-light.svg') }}"
+          width="40"
+          height="40"
+          alt="AstroCabala"
+        >
+        <div>
+          <h1>Trânsitos de {{ client_name }}</h1>
+          <p class="client-header-meta">{{ birth_label }} · {{ location_label }}</p>
+        </div>
+      </div>
+    </div>
+    <div class="client-header-actions">
+      <button
+        type="button"
+        class="client-header-btn is-install"
+        data-pwa-install-trigger
+        data-pwa-install-context="client"
+      >
+        Instalar app
+      </button>
+      <button type="button" class="client-header-btn" id="open-client-transit-guide">
+        Como ler seus trânsitos
+      </button>
+    </div>
+  </header>
+
+  <main class="client-main">
+    <!-- Destaques escolhidos pelo astrólogo -->
+    <section class="client-section">
+      <div class="client-section-head">
+        <h2>Destaques do Seu Momento</h2>
+        <p>
+          Trânsitos dos planetas lentos selecionados pelo seu astrólogo, mostrando em qual área da vida o movimento começa e onde ele repercute.
+        </p>
+      </div>
+
+      {% if curated_items %}
+        <div class="client-curated-grid">
+          {% for item in curated_items %}
+            <article class="client-city-card">
+              <div class="bridge-row">
+                {% if item.transit_house_num %}
+                  <span class="t-pill t-pill-transit">Casa {{ item.transit_house_num }} · {{ item.transit_house_short }}</span>
+                {% endif %}
+                {% if item.transit_house_num and item.natal_house_num %}
+                  <span aria-hidden="true">→</span>
+                {% endif %}
+                {% if item.natal_house_num %}
+                  <span class="t-pill t-pill-natal">Casa {{ item.natal_house_num }} · {{ item.natal_house_short }}</span>
+                {% endif %}
+              </div>
+              <div class="client-city-head">
+                <h3>{{ item.headline }}</h3>
+                <span class="t-pill t-pill-{{ item.nature }}">{{ item.nature_label }}</span>
+              </div>
+              <p class="client-city-note">{{ item.astrologer_note or item.reading }}</p>
+              <div class="client-city-lines">
+                <span><strong>Pico exato:</strong> <span class="tabular">{{ item.peak_date_label }}</span> ({{ item.window_label }})</span>
+                <span>{{ item.transit_glyph }} {{ item.transit_name }} {{ item.aspect_glyph }} {{ item.natal_name }} natal</span>
+              </div>
+            </article>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="client-empty-curated">
+          Seu astrólogo ainda não fixou trânsitos específicos neste estudo. Você pode acompanhar todos os seus ciclos ativos nas seções abaixo.
+        </div>
+      {% endif %}
+
+      {% if general_message %}
+        <div class="client-general-note">
+          <h3>Síntese do seu astrólogo</h3>
+          <p>{{ general_message }}</p>
+        </div>
+      {% endif %}
+    </section>
+
+    <!-- Camada 1: Onde os 5 lentos passam hoje -->
+    <section class="client-section panel">
+      <div class="client-section-head">
+        <h2>Mapa do Ciclo · Onde os 5 Lentos Estão em {{ transit_data.reference_date_label }}</h2>
+        <p>
+          Mesmo sem aspecto exato, Júpiter, Saturno, Urano, Netuno e Plutão movimentam por meses ou anos a casa por onde passam.
+        </p>
+      </div>
+      <div class="client-outer-grid">
+        {% for item in transit_data.outer_houses %}
+          <article class="client-outer-card">
+            <div class="client-outer-card-head">
+              <strong>
+                {{ item.glyph }} {{ item.name }}{% if item.house_num %} na Casa {{ item.house_num }}{% endif %}
+              </strong>
+              <span class="t-pill t-pill-neutral">{{ item.duration }}</span>
+            </div>
+            <div style="font-size:13px;font-weight:600;color:#245c4a">{{ item.house_short }}</div>
+            <p>{{ item.summary }}</p>
+          </article>
+        {% endfor %}
+      </div>
+    </section>
+
+    <!-- Camada 2: Explorar datas + Linha do Tempo -->
+    <section class="client-section panel">
+      <div class="client-section-head">
+        <h2>Explore Seus Trânsitos ao Longo do Tempo</h2>
+        <p>
+          Escolha uma data ou navegue pelos próximos meses para acompanhar quando cada ciclo ganha força.
+        </p>
+      </div>
+
+      <form method="get" action="/cliente/transitos/{{ client_token }}" class="transit-controls-row" style="margin-bottom:18px">
+        <div class="transit-date-box">
+          <label for="client-date-picker">Observar data:</label>
+          <input
+            type="date"
+            id="client-date-picker"
+            name="date"
+            value="{{ transit_data.reference_date_iso }}"
+          >
+          <button type="submit" class="client-focus-btn" style="padding:8px 14px;font-size:13.5px">Atualizar</button>
+        </div>
+        <a class="t-chip" href="/cliente/transitos/{{ client_token }}">Voltar para hoje</a>
+      </form>
+
+      {% if timeline.rows %}
+        <div class="cycle-timeline">
+          <div class="cycle-timeline-head">
+            <h3>Linha do Tempo (Próximos 6 meses)</h3>
+            <span class="muted" style="font-size:13px">O ponto branco indica o pico exato</span>
+          </div>
+          <div class="cycle-months tabular">
+            <span>Ponte</span>
+            {% for m in timeline.months %}
+              <span>{{ m }}</span>
+            {% endfor %}
+          </div>
+          {% for row in timeline.rows %}
+            <div class="cycle-row">
+              <div class="cycle-row-label" title="{{ row.title }}">{{ row.label }}</div>
+              <div class="cycle-track" title="{{ row.window_label }} (Pico: {{ row.peak_date_label }})">
+                <div
+                  class="cycle-bar is-{{ row.nature }}"
+                  style="left:{{ row.start_pct }}%;width:{{ row.width_pct }}%"
+                ></div>
+                <div class="cycle-peak-dot" style="left:{{ row.peak_pct }}%"></div>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      {% if transit_data.aspects %}
+        {% for item in transit_data.aspects %}
+          <details class="client-feed-item" {% if loop.first %}open{% endif %}>
+            <summary class="client-feed-summary">
+              <div>
+                <div class="bridge-row">
+                  {% if item.transit_house_num %}
+                    <span class="t-pill t-pill-transit">Casa {{ item.transit_house_num }} · {{ item.transit_house_short }}</span>
+                  {% endif %}
+                  {% if item.transit_house_num and item.natal_house_num %}
+                    <span aria-hidden="true">→</span>
+                  {% endif %}
+                  {% if item.natal_house_num %}
+                    <span class="t-pill t-pill-natal">Casa {{ item.natal_house_num }} · {{ item.natal_house_short }}</span>
+                  {% endif %}
+                </div>
+                <h4>{{ item.headline }}</h4>
+                <p style="margin:0;font-size:13px;color:var(--muted)" class="tabular">
+                  {{ item.window_label }} · Pico em {{ item.peak_date_label }}
+                </p>
+              </div>
+              <span class="t-pill t-pill-{{ item.nature }}">{{ item.nature_label }}</span>
+            </summary>
+            <div class="client-feed-body">
+              <p style="margin-top:12px">{{ item.reading }}</p>
+              <p class="transit-card-practical"><strong>Direção prática:</strong> {{ item.practical_focus }}</p>
+              <details style="margin:8px 0 0;font-size:13px;color:var(--muted)">
+                <summary>Ver dados técnicos do trânsito</summary>
+                <p style="margin:6px 0 0">
+                  {{ item.transit_glyph }} {{ item.transit_name }} ({{ item.transit_sign }}) em {{ item.aspect_name | lower }} ({{ item.aspect_glyph }}) com {{ item.natal_name }} natal ({{ item.natal_sign }}) · Orbe {{ item.orb }}° ({{ item.phase }}).
+                </p>
+              </details>
+            </div>
+          </details>
+        {% endfor %}
+      {% else %}
+        <div class="client-empty-curated">
+          Nenhum aspecto exato dos 5 planetas lentos está ativo nesta data específica. Você pode consultar o Mapa do Ciclo acima ou escolher outra data no seletor.
+        </div>
+      {% endif %}
+    </section>
+  </main>
+
+  <div class="transit-modal-backdrop" id="client-guide-modal" role="dialog" aria-modal="true" aria-labelledby="client-guide-title" hidden>
+    <div class="transit-modal-dialog">
+      <div class="transit-modal-head">
+        <h2 id="client-guide-title">Como ler seus trânsitos</h2>
+        <button type="button" class="client-focus-btn" id="close-client-guide-btn" style="padding:7px 12px;font-size:13.5px">Fechar</button>
+      </div>
+      <p><strong>O que são trânsitos?</strong> São os movimentos reais dos planetas lentos (Júpiter, Saturno, Urano, Netuno e Plutão) conversando com o seu Mapa Natal.</p>
+      <p><strong>Como ler a ponte de casas:</strong> A etiqueta verde indica a área da vida onde o movimento começa agora; a etiqueta dourada mostra onde ele repercute no seu mapa.</p>
+      <p><strong>Como usar no dia a dia:</strong> Trânsitos funcionam como previsão do clima — ajudam a escolher o melhor momento para estruturar, conversar, expandir ou descansar.</p>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const modal = document.getElementById('client-guide-modal');
+      const openBtn = document.getElementById('open-client-transit-guide');
+      const closeBtn = document.getElementById('close-client-guide-btn');
+      if (openBtn && modal) {
+        openBtn.addEventListener('click', () => { modal.hidden = false; });
+      }
+      if (closeBtn && modal) {
+        closeBtn.addEventListener('click', () => { modal.hidden = true; });
+      }
+      if (modal) {
+        modal.addEventListener('click', (e) => {
+          if (e.target === modal) {
+            modal.hidden = true;
+          }
+        });
+      }
+    })();
+  </script>
+  <script src="{{ url_for('static', filename='pwa_install.js') }}" defer></script>
+</body>
+</html>

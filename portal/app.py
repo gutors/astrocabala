@@ -90,6 +90,11 @@ from portal.report import LEVEL_LABELS, POINT_LABELS
 from portal.service import calculate_exact, calculate_range
 from portal.storage import USER_ROLES, RevisionConflict, Storage
 from portal.natal import EphemerisError
+from portal.transits import (
+    build_six_month_timeline,
+    calculate_transits,
+    merge_curated_transits,
+)
 from portal.wheel import wheel_svg
 
 
@@ -232,7 +237,7 @@ def _build_mandala_context(chart, sign_names):
     }
 
 
-def _build_edit_context(store, chart_id, *, error=None):
+def _build_edit_context(store, chart_id, *, error=None, ephemeris_path=None):
     saved = store.get_chart(chart_id)
     appointment = store.get_appointment(saved['appointment_id'])
     chart = saved['data']
@@ -317,6 +322,40 @@ def _build_edit_context(store, chart_id, *, error=None):
     elif 'elements' not in data:
         data['elements'] = default_elements
     questions = normalize_questions(data)
+    transits_editor = None
+    if ephemeris_path is not None and Path(ephemeris_path).exists():
+        try:
+            latest_transit_draft = store.latest_transit_draft(chart_id)
+            draft_payload = latest_transit_draft['data'] if latest_transit_draft else {}
+            saved_rev_transits = data.get('transits') or {}
+            ref_date = (
+                saved_rev_transits.get('reference_date_iso')
+                or draft_payload.get('reference_date')
+                or None
+            )
+            computed = calculate_transits(
+                chart,
+                target_date=ref_date,
+                ephemeris_path=ephemeris_path,
+                include_fast=False,
+            )
+            merge_curated_transits(computed, draft_payload)
+            if saved_rev_transits.get('items'):
+                rev_ids = {item.get('id') for item in saved_rev_transits['items'] if item.get('id')}
+                rev_notes = {
+                    item.get('id'): item.get('note', '')
+                    for item in saved_rev_transits['items']
+                    if item.get('id')
+                }
+                for item in computed['aspects']:
+                    item['include_pdf'] = item['id'] in rev_ids
+                    if item['id'] in rev_notes and rev_notes[item['id']]:
+                        item['astrologer_note'] = rev_notes[item['id']]
+                if saved_rev_transits.get('general_message'):
+                    computed['general_message'] = saved_rev_transits['general_message']
+            transits_editor = computed
+        except Exception:
+            transits_editor = None
     return {
         'chart': chart,
         'chart_id': chart_id,
@@ -337,6 +376,7 @@ def _build_edit_context(store, chart_id, *, error=None):
         'pending_labels': pending_labels,
         'exports': store.list_exports(saved['appointment_id']),
         'mandala': _build_mandala_context(chart, sign_names),
+        'transits_editor': transits_editor,
         'error': error,
     }
 
@@ -592,6 +632,8 @@ LOCAL_DEV_USER_EMAIL = 'local@localhost'
 PUBLIC_GET_PREFIXES = (
     '/cliente/astrocartografia/',
     '/api/cliente/astrocartografia/',
+    '/cliente/transitos/',
+    '/api/cliente/transitos/',
     '/static/',
     '/auth/',
     '/apple-touch-icon',
@@ -1052,7 +1094,12 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
     @app.get('/mapas/<int:chart_id>')
     def edit(chart_id):
         try:
-            context = _build_edit_context(store, chart_id, error=request.args.get('error'))
+            context = _build_edit_context(
+                store,
+                chart_id,
+                error=request.args.get('error'),
+                ephemeris_path=root / 'ephe',
+            )
         except KeyError:
             abort(404)
         return render_template('edit.html', **context)
@@ -1111,6 +1158,52 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
                         'question': q_val,
                         'answer': a_val,
                     })
+            selected_transit_ids = [
+                tid.strip()
+                for tid in request.form.getlist('transit_pdf_ids')
+                if tid.strip()
+            ]
+            transits_payload = None
+            if selected_transit_ids:
+                ref_date = request.form.get('transit_reference_date', '').strip() or None
+                computed_transits = calculate_transits(
+                    saved['data'],
+                    target_date=ref_date,
+                    ephemeris_path=root / 'ephe',
+                    include_fast=False,
+                )
+                by_id = {item['id']: item for item in computed_transits['aspects']}
+                chosen_items = []
+                for tid in selected_transit_ids:
+                    item = by_id.get(tid)
+                    if not item:
+                        continue
+                    note = request.form.get(f'transit_note_{tid}', '').strip()
+                    chosen_items.append({
+                        'id': item['id'],
+                        'transit_glyph': item['transit_glyph'],
+                        'transit_name': item['transit_name'],
+                        'aspect_glyph': item['aspect_glyph'],
+                        'aspect_name': item['aspect_name'],
+                        'natal_name': item['natal_name'],
+                        'transit_house_num': item['transit_house_num'],
+                        'transit_house_short': item['transit_house_short'],
+                        'natal_house_num': item['natal_house_num'],
+                        'natal_house_short': item['natal_house_short'],
+                        'window_label': item['window_label'],
+                        'peak_date_label': item['peak_date_label'],
+                        'headline': item['headline'],
+                        'reading': item['reading'],
+                        'note': note or item['reading'],
+                    })
+                if chosen_items:
+                    transits_payload = {
+                        'reference_date_iso': computed_transits['reference_date_iso'],
+                        'reference_date_label': computed_transits['reference_date_label'],
+                        'general_message': request.form.get('transit_general_message', '').strip(),
+                        'outer_houses': computed_transits['outer_houses'],
+                        'items': chosen_items,
+                    }
             data = {
                 'elements': request.form.get('elements', ''),
                 'comments': [{'title': available[key], 'text': request.form.get('comment_' + key, '')} for key in selected],
@@ -1119,15 +1212,18 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
                 'answer': qa_items[0]['answer'],
                 'questions': qa_items,
             }
+            if transits_payload:
+                data['transits'] = transits_payload
             revision_id, _ = store.save_revision(chart_id, data, int(request.form['version']))
             _, document = render_revision(saved['data'], appointment, data)
+            max_pages = MAX_REPORT_PAGES + 1 if transits_payload else MAX_REPORT_PAGES
             return render_template(
                 'review.html',
                 chart_id=chart_id,
                 revision_id=revision_id,
                 pages=len(document.pages),
                 min_pages=MIN_REPORT_PAGES,
-                max_pages=MAX_REPORT_PAGES,
+                max_pages=max_pages,
                 pending=saved['data']['birth']['historical_review_required'],
             )
         except (KeyError, ValueError, RevisionConflict) as exc:
@@ -2036,6 +2132,207 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
     def api_client_astrocartography_geometry(token):
         _load_client_share(token)
         return api_world_geometry()
+
+    def _parse_transit_draft_form(form):
+        ref_date = form.get('reference_date', '').strip() or datetime.now().strftime('%Y-%m-%d')
+        pinned_ids = [
+            tid.strip()
+            for tid in form.getlist('pinned_ids')
+            if tid.strip()
+        ]
+        pdf_ids = [
+            tid.strip()
+            for tid in form.getlist('pdf_ids')
+            if tid.strip()
+        ]
+        notes = {}
+        for key, value in form.items():
+            if key.startswith('note_'):
+                tid = key[5:].strip()
+                cleaned = str(value or '').strip()
+                if tid and cleaned:
+                    notes[tid] = cleaned
+        return {
+            'reference_date': ref_date,
+            'pinned_ids': pinned_ids,
+            'pdf_ids': pdf_ids,
+            'notes': notes,
+            'general_message': form.get('general_message', '').strip(),
+        }
+
+    @app.get('/mapas/<int:chart_id>/transitos')
+    def transits_studio(chart_id):
+        try:
+            saved = store.get_chart(chart_id)
+            appointment = store.get_appointment(saved['appointment_id'])
+        except KeyError:
+            abort(404)
+
+        latest_draft = store.latest_transit_draft(chart_id)
+        draft_data = latest_draft['data'] if latest_draft else {}
+        ref_date = request.args.get('date', '').strip() or draft_data.get('reference_date') or None
+        include_fast = request.args.get('include_fast') == '1'
+
+        try:
+            transit_data = calculate_transits(
+                saved['data'],
+                target_date=ref_date,
+                ephemeris_path=root / 'ephe',
+                include_fast=include_fast,
+            )
+            merge_curated_transits(transit_data, draft_data)
+        except (ValueError, EphemerisError) as exc:
+            return redirect(url_for('edit', chart_id=chart_id, error=str(exc)))
+
+        share = store.get_transit_share_for_chart(chart_id)
+        client_share_url = (
+            url_for('client_transits', token=share['token'], _external=True)
+            if share
+            else None
+        )
+
+        return render_template(
+            'transits.html',
+            chart_id=chart_id,
+            appointment=appointment,
+            chart=saved['data'],
+            transit_data=transit_data,
+            include_fast=include_fast,
+            client_share_url=client_share_url,
+            notice=request.args.get('notice'),
+            error=request.args.get('error'),
+        )
+
+    @app.post('/mapas/<int:chart_id>/transitos/salvar')
+    def save_transits_draft(chart_id):
+        try:
+            store.get_chart(chart_id)
+        except KeyError:
+            abort(404)
+
+        draft_data = _parse_transit_draft_form(request.form)
+        draft_id = store.save_transit_draft(chart_id, draft_data)
+        existing_share = store.get_transit_share_for_chart(chart_id)
+        if existing_share:
+            store.upsert_transit_share(chart_id, draft_id)
+
+        return redirect(
+            url_for(
+                'transits_studio',
+                chart_id=chart_id,
+                date=draft_data['reference_date'],
+                notice='Curadoria de trânsitos salva com sucesso.',
+            )
+        )
+
+    @app.post('/mapas/<int:chart_id>/transitos/compartilhar')
+    def share_transits(chart_id):
+        try:
+            store.get_chart(chart_id)
+        except KeyError:
+            abort(404)
+
+        latest_draft = store.latest_transit_draft(chart_id)
+        if latest_draft is None:
+            draft_id = store.save_transit_draft(
+                chart_id,
+                {
+                    'reference_date': datetime.now().strftime('%Y-%m-%d'),
+                    'pinned_ids': [],
+                    'pdf_ids': [],
+                    'notes': {},
+                    'general_message': '',
+                },
+            )
+        else:
+            draft_id = latest_draft['id']
+        store.upsert_transit_share(chart_id, draft_id)
+        return redirect(
+            url_for(
+                'transits_studio',
+                chart_id=chart_id,
+                notice='Link da Visão do Cliente gerado! Você já pode copiar e enviar.',
+            )
+        )
+
+    @app.get('/api/mapas/<int:chart_id>/transitos')
+    def api_transits_data(chart_id):
+        try:
+            saved = store.get_chart(chart_id)
+        except KeyError:
+            abort(404)
+
+        ref_date = request.args.get('date', '').strip() or None
+        include_fast = request.args.get('include_fast') == '1'
+        latest_draft = store.latest_transit_draft(chart_id)
+        draft_data = latest_draft['data'] if latest_draft else {}
+
+        try:
+            transit_data = calculate_transits(
+                saved['data'],
+                target_date=ref_date,
+                ephemeris_path=root / 'ephe',
+                include_fast=include_fast,
+            )
+            merge_curated_transits(transit_data, draft_data)
+            return jsonify(transit_data)
+        except (ValueError, EphemerisError) as exc:
+            return jsonify({'error': str(exc)}), 400
+
+    def _load_transit_share(token):
+        try:
+            share = store.get_transit_share_by_token(token)
+            saved = store.get_chart(share['chart_id'])
+            appointment = store.get_appointment(saved['appointment_id'])
+            draft = store.get_transit_draft(share['draft_id'])
+        except KeyError:
+            abort(404)
+        return share, saved, appointment, draft
+
+    @app.get('/cliente/transitos/<token>')
+    def client_transits(token):
+        _, saved, appointment, draft = _load_transit_share(token)
+        draft_data = draft['data'] or {}
+        ref_date = request.args.get('date', '').strip() or None
+
+        try:
+            transit_data = calculate_transits(
+                saved['data'],
+                target_date=ref_date,
+                ephemeris_path=root / 'ephe',
+                include_fast=False,
+            )
+            merge_curated_transits(transit_data, draft_data)
+            timeline = build_six_month_timeline(
+                transit_data['aspects'],
+                transit_data['reference_date_iso'],
+            )
+        except (ValueError, EphemerisError):
+            abort(400)
+
+        curated_items = [item for item in transit_data['aspects'] if item.get('pinned_client')]
+
+        return render_template(
+            'transits_client.html',
+            client_token=token,
+            client_name=appointment['name'],
+            birth_label=appointment['birth_label'],
+            location_label=appointment['location_label'],
+            transit_data=transit_data,
+            curated_items=curated_items,
+            general_message=transit_data.get('general_message', ''),
+            timeline=timeline,
+        )
+
+    @app.get('/cliente/transitos/<token>/manifest.webmanifest')
+    def client_transits_manifest(token):
+        _, _, appointment, _ = _load_transit_share(token)
+        first_name = (appointment['name'].split() or ['Cliente'])[0]
+        return _build_pwa_manifest(
+            start_url=f'/cliente/transitos/{token}',
+            name=f'Trânsitos · {first_name}',
+            description=f'Acompanhamento de trânsitos astrológicos de {appointment["name"]} · AstroCabala',
+        )
 
     return app
 

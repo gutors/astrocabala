@@ -798,6 +798,14 @@
       <span>Ver Mandala</span>
       <span class="edit-kbd-hint" aria-hidden="true">M</span>
     </button>
+    <a class="edit-head-btn edit-head-btn-surface" href="/mapas/{{ chart_id }}/transitos">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="9"></circle>
+        <path d="M12 7v5l3 2"></path>
+        <circle cx="19" cy="5" r="1.8"></circle>
+      </svg>
+      <span>Trânsitos</span>
+    </a>
     {% if chart.uncertainty %}
       <button
         type="button"
@@ -1004,6 +1012,66 @@
       <textarea name="tikun">{{ revision.tikun }}</textarea>
     </label>
 
+    {% if transits_editor %}
+      <details class="step-block collapsible-step" id="transits-section">
+        <summary class="step-summary">
+          <div class="step-summary-title">
+            <span class="step-label">Opcional · 5 Planetas Lentos</span>
+            <h3>Trânsitos do Momento no PDF</h3>
+          </div>
+          <div class="step-summary-meta">
+            {% set pdf_transits_count = transits_editor.aspects | selectattr('include_pdf') | list | length %}
+            <span class="step-count-badge" id="transits-pdf-count">{{ pdf_transits_count }} selecionados</span>
+            <span class="step-chevron" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="3.5 6 8 10.5 12.5 6"></polyline>
+              </svg>
+            </span>
+          </div>
+        </summary>
+        <div class="step-body">
+          <p class="hint">
+            Referência: <strong>{{ transits_editor.reference_date_label }}</strong> (Júpiter, Saturno, Urano, Netuno e Plutão). Marque os aspectos que deseja incluir no PDF ou
+            <a href="/mapas/{{ chart_id }}/transitos">abra o Estúdio de Trânsitos</a> para análise completa e link do cliente.
+          </p>
+          <input type="hidden" name="transit_reference_date" value="{{ transits_editor.reference_date_iso }}">
+          {% if transits_editor.aspects %}
+            <div class="choice-grid">
+              {% for item in transits_editor.aspects %}
+                <label class="choice-chip">
+                  <input
+                    type="checkbox"
+                    name="transit_pdf_ids"
+                    value="{{ item.id }}"
+                    data-toggle-editor="editor_transit_{{ item.id }}"
+                    data-transit-choice="yes"
+                    {% if item.include_pdf %}checked{% endif %}
+                  >
+                  <span>
+                    {{ item.transit_glyph }} {{ item.transit_name }}{% if item.transit_house_num %} (C{{ item.transit_house_num }}){% endif %}
+                    {{ item.aspect_glyph }} {{ item.natal_name }}{% if item.natal_house_num %} (C{{ item.natal_house_num }}){% endif %}
+                  </span>
+                </label>
+              {% endfor %}
+            </div>
+            {% for item in transits_editor.aspects %}
+              <div class="toggle-editor" id="editor_transit_{{ item.id }}" {% if not item.include_pdf %}hidden{% endif %}>
+                <label>
+                  {{ item.transit_glyph }} {{ item.transit_name }} {{ item.aspect_glyph }} {{ item.natal_name }} natal · Pico {{ item.peak_date_label }}
+                  <textarea name="transit_note_{{ item.id }}" rows="3">{{ item.astrologer_note or item.reading }}</textarea>
+                </label>
+              </div>
+            {% endfor %}
+            <label style="margin-top:14px">Síntese geral dos trânsitos (opcional)
+              <textarea name="transit_general_message" rows="2">{{ transits_editor.general_message }}</textarea>
+            </label>
+          {% else %}
+            <p class="hint">Nenhum aspecto exato dos 5 planetas lentos ativo nesta data. <a href="/mapas/{{ chart_id }}/transitos">Abrir Estúdio de Trânsitos</a> para explorar outras datas.</p>
+          {% endif %}
+        </div>
+      </details>
+    {% endif %}
+
     <h2>Leitura autoral</h2>
     <div class="qa-list" id="questions-list">
       {% for item in questions %}
@@ -1056,6 +1124,18 @@
         <span>Ver desenho, posições e aspectos</span>
       </span>
     </button>
+    <a class="mini-wheel-trigger" href="/mapas/{{ chart_id }}/transitos" style="text-decoration:none;margin-top:8px">
+      <span class="mini-wheel-thumb" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#245c4a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9"></circle>
+          <path d="M12 7v5l3 2"></path>
+        </svg>
+      </span>
+      <span class="mini-wheel-copy">
+        <strong>Estúdio de Trânsitos</strong>
+        <span>5 lentos, bimandala e link do cliente</span>
+      </span>
+    </a>
     {% if chart.uncertainty %}
       <p class="hint">Posições avaliadas a cada minuto; signos próximos de uma transição permanecem pendentes.</p>
     {% endif %}
@@ -1385,12 +1465,17 @@
     function syncOptionalSections() {
       var checkedExtras = document.querySelectorAll('input[data-extra-point-choice="yes"]:checked');
       var checkedAspects = document.querySelectorAll('input[data-aspect-choice="yes"]:checked');
+      var checkedTransits = document.querySelectorAll('input[data-transit-choice="yes"]:checked');
+      var transitsCountBadge = document.getElementById('transits-pdf-count');
 
       if (extraCountBadge) {
         extraCountBadge.textContent = formatSelectedCount(checkedExtras.length);
       }
       if (aspectsCountBadge) {
         aspectsCountBadge.textContent = formatSelectedCount(checkedAspects.length);
+      }
+      if (transitsCountBadge) {
+        transitsCountBadge.textContent = formatSelectedCount(checkedTransits.length);
       }
       if (fillExtraRow) {
         fillExtraRow.hidden = checkedExtras.length === 0;

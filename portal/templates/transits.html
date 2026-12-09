@@ -1,0 +1,261 @@
+{% extends 'base.html' %}
+
+{% block header_actions %}
+<nav class="header-actions" aria-label="Navegação do mapa">
+  <a href="/mapas/{{ chart_id }}">Voltar ao mapa natal</a>
+  <a class="header-link" href="/">Atendimentos</a>
+</nav>
+{% endblock %}
+
+{% block body %}
+<link rel="stylesheet" href="{{ url_for('static', filename='transits.css') }}">
+
+<div class="transit-head">
+  <div class="transit-head-title">
+    <h1>Trânsitos de {{ appointment.name }}</h1>
+    <p class="lead">{{ appointment.birth_label }} · {{ appointment.location_label }}</p>
+  </div>
+  <div class="transit-head-actions">
+    <button type="button" class="button secondary" id="open-transit-guide-btn">
+      Guia de Leitura
+    </button>
+    {% if client_share_url %}
+      <button
+        type="button"
+        class="button"
+        id="copy-transit-link-btn"
+        data-copy-url="{{ client_share_url }}"
+      >
+        Copiar link do cliente
+      </button>
+      <a class="button secondary" href="{{ client_share_url }}" target="_blank" rel="noopener">
+        Abrir Visão do Cliente
+      </a>
+    {% else %}
+      <form method="post" action="/mapas/{{ chart_id }}/transitos/compartilhar" style="margin:0">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button type="submit" class="button">Gerar link do cliente</button>
+      </form>
+    {% endif %}
+  </div>
+</div>
+
+{% if error %}
+  <p class="transit-alert is-error" role="alert">{{ error }}</p>
+{% endif %}
+{% if notice %}
+  <p class="transit-alert is-success" role="status">{{ notice }}</p>
+{% endif %}
+{% if not transit_data.has_houses %}
+  <p class="warning">Este mapa possui horário incerto (sem cúspides exatas de casas). Os trânsitos são exibidos pelos aspectos aos planetas natais.</p>
+{% endif %}
+
+<!-- Camada 1: 5 Planetas Lentos nas Casas -->
+<section class="panel outer-houses-panel" aria-label="Posição atual dos 5 planetas lentos nas casas natais">
+  <div class="outer-houses-head">
+    <h2>Camada 1 · Onde os 5 lentos passam em {{ transit_data.reference_date_label }}</h2>
+    <span class="hint" style="margin:0;font-size:13.5px">Clique em um planeta para destacá-lo na bimandala</span>
+  </div>
+  <div class="outer-houses-grid">
+    {% for item in transit_data.outer_houses %}
+      <button type="button" class="outer-house-card" data-planet-key="{{ item.planet_key }}">
+        <div class="outer-house-card-top">
+          <strong>{{ item.glyph }} {{ item.name }}{% if item.retrograde %} ℞{% endif %}</strong>
+          {% if item.house_num %}
+            <span class="t-pill t-pill-transit">Casa {{ item.house_num }}</span>
+          {% endif %}
+        </div>
+        <div class="outer-house-topic">{{ item.house_short }}</div>
+        <div class="outer-house-deg tabular">{{ item.sign_formatted }}</div>
+      </button>
+    {% endfor %}
+  </div>
+</section>
+
+<!-- Controles de Data e Filtros -->
+<section class="panel transit-controls" aria-label="Controles de data e filtros">
+  <div class="transit-controls-row">
+    <div class="transit-date-box">
+      <label for="studio-date-input">Data da análise:</label>
+      <input
+        type="date"
+        id="studio-date-input"
+        value="{{ transit_data.reference_date_iso }}"
+      >
+      <div class="t-chip-group" role="group" aria-label="Atalhos de data">
+        <button type="button" class="t-chip" data-date-offset="0">Hoje</button>
+        <button type="button" class="t-chip" data-date-offset="30">+30 dias</button>
+        <button type="button" class="t-chip" data-date-offset="90">+3 meses</button>
+        <button type="button" class="t-chip" data-date-offset="180">+6 meses</button>
+      </div>
+    </div>
+
+    <label class="transit-fast-toggle">
+      <input type="checkbox" id="studio-fast-toggle" {% if include_fast %}checked{% endif %}>
+      Mostrar gatilhos rápidos (Marte/Vênus)
+    </label>
+  </div>
+
+  <div class="transit-controls-row">
+    <div class="t-chip-group" role="group" aria-label="Filtrar natureza do aspecto">
+      <button type="button" class="t-chip is-active" data-filter-nature="all">Todas as naturezas</button>
+      <button type="button" class="t-chip" data-filter-nature="tense">Tensão (□ ☍)</button>
+      <button type="button" class="t-chip" data-filter-nature="harmonic">Fluxo (△ ⚹)</button>
+      <button type="button" class="t-chip" data-filter-nature="portal">Conjunção (☌)</button>
+    </div>
+    <span class="t-pill t-pill-neutral tabular" id="studio-visible-count">
+      {{ transit_data.aspects | length }} aspectos
+    </span>
+  </div>
+</section>
+
+<form method="post" action="/mapas/{{ chart_id }}/transitos/salvar">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="reference_date" value="{{ transit_data.reference_date_iso }}">
+
+  <div class="transit-workspace">
+    <!-- Bimandala -->
+    <aside class="panel biwheel-card">
+      <div class="biwheel-head">
+        <h2>Bimandala · Ponte das Casas</h2>
+        <span class="t-pill t-pill-natal tabular">{{ transit_data.reference_date_label }}</span>
+      </div>
+      <div class="biwheel-box" id="biwheel-svg-box"></div>
+      <div class="biwheel-legend">
+        <span class="biwheel-legend-item">
+          <span class="biwheel-dot" style="background:#245c4a"></span>
+          Verde: Casa do trânsito
+        </span>
+        <span class="biwheel-legend-item">
+          <span class="biwheel-dot" style="background:#c69a45"></span>
+          Dourado: Casa do planeta natal
+        </span>
+      </div>
+      <div class="biwheel-inspect" id="biwheel-inspect-box"></div>
+    </aside>
+
+    <!-- Camada 2: Aspectos Ativos + Curadoria -->
+    <section>
+      <div class="transit-list-head">
+        <h2>Camada 2 · Aspectos ativos (Casa do Trânsito → Casa Natal)</h2>
+      </div>
+
+      {% if transit_data.aspects %}
+        <div class="transit-stack">
+          {% for item in transit_data.aspects %}
+            <article
+              class="transit-aspect-card{% if loop.first %} is-selected{% endif %}"
+              data-transit-id="{{ item.id }}"
+              data-nature="{{ item.nature }}"
+              data-curate-box="yes"
+            >
+              <div class="transit-card-top">
+                <div class="bridge-row">
+                  {% if item.transit_house_num %}
+                    <span class="t-pill t-pill-transit">Casa {{ item.transit_house_num }} · {{ item.transit_house_short }}</span>
+                  {% endif %}
+                  {% if item.transit_house_num and item.natal_house_num %}
+                    <span aria-hidden="true">→</span>
+                  {% endif %}
+                  {% if item.natal_house_num %}
+                    <span class="t-pill t-pill-natal">Casa {{ item.natal_house_num }} · {{ item.natal_house_short }}</span>
+                  {% endif %}
+                </div>
+                <span class="t-pill t-pill-{{ item.nature }}">{{ item.nature_label }} · {{ item.aspect_name }}</span>
+              </div>
+
+              <h3 class="transit-card-title">
+                {{ item.transit_glyph }} {{ item.transit_name }} ({{ item.transit_sign }}{% if item.transit_retrograde %} ℞{% endif %}) {{ item.aspect_glyph }} {{ item.natal_name }} natal
+              </h3>
+              <div class="transit-card-meta tabular">
+                Orbe {{ item.orb }}° ({{ item.phase }}) · Pico {{ item.peak_date_label }} · Janela: {{ item.window_label }}
+                {% if item.natal_rules_label %} · Regência: {{ item.natal_name }} rege {{ item.natal_rules_label }}{% endif %}
+              </div>
+
+              <p class="transit-card-reading">{{ item.reading }}</p>
+              <p class="transit-card-practical"><strong>Direção prática:</strong> {{ item.practical_focus }}</p>
+
+              {% if item.is_outer %}
+                <div class="transit-curate-row" onclick="event.stopPropagation()">
+                  <label class="transit-curate-toggle">
+                    <input
+                      type="checkbox"
+                      name="pinned_ids"
+                      value="{{ item.id }}"
+                      {% if item.pinned_client %}checked{% endif %}
+                    >
+                    Fixar p/ Cliente
+                  </label>
+                  <label class="transit-curate-toggle">
+                    <input
+                      type="checkbox"
+                      name="pdf_ids"
+                      value="{{ item.id }}"
+                      {% if item.include_pdf %}checked{% endif %}
+                    >
+                    Incluir no PDF
+                  </label>
+                </div>
+
+                <div
+                  class="transit-note-wrap"
+                  onclick="event.stopPropagation()"
+                  {% if not item.pinned_client and not item.include_pdf %}hidden{% endif %}
+                >
+                  <label for="note_{{ item.id }}">Nota personalizada do astrólogo (Cliente + PDF)</label>
+                  <textarea
+                    id="note_{{ item.id }}"
+                    name="note_{{ item.id }}"
+                    rows="2"
+                    placeholder="Opcional: substitui o texto padrão nos destaques do cliente e no PDF."
+                  >{{ item.astrologer_note }}</textarea>
+                </div>
+              {% endif %}
+            </article>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="panel">
+          <p class="hint" style="margin:0">
+            Nenhum aspecto maior dos 5 planetas lentos está dentro da orbe exata nesta data. Experimente avançar +30 dias ou +3 meses nos atalhos acima.
+          </p>
+        </div>
+      {% endif %}
+
+      <div class="panel transit-save-bar">
+        <h3 style="margin:0;font-size:1.25rem">Síntese do astrólogo para o período</h3>
+        <p class="hint" style="margin:0">
+          Aparece no topo da Visão do Cliente e na abertura da página de Trânsitos no PDF.
+        </p>
+        <textarea
+          name="general_message"
+          rows="3"
+          placeholder="Escreva uma orientação breve para o ciclo atual do cliente..."
+        >{{ transit_data.general_message }}</textarea>
+        <div class="actions" style="margin-top:4px">
+          <button type="submit" class="button">Salvar curadoria</button>
+          <a class="button secondary" href="/mapas/{{ chart_id }}">Voltar à edição do mapa</a>
+        </div>
+      </div>
+    </section>
+  </div>
+</form>
+
+<!-- Guia do Astrólogo Modal -->
+<div class="transit-modal-backdrop" id="transit-guide-modal" role="dialog" aria-modal="true" aria-labelledby="transit-guide-title" hidden>
+  <div class="transit-modal-dialog">
+    <div class="transit-modal-head">
+      <h2 id="transit-guide-title">Guia de Leitura · Trânsitos dos 5 Lentos</h2>
+      <button type="button" class="button secondary" id="close-transit-guide-btn" style="padding:7px 12px;font-size:13.5px">Fechar</button>
+    </div>
+    <p><strong>1. Foco nos 5 lentos:</strong> Júpiter, Saturno, Urano, Netuno e Plutão marcam capítulos reais de meses ou anos. Marte e Vênus entram apenas como gatilhos opcionais para investigar uma semana específica.</p>
+    <p><strong>2. Casa do trânsito (verde) → Casa natal (dourado):</strong> A casa por onde o planeta passa mostra o palco atual; o aspecto ao planeta natal mostra onde e como esse movimento repercute.</p>
+    <p><strong>3. Curadoria:</strong> Marque 2 a 4 aspectos essenciais em <em>Fixar p/ Cliente</em> ou <em>Incluir no PDF</em> e clique em <strong>Salvar curadoria</strong>.</p>
+  </div>
+</div>
+
+<script type="application/json" id="transits-bootstrap">
+  {{ {"transitData": transit_data} | tojson }}
+</script>
+<script src="{{ url_for('static', filename='transits.js') }}"></script>
+{% endblock %}
