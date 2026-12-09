@@ -10,9 +10,37 @@ from ephemvis import render_svg
 from ephemvis.wheel import SIGN_GLYPHS, SYM_FAMILY, body_label
 from portal.glyphs import zodiac_paths
 
-POINT_NAMES = {'sun': 'Sun', 'moon': 'Moon', 'mercury': 'Mercury', 'venus': 'Venus',
-               'mars': 'Mars', 'jupiter': 'Jupiter', 'saturn': 'Saturn', 'uranus': 'Uranus',
-               'neptune': 'Neptune', 'pluto': 'Pluto', 'north_node': 'TrueNode', 'south_node': 'SouthNode'}
+POINT_NAMES = {
+    'sun': 'Sun',
+    'moon': 'Moon',
+    'mercury': 'Mercury',
+    'venus': 'Venus',
+    'mars': 'Mars',
+    'jupiter': 'Jupiter',
+    'saturn': 'Saturn',
+    'uranus': 'Uranus',
+    'neptune': 'Neptune',
+    'pluto': 'Pluto',
+    'north_node': 'TrueNode',
+    'south_node': 'SouthNode',
+}
+TITLE_TO_KEY = {
+    'Sun': 'sun',
+    'Moon': 'moon',
+    'Mercury': 'mercury',
+    'Venus': 'venus',
+    'Mars': 'mars',
+    'Jupiter': 'jupiter',
+    'Saturn': 'saturn',
+    'Uranus': 'uranus',
+    'Neptune': 'neptune',
+    'Pluto': 'pluto',
+    'North Node': 'north_node',
+    'True Node': 'north_node',
+    'TrueNode': 'north_node',
+    'South Node': 'south_node',
+    'SouthNode': 'south_node',
+}
 PALETTE = {'Fogo': ('#ae352d', '#f2b0a8'), 'Terra': ('#1b6644', '#c2e3cc'),
            'Ar': ('#725204', '#f9de80'), 'Água': ('#205c96', '#c2ddf4')}
 
@@ -22,9 +50,22 @@ def wheel_svg(chart):
     uncertain = bool(chart.get('uncertainty'))
     bodies = {} if uncertain else {draw_name: {'lon': points[name]['longitude'], 'retro': points[name]['retrograde']}
                                    for name, draw_name in POINT_NAMES.items() if points.get(name)}
-    aspects = [{'a': POINT_NAMES[a['first']], 'b': POINT_NAMES[a['second']],
-                'aspect': a['type'], 'orb': a['orb']} for a in chart['aspects']
-               if a['first'] in POINT_NAMES and a['second'] in POINT_NAMES]
+    drawn_aspects = [
+        a for a in chart['aspects']
+        if a['first'] in POINT_NAMES
+        and a['second'] in POINT_NAMES
+        and POINT_NAMES[a['first']] in bodies
+        and POINT_NAMES[a['second']] in bodies
+    ]
+    aspects = [
+        {
+            'a': POINT_NAMES[a['first']],
+            'b': POINT_NAMES[a['second']],
+            'aspect': a['type'],
+            'orb': a['orb'],
+        }
+        for a in drawn_aspects
+    ]
     angles = {} if uncertain else {key: points[name]['longitude'] for key, name in
                                    (('asc', 'ascendant'), ('mc', 'midheaven')) if points.get(name)}
     svg = render_svg({'angles': angles, 'cusps': chart['houses'], 'bodies': bodies, 'aspects': aspects},
@@ -39,6 +80,14 @@ def wheel_svg(chart):
             style.text = style.text.replace('stroke:url(#ringgrad)', 'stroke:#aaa')
     root.attrib.update(viewBox='-31 -31 822 822', width='822', height='822')
     root.set('aria-label', 'Mandala do mapa natal com os signos coloridos por elemento')
+    aspect_lines = [
+        line for line in root.iter(f'{{{ns}}}line')
+        if 'aspect' in line.get('class', '').split()
+    ]
+    for line, aspect in zip(aspect_lines, drawn_aspects):
+        line.set('data-aspect-first', aspect['first'])
+        line.set('data-aspect-second', aspect['second'])
+        line.set('data-aspect-type', aspect['type'])
     signs = json.loads((Path(__file__).resolve().parent.parent / 'signs_dictionary.json').read_text(encoding='utf-8'))['signs']
     colors = {glyph: PALETTE[sign['zodiac_element'].split()[0]][0] for glyph, sign in zip(SIGN_GLYPHS, signs)}
     # A biblioteca arredonda antes de escolher o glifo; preservar o signo real perto da virada.
@@ -87,6 +136,11 @@ def wheel_svg(chart):
                 title.tail = title.tail.replace('℞', '')
             if label.text and '℞' in label.text:
                 label.text = label.text.replace('℞', '')
+        if 'planet' in classes and title is not None:
+            title_prefix = (title.text or '').split(' in ', 1)[0].strip()
+            planet_key = TITLE_TO_KEY.get(title_prefix)
+            if planet_key:
+                label.set('data-planet-key', planet_key)
         if 'planet' in classes and title is not None and (title.text or '').endswith(' ℞'):
             x = float(label.get('x', '0'))
             y = float(label.get('y', '0'))

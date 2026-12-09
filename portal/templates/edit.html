@@ -7,7 +7,504 @@
 {% endblock %}
 
 {% block body %}
+{{ mandala.font_css | safe }}
 <style>
+  .edit-page-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px 24px;
+    flex-wrap: wrap;
+    margin-bottom: 22px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--line);
+  }
+  .edit-page-head-title {
+    min-width: 0;
+    flex: 1 1 320px;
+  }
+  .edit-page-head-title h1 {
+    margin: 0 0 6px;
+  }
+  .edit-page-head-title .lead {
+    margin: 0;
+  }
+  .edit-page-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    flex: 0 0 auto;
+  }
+  .edit-head-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 16px;
+    border-radius: 7px;
+    border: 1px solid transparent;
+    font: 600 14.5px/1.35 system-ui, sans-serif;
+    text-decoration: none;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .edit-head-btn-primary {
+    background: var(--accent);
+    color: #ffffff;
+    border-color: var(--accent);
+    box-shadow: 0 1px 2px rgba(24, 62, 51, 0.16);
+  }
+  .edit-head-btn-primary:hover {
+    background: #1d4c3d;
+    border-color: #1d4c3d;
+  }
+  .edit-head-btn-surface {
+    background: #ffffff;
+    color: var(--ink);
+    border-color: #b4c7be;
+    box-shadow: 0 1px 2px rgba(23, 46, 43, 0.05);
+  }
+  .edit-head-btn-surface:hover {
+    background: #f5faf7;
+    border-color: var(--accent);
+    color: #183e33;
+  }
+  .edit-head-btn.is-disabled {
+    opacity: 0.58;
+    cursor: not-allowed;
+    background: #f2f5f3;
+  }
+  .edit-kbd-hint {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.18);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+  .mini-wheel-trigger {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    margin: 12px 0 14px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: #f7fbf8;
+    color: var(--ink);
+    text-align: left;
+    cursor: pointer;
+    font: inherit;
+    transition: border-color 0.16s ease, background 0.16s ease;
+  }
+  .mini-wheel-trigger:hover {
+    border-color: var(--accent);
+    background: #eef6f1;
+  }
+  .mini-wheel-thumb {
+    width: 52px;
+    height: 52px;
+    flex: 0 0 52px;
+    border-radius: 50%;
+    overflow: hidden;
+    background: #ffffff;
+    border: 1px solid var(--line);
+    padding: 2px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .mini-wheel-thumb svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .mini-wheel-copy {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .mini-wheel-copy strong {
+    font-size: 13.5px;
+    color: #183e33;
+  }
+  .mini-wheel-copy span {
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+  .mandala-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 980;
+    background: rgba(15, 36, 29, 0.56);
+    backdrop-filter: blur(3px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+  }
+  .mandala-modal-backdrop.is-open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .mandala-modal-dialog {
+    width: min(1080px, 100%);
+    max-height: min(90vh, 860px);
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    box-shadow: 0 24px 64px rgba(10, 28, 22, 0.32);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    transform: translateY(10px) scale(0.985);
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .mandala-modal-backdrop.is-open .mandala-modal-dialog {
+    transform: translateY(0) scale(1);
+  }
+  .mandala-modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 16px 22px;
+    background: #fbfdfb;
+    border-bottom: 1px solid var(--line);
+  }
+  .mandala-modal-title h2 {
+    margin: 0;
+    font-size: 1.4rem;
+  }
+  .mandala-modal-title p {
+    margin: 3px 0 0;
+    font-size: 13.5px;
+    color: var(--muted);
+  }
+  .mandala-modal-head-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: 0 0 auto;
+  }
+  .mandala-close-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border-radius: 8px;
+    background: #edf3ef;
+    color: var(--ink);
+    border: 1px solid var(--line);
+    cursor: pointer;
+  }
+  .mandala-close-btn:hover {
+    background: #dfe9e3;
+  }
+  .mandala-mobile-tabs {
+    display: none;
+    gap: 6px;
+    padding: 10px 16px 0;
+    background: var(--paper);
+  }
+  .mandala-modal-body {
+    padding: 20px 22px;
+    overflow-y: auto;
+    display: grid;
+    grid-template-columns: minmax(320px, 1.06fr) minmax(300px, 1fr);
+    gap: 22px;
+    align-items: start;
+  }
+  .mandala-wheel-stage {
+    background: #ffffff;
+    border: 1px solid #e1eae5;
+    border-radius: 10px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .mandala-wheel-svg {
+    width: 100%;
+    max-width: 470px;
+    aspect-ratio: 1 / 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .mandala-wheel-svg svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .mandala-wheel-svg svg line.aspect {
+    transition: opacity 0.16s ease, stroke-width 0.16s ease;
+  }
+  .mandala-wheel-svg svg line.aspect.is-aspect-dim {
+    opacity: 0.11 !important;
+  }
+  .mandala-wheel-svg svg line.aspect.is-aspect-focus {
+    opacity: 1 !important;
+    stroke-width: 2.8 !important;
+  }
+  .mandala-wheel-svg svg line.aspect.is-aspect-hover {
+    opacity: 1 !important;
+    stroke-width: 3.4 !important;
+  }
+  .mandala-wheel-svg svg text.planet[data-planet-key] {
+    cursor: pointer;
+    transition: opacity 0.15s ease;
+  }
+  .mandala-wheel-svg svg text.planet.is-planet-focus {
+    font-weight: 700;
+    filter: drop-shadow(0 0 3px rgba(36, 92, 74, 0.55));
+  }
+  .mandala-wheel-caption {
+    width: 100%;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid #e1eae5;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+  .mandala-wheel-caption strong {
+    color: var(--ink);
+  }
+  .mandala-data-tabs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 14px;
+    padding: 4px;
+    border-radius: 8px;
+    background: #edf3ef;
+  }
+  .mandala-data-tab {
+    flex: 1 1 0;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--muted);
+    font: 600 13.5px/1.35 system-ui, sans-serif;
+    cursor: pointer;
+  }
+  .mandala-data-tab.is-active {
+    background: #ffffff;
+    color: var(--ink);
+    box-shadow: 0 1px 2px rgba(23, 46, 43, 0.1);
+  }
+  .mandala-section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  .mandala-section-head h3 {
+    margin: 0;
+    font: 1.15rem/1.3 Georgia, serif;
+  }
+  .mandala-hint-inline {
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+  .mandala-active-planet-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #e3f1ea;
+    color: #183e33;
+    font: 600 12.5px/1.35 system-ui, sans-serif;
+    border: 1px solid #b5d2c4;
+    cursor: pointer;
+  }
+  .mandala-active-planet-chip:hover {
+    background: #d2e8dd;
+  }
+  .mandala-positions-list {
+    display: flex;
+    flex-direction: column;
+  }
+  .mandala-pos-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    padding: 7px 9px;
+    border: 0;
+    border-bottom: 1px solid #edf2ef;
+    background: transparent;
+    color: var(--ink);
+    font: 400 13.5px/1.3 system-ui, sans-serif;
+    text-align: left;
+    cursor: pointer;
+    border-radius: 5px;
+    transition: background 0.12s ease;
+  }
+  .mandala-pos-item:hover {
+    background: #f2f7f4;
+  }
+  .mandala-pos-item.is-selected {
+    background: #e3f1ea;
+    font-weight: 600;
+  }
+  .mandala-pos-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .mandala-pos-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    font-size: 13px;
+  }
+  .mandala-sym {
+    display: inline-flex;
+    align-items: baseline;
+    justify-content: center;
+    min-width: 22px;
+    font-family: 'Astroglyphs 2K', 'Segoe UI Symbol', 'Noto Sans Symbols2', 'Apple Symbols', system-ui, sans-serif;
+    font-size: 16px;
+    line-height: 1.3;
+    color: var(--ink);
+  }
+  .mandala-axis {
+    display: inline-block;
+    min-width: 22px;
+    text-align: center;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+  }
+  .mandala-rx {
+    font-family: system-ui, sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    color: #ae352d;
+    margin-left: 2px;
+  }
+  .mandala-house-tag {
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: #edf3ef;
+    color: var(--muted);
+    font-size: 11.5px;
+    font-weight: 600;
+  }
+  .mandala-pos-item.is-selected .mandala-house-tag {
+    background: #ffffff;
+    color: #183e33;
+  }
+  .mandala-filter-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  .mandala-filter-pill {
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: #f7faf8;
+    color: var(--ink);
+    font: 600 12px/1.35 system-ui, sans-serif;
+    cursor: pointer;
+  }
+  .mandala-filter-pill:hover {
+    background: #eaf2ed;
+  }
+  .mandala-filter-pill.is-active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #ffffff;
+  }
+  .mandala-aspects-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 10px;
+  }
+  .mandala-aspect-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: 6px;
+    border: 1px solid #edf2ef;
+    background: #fbfdfb;
+    font-size: 13px;
+    cursor: default;
+    transition: background 0.14s ease, border-color 0.14s ease, opacity 0.14s ease;
+  }
+  .mandala-aspect-row.is-highlighted {
+    background: #e7f3ec;
+    border-color: var(--accent);
+  }
+  .mandala-aspect-row.is-dimmed {
+    opacity: 0.34;
+  }
+  .mandala-aspect-pair {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 5px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .mandala-aspect-names {
+    font-size: 12px;
+    color: var(--muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mandala-aspect-glyph {
+    font-weight: 700;
+    font-size: 14px;
+    flex: 0 0 auto;
+  }
+  .mandala-aspect-glyph.is-tense {
+    color: #ae352d;
+  }
+  .mandala-aspect-glyph.is-harmonic {
+    color: #1b6644;
+  }
+  .mandala-aspect-glyph.is-neutral {
+    color: #205c96;
+  }
+  .mandala-aspect-orb {
+    color: var(--muted);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    flex: 0 0 auto;
+  }
   .choice-grid {
     display: flex;
     flex-wrap: wrap;
@@ -198,6 +695,11 @@
     user-select: none;
     background: transparent;
   }
+  @media (max-width: 900px) {
+    .mandala-modal-body {
+      grid-template-columns: 1fr;
+    }
+  }
   @media (max-width: 700px), (pointer: coarse) {
     .textarea-wrap > textarea {
       resize: none;
@@ -216,10 +718,116 @@
       padding: 12px 14px;
     }
   }
+  @media (max-width: 700px) {
+    .edit-page-head {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 14px;
+      margin-bottom: 18px;
+      padding-bottom: 14px;
+    }
+    .edit-page-head-title {
+      flex: none;
+    }
+    .edit-page-actions {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      width: 100%;
+    }
+    .edit-page-actions .edit-head-btn {
+      width: 100%;
+      padding: 10px 10px;
+      font-size: 13.5px;
+    }
+    .edit-kbd-hint {
+      display: none;
+    }
+    .mandala-modal-backdrop {
+      padding: 0;
+      align-items: flex-end;
+    }
+    .mandala-modal-dialog {
+      width: 100%;
+      max-height: 94vh;
+      border-radius: 14px 14px 0 0;
+    }
+    .mandala-modal-head {
+      padding: 14px 16px;
+    }
+    .mandala-modal-title h2 {
+      font-size: 1.2rem;
+    }
+    .mandala-modal-head-actions .edit-head-btn-surface {
+      display: none;
+    }
+    .mandala-mobile-tabs {
+      display: flex;
+    }
+    .mandala-modal-body {
+      padding: 14px 16px 24px;
+      display: block;
+    }
+    .mandala-pane[data-mobile-hidden="true"] {
+      display: none;
+    }
+    .mandala-data-tabs {
+      display: none;
+    }
+    .mandala-aspects-grid {
+      grid-template-columns: 1fr;
+    }
+  }
 </style>
 
-<h1>Leitura de {{ appointment.name }}</h1>
-<p class="lead">{{ appointment.birth_label }} · {{ appointment.location_label }}</p>
+<div class="edit-page-head">
+  <div class="edit-page-head-title">
+    <h1>Leitura de {{ appointment.name }}</h1>
+    <p class="lead">{{ appointment.birth_label }} · {{ appointment.location_label }}</p>
+  </div>
+  <div class="edit-page-actions">
+    <button type="button" class="edit-head-btn edit-head-btn-primary" id="open-mandala-modal-btn">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="9"></circle>
+        <circle cx="12" cy="12" r="4"></circle>
+        <line x1="12" y1="3" x2="12" y2="8"></line>
+        <line x1="12" y1="16" x2="12" y2="21"></line>
+        <line x1="3" y1="12" x2="8" y2="12"></line>
+        <line x1="16" y1="12" x2="21" y2="12"></line>
+      </svg>
+      <span>Ver Mandala</span>
+      <span class="edit-kbd-hint" aria-hidden="true">M</span>
+    </button>
+    {% if chart.uncertainty %}
+      <button
+        type="button"
+        class="edit-head-btn edit-head-btn-surface is-disabled"
+        disabled
+        title="A astrocartografia exige horário exato de nascimento."
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"></circle>
+          <path d="M3.6 9h16.8"></path>
+          <path d="M3.6 15h16.8"></path>
+          <path d="M12 3a13 13 0 0 0 0 18"></path>
+          <path d="M12 3a13 13 0 0 1 0 18"></path>
+        </svg>
+        <span>Astrocartografia</span>
+      </button>
+    {% else %}
+      <a class="edit-head-btn edit-head-btn-surface" href="/mapas/{{ chart_id }}/astrocartografia">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"></circle>
+          <path d="M3.6 9h16.8"></path>
+          <path d="M3.6 15h16.8"></path>
+          <path d="M12 3a13 13 0 0 0 0 18"></path>
+          <path d="M12 3a13 13 0 0 1 0 18"></path>
+        </svg>
+        <span>Astrocartografia</span>
+      </a>
+    {% endif %}
+  </div>
+</div>
 {% if error %}
   <p class="error" role="alert">{{ error }}</p>
 {% endif %}
@@ -440,9 +1048,14 @@
     {% endfor %}
     {% if chart.uncertainty %}
       <p class="warning">A astrocartografia exige horário exato de nascimento.</p>
-    {% else %}
-      <p><a class="button secondary" href="/mapas/{{ chart_id }}/astrocartografia">Astrocartografia</a></p>
     {% endif %}
+    <button type="button" class="mini-wheel-trigger" id="sidebar-open-mandala-btn">
+      <span class="mini-wheel-thumb" aria-hidden="true">{{ mandala.svg | safe }}</span>
+      <span class="mini-wheel-copy">
+        <strong>Abrir mandala natal</strong>
+        <span>Ver desenho, posições e aspectos</span>
+      </span>
+    </button>
     {% if chart.uncertainty %}
       <p class="hint">Posições avaliadas a cada minuto; signos próximos de uma transição permanecem pendentes.</p>
     {% endif %}
@@ -483,6 +1096,152 @@
       <p class="hint">Nenhum PDF exportado ainda.</p>
     {% endfor %}
   </aside>
+</div>
+
+<div
+  class="mandala-modal-backdrop"
+  id="mandala-modal"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="mandala-modal-title"
+  aria-hidden="true"
+>
+  <div class="mandala-modal-dialog">
+    <div class="mandala-modal-head">
+      <div class="mandala-modal-title">
+        <h2 id="mandala-modal-title">Mandala natal · {{ appointment.name }}</h2>
+        <p>{{ appointment.birth_label }} · {{ appointment.location_label }} · {{ mandala.settings_label }}</p>
+      </div>
+      <div class="mandala-modal-head-actions">
+        {% if not chart.uncertainty %}
+          <a class="edit-head-btn edit-head-btn-surface" href="/mapas/{{ chart_id }}/astrocartografia" style="padding:7px 12px;font-size:13.5px">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9"></circle>
+              <path d="M3.6 9h16.8"></path>
+              <path d="M3.6 15h16.8"></path>
+              <path d="M12 3a13 13 0 0 0 0 18"></path>
+              <path d="M12 3a13 13 0 0 1 0 18"></path>
+            </svg>
+            <span>Astrocartografia</span>
+          </a>
+        {% endif %}
+        <button type="button" class="mandala-close-btn" id="mandala-modal-close-btn" aria-label="Fechar mandala">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="mandala-mobile-tabs" role="tablist" aria-label="Conteúdo da mandala">
+      <button type="button" class="mandala-data-tab is-active" data-mandala-mobile-tab="wheel">Mandala</button>
+      <button type="button" class="mandala-data-tab" data-mandala-mobile-tab="positions">Posições</button>
+      <button type="button" class="mandala-data-tab" data-mandala-mobile-tab="aspects">Aspectos ({{ mandala.aspects | length }})</button>
+    </div>
+
+    <div class="mandala-modal-body">
+      <div class="mandala-pane" data-mandala-pane="wheel">
+        <div class="mandala-wheel-stage">
+          <div class="mandala-wheel-svg" id="mandala-modal-wheel">
+            {{ mandala.svg | safe }}
+          </div>
+          <div class="mandala-wheel-caption">
+            <span>℞ indica movimento retrógrado.</span>
+            <span><strong>Conserto da Alma:</strong> {{ mandala.tikun_label }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="mandala-pane" data-mandala-pane="data">
+        <div class="mandala-data-tabs" role="tablist" aria-label="Dados do mapa">
+          <button type="button" class="mandala-data-tab is-active" data-mandala-desk-tab="positions">
+            Símbolos e posições
+          </button>
+          <button type="button" class="mandala-data-tab" data-mandala-desk-tab="aspects">
+            Principais aspectos ({{ mandala.aspects | length }})
+          </button>
+        </div>
+
+        <div id="mandala-positions-panel">
+          <div class="mandala-section-head">
+            <h3>Símbolos e posições</h3>
+            <span class="mandala-hint-inline" id="mandala-pos-hint">Clique num planeta para ver seus aspectos</span>
+          </div>
+          <div class="mandala-positions-list">
+            {% for item in mandala.positions %}
+              <button
+                type="button"
+                class="mandala-pos-item"
+                data-mandala-select-planet="{{ item.key }}"
+                data-mandala-planet-label="{{ item.label }}"
+              >
+                <span class="mandala-pos-left">
+                  {% if item.is_axis %}
+                    <span class="mandala-axis">{{ item.symbol }}</span>
+                  {% else %}
+                    <span class="mandala-sym">{{ item.symbol }}{% if item.retrograde %}<span class="mandala-rx">℞</span>{% endif %}</span>
+                  {% endif %}
+                  <span>{{ item.label }}</span>
+                </span>
+                <span class="mandala-pos-right">
+                  <span>{{ item.sign_text }}</span>
+                  {% if item.house %}
+                    <span class="mandala-house-tag">Casa {{ item.house }}</span>
+                  {% endif %}
+                </span>
+              </button>
+            {% endfor %}
+          </div>
+        </div>
+
+        <div id="mandala-aspects-panel" hidden>
+          <div class="mandala-section-head">
+            <h3>Principais aspectos</h3>
+            <button type="button" class="mandala-active-planet-chip" id="mandala-clear-planet-chip" hidden></button>
+            <span class="mandala-hint-inline" id="mandala-aspects-legend">☌ Conj · ☍ Opos · □ Quad · △ Tríg</span>
+          </div>
+
+          {% if mandala.aspects %}
+            <div class="mandala-filter-bar" role="group" aria-label="Filtrar aspectos">
+              <button type="button" class="mandala-filter-pill is-active" data-mandala-aspect-filter="all">Todos ({{ mandala.aspects | length }})</button>
+              <button type="button" class="mandala-filter-pill" data-mandala-aspect-filter="tense">Tensos (□ ☍)</button>
+              <button type="button" class="mandala-filter-pill" data-mandala-aspect-filter="harmonic">Harmônicos (△ ⚹)</button>
+              <button type="button" class="mandala-filter-pill" data-mandala-aspect-filter="conjunction">Conjunções (☌)</button>
+            </div>
+            <div class="mandala-aspects-grid" id="mandala-aspects-grid">
+              {% for asp in mandala.aspects %}
+                <div
+                  class="mandala-aspect-row"
+                  data-aspect-first="{{ asp.first_key }}"
+                  data-aspect-second="{{ asp.second_key }}"
+                  data-aspect-type="{{ asp.type }}"
+                  data-aspect-nature="{{ asp.nature }}"
+                  title="{{ asp.first_label }} {{ asp.type_label }} {{ asp.second_label }} (orbe {{ '%.1f'|format(asp.orb) }}°)"
+                >
+                  <span class="mandala-aspect-pair">
+                    <span class="mandala-sym">{{ asp.first_symbol }}{% if asp.first_retro %}<span class="mandala-rx">℞</span>{% endif %}</span>
+                    <span class="mandala-aspect-glyph is-{{ asp.nature }}">{{ asp.glyph }}</span>
+                    <span class="mandala-sym">{{ asp.second_symbol }}{% if asp.second_retro %}<span class="mandala-rx">℞</span>{% endif %}</span>
+                    <span class="mandala-aspect-names">{{ asp.first_label }} · {{ asp.second_label }}</span>
+                  </span>
+                  <span class="mandala-aspect-orb">{{ '%.1f'|format(asp.orb) }}°</span>
+                </div>
+              {% endfor %}
+            </div>
+          {% else %}
+            <p class="hint">
+              {% if mandala.uncertain %}
+                Os aspectos completos exigem horário exato de nascimento.
+              {% else %}
+                Nenhum aspecto maior encontrado dentro da orbe padrão.
+              {% endif %}
+            </p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
 </div>
 
 <script>
@@ -793,6 +1552,294 @@
     }
 
     syncQuestionsUI();
+
+    /* Popup interativo da Mandala Natal */
+    var mandalaModal = document.getElementById('mandala-modal');
+    var openMandalaBtn = document.getElementById('open-mandala-modal-btn');
+    var sidebarMandalaBtn = document.getElementById('sidebar-open-mandala-btn');
+    var closeMandalaBtn = document.getElementById('mandala-modal-close-btn');
+    var mandalaWheelHost = document.getElementById('mandala-modal-wheel');
+    var mandalaPosPanel = document.getElementById('mandala-positions-panel');
+    var mandalaAspPanel = document.getElementById('mandala-aspects-panel');
+    var clearPlanetChip = document.getElementById('mandala-clear-planet-chip');
+    var aspectsLegend = document.getElementById('mandala-aspects-legend');
+
+    if (mandalaModal) {
+      var mandalaState = {
+        open: false,
+        deskTab: 'positions',
+        mobileTab: 'wheel',
+        selectedPlanet: null,
+        selectedPlanetLabel: '',
+        aspectFilter: 'all',
+        lastTrigger: null
+      };
+
+      function aspectMatchesFilter(type, nature) {
+        if (mandalaState.aspectFilter === 'tense') {
+          return nature === 'tense' || type === 'opposition' || type === 'square';
+        }
+        if (mandalaState.aspectFilter === 'harmonic') {
+          return nature === 'harmonic' || type === 'trine' || type === 'sextile';
+        }
+        if (mandalaState.aspectFilter === 'conjunction') {
+          return type === 'conjunction';
+        }
+        return true;
+      }
+
+      function syncMandalaTabs() {
+        var isMobile = window.matchMedia('(max-width: 700px)').matches;
+        var wheelPane = mandalaModal.querySelector('[data-mandala-pane="wheel"]');
+        var dataPane = mandalaModal.querySelector('[data-mandala-pane="data"]');
+
+        mandalaModal.querySelectorAll('[data-mandala-desk-tab]').forEach(function (btn) {
+          btn.classList.toggle('is-active', btn.getAttribute('data-mandala-desk-tab') === mandalaState.deskTab);
+        });
+        mandalaModal.querySelectorAll('[data-mandala-mobile-tab]').forEach(function (btn) {
+          btn.classList.toggle('is-active', btn.getAttribute('data-mandala-mobile-tab') === mandalaState.mobileTab);
+        });
+
+        if (isMobile) {
+          if (wheelPane) {
+            wheelPane.setAttribute('data-mobile-hidden', mandalaState.mobileTab === 'wheel' ? 'false' : 'true');
+          }
+          if (dataPane) {
+            dataPane.setAttribute('data-mobile-hidden', mandalaState.mobileTab === 'wheel' ? 'true' : 'false');
+          }
+          if (mandalaPosPanel) {
+            mandalaPosPanel.hidden = mandalaState.mobileTab !== 'positions';
+          }
+          if (mandalaAspPanel) {
+            mandalaAspPanel.hidden = mandalaState.mobileTab !== 'aspects';
+          }
+        } else {
+          if (wheelPane) {
+            wheelPane.setAttribute('data-mobile-hidden', 'false');
+          }
+          if (dataPane) {
+            dataPane.setAttribute('data-mobile-hidden', 'false');
+          }
+          if (mandalaPosPanel) {
+            mandalaPosPanel.hidden = mandalaState.deskTab !== 'positions';
+          }
+          if (mandalaAspPanel) {
+            mandalaAspPanel.hidden = mandalaState.deskTab !== 'aspects';
+          }
+        }
+      }
+
+      function syncMandalaHighlights() {
+        var planet = mandalaState.selectedPlanet;
+
+        mandalaModal.querySelectorAll('[data-mandala-select-planet]').forEach(function (btn) {
+          btn.classList.toggle('is-selected', btn.getAttribute('data-mandala-select-planet') === planet);
+        });
+
+        mandalaModal.querySelectorAll('[data-mandala-aspect-filter]').forEach(function (btn) {
+          btn.classList.toggle('is-active', btn.getAttribute('data-mandala-aspect-filter') === mandalaState.aspectFilter);
+        });
+
+        if (clearPlanetChip && aspectsLegend) {
+          if (planet) {
+            clearPlanetChip.textContent = 'Filtrando: ' + mandalaState.selectedPlanetLabel + ' ×';
+            clearPlanetChip.hidden = false;
+            aspectsLegend.hidden = true;
+          } else {
+            clearPlanetChip.hidden = true;
+            aspectsLegend.hidden = false;
+          }
+        }
+
+        mandalaModal.querySelectorAll('.mandala-aspect-row').forEach(function (row) {
+          var first = row.getAttribute('data-aspect-first');
+          var second = row.getAttribute('data-aspect-second');
+          var type = row.getAttribute('data-aspect-type');
+          var nature = row.getAttribute('data-aspect-nature');
+          var visible = aspectMatchesFilter(type, nature);
+          row.hidden = !visible;
+
+          if (!planet) {
+            row.classList.remove('is-highlighted', 'is-dimmed');
+          } else {
+            var matchesPlanet = first === planet || second === planet;
+            row.classList.toggle('is-highlighted', matchesPlanet);
+            row.classList.toggle('is-dimmed', !matchesPlanet);
+          }
+        });
+
+        if (mandalaWheelHost) {
+          var hasAnyFilter = Boolean(planet) || mandalaState.aspectFilter !== 'all';
+          mandalaWheelHost.querySelectorAll('line.aspect').forEach(function (line) {
+            var first = line.getAttribute('data-aspect-first');
+            var second = line.getAttribute('data-aspect-second');
+            var type = line.getAttribute('data-aspect-type');
+            if (!hasAnyFilter) {
+              line.classList.remove('is-aspect-focus', 'is-aspect-dim');
+              return;
+            }
+            var typeOk = aspectMatchesFilter(type, '');
+            var planetOk = !planet || first === planet || second === planet;
+            var focused = typeOk && planetOk;
+            line.classList.toggle('is-aspect-focus', focused);
+            line.classList.toggle('is-aspect-dim', !focused);
+          });
+
+          mandalaWheelHost.querySelectorAll('text.planet[data-planet-key]').forEach(function (node) {
+            node.classList.toggle('is-planet-focus', node.getAttribute('data-planet-key') === planet);
+          });
+        }
+      }
+
+      function selectPlanet(key, label, switchToAspects) {
+        if (mandalaState.selectedPlanet === key) {
+          mandalaState.selectedPlanet = null;
+          mandalaState.selectedPlanetLabel = '';
+        } else {
+          mandalaState.selectedPlanet = key;
+          mandalaState.selectedPlanetLabel = label || key;
+          if (switchToAspects) {
+            mandalaState.deskTab = 'aspects';
+            mandalaState.mobileTab = 'aspects';
+            syncMandalaTabs();
+          }
+        }
+        syncMandalaHighlights();
+      }
+
+      function setMandalaOpen(open, triggerEl) {
+        mandalaState.open = open;
+        if (open && triggerEl) {
+          mandalaState.lastTrigger = triggerEl;
+        }
+        mandalaModal.classList.toggle('is-open', open);
+        mandalaModal.setAttribute('aria-hidden', open ? 'false' : 'true');
+        document.body.style.overflow = open ? 'hidden' : '';
+        if (open) {
+          syncMandalaTabs();
+          syncMandalaHighlights();
+          if (closeMandalaBtn) {
+            closeMandalaBtn.focus();
+          }
+        } else if (mandalaState.lastTrigger) {
+          mandalaState.lastTrigger.focus();
+        }
+      }
+
+      if (openMandalaBtn) {
+        openMandalaBtn.addEventListener('click', function () {
+          setMandalaOpen(true, openMandalaBtn);
+        });
+      }
+      if (sidebarMandalaBtn) {
+        sidebarMandalaBtn.addEventListener('click', function () {
+          setMandalaOpen(true, sidebarMandalaBtn);
+        });
+      }
+      if (closeMandalaBtn) {
+        closeMandalaBtn.addEventListener('click', function () {
+          setMandalaOpen(false);
+        });
+      }
+      mandalaModal.addEventListener('click', function (event) {
+        if (event.target === mandalaModal) {
+          setMandalaOpen(false);
+          return;
+        }
+        var deskTab = event.target.closest('[data-mandala-desk-tab]');
+        if (deskTab) {
+          mandalaState.deskTab = deskTab.getAttribute('data-mandala-desk-tab');
+          syncMandalaTabs();
+          return;
+        }
+        var mobileTab = event.target.closest('[data-mandala-mobile-tab]');
+        if (mobileTab) {
+          mandalaState.mobileTab = mobileTab.getAttribute('data-mandala-mobile-tab');
+          syncMandalaTabs();
+          return;
+        }
+        var planetBtn = event.target.closest('[data-mandala-select-planet]');
+        if (planetBtn) {
+          selectPlanet(
+            planetBtn.getAttribute('data-mandala-select-planet'),
+            planetBtn.getAttribute('data-mandala-planet-label'),
+            true
+          );
+          return;
+        }
+        var svgPlanet = event.target.closest('text.planet[data-planet-key]');
+        if (svgPlanet) {
+          var svgKey = svgPlanet.getAttribute('data-planet-key');
+          var matchBtn = mandalaModal.querySelector('[data-mandala-select-planet="' + svgKey + '"]');
+          var svgLabel = matchBtn ? matchBtn.getAttribute('data-mandala-planet-label') : svgKey;
+          selectPlanet(svgKey, svgLabel, true);
+          return;
+        }
+        if (event.target.closest('#mandala-clear-planet-chip')) {
+          mandalaState.selectedPlanet = null;
+          mandalaState.selectedPlanetLabel = '';
+          syncMandalaHighlights();
+          return;
+        }
+        var filterBtn = event.target.closest('[data-mandala-aspect-filter]');
+        if (filterBtn) {
+          mandalaState.aspectFilter = filterBtn.getAttribute('data-mandala-aspect-filter');
+          syncMandalaHighlights();
+        }
+      });
+
+      mandalaModal.addEventListener('mouseover', function (event) {
+        var row = event.target.closest('.mandala-aspect-row');
+        if (!row || !mandalaWheelHost) {
+          return;
+        }
+        var first = row.getAttribute('data-aspect-first');
+        var second = row.getAttribute('data-aspect-second');
+        var type = row.getAttribute('data-aspect-type');
+        mandalaWheelHost.querySelectorAll('line.aspect').forEach(function (line) {
+          var isMatch = (
+            line.getAttribute('data-aspect-first') === first &&
+            line.getAttribute('data-aspect-second') === second &&
+            line.getAttribute('data-aspect-type') === type
+          );
+          line.classList.toggle('is-aspect-hover', isMatch);
+        });
+      });
+
+      mandalaModal.addEventListener('mouseout', function (event) {
+        if (!event.target.closest('.mandala-aspect-row') || !mandalaWheelHost) {
+          return;
+        }
+        mandalaWheelHost.querySelectorAll('line.aspect.is-aspect-hover').forEach(function (line) {
+          line.classList.remove('is-aspect-hover');
+        });
+      });
+
+      document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' && mandalaState.open) {
+          setMandalaOpen(false);
+          return;
+        }
+        var tag = (event.target && event.target.tagName) || '';
+        if (
+          (event.key === 'm' || event.key === 'M') &&
+          !event.metaKey &&
+          !event.ctrlKey &&
+          !event.altKey &&
+          tag !== 'TEXTAREA' &&
+          tag !== 'INPUT' &&
+          tag !== 'SELECT'
+        ) {
+          setMandalaOpen(!mandalaState.open, openMandalaBtn);
+        }
+      });
+
+      window.addEventListener('resize', function () {
+        if (mandalaState.open) {
+          syncMandalaTabs();
+        }
+      });
+    }
   })();
 </script>
 {% endblock %}
