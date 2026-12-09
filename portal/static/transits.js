@@ -5,11 +5,84 @@
   }
 
   const bootstrap = JSON.parse(dataEl.textContent);
+  const apiUrl = bootstrap.apiUrl;
   let transitData = bootstrap.transitData;
   let selectedId = (transitData.aspects[0] && transitData.aspects[0].id) || null;
   let activeNature = 'all';
 
-  const SIGNS = ['♈', '♉', '♊', '♋', '♌', '♍', '♎', '♏', '♐', '♑', '♒', '♓'];
+  // Preservar curadoria em edição na sessão ao navegar pelas datas no slider
+  const sessionPinned = new Set(
+    transitData.aspects.filter((a) => a.pinned_client).map((a) => a.id)
+  );
+  const sessionPdf = new Set(
+    transitData.aspects.filter((a) => a.include_pdf).map((a) => a.id)
+  );
+  const sessionNotes = {};
+  transitData.aspects.forEach((a) => {
+    if (a.astrologer_note) {
+      sessionNotes[a.id] = a.astrologer_note;
+    }
+  });
+
+  // Paleta exata do anel externo da mandala natal (portal/wheel.py)
+  const ZODIAC_RING = [
+    { glyph: '♈\ufe0e', name: 'Áries', element: 'Fogo', ink: '#ae352d', fill: '#f2b0a8' },
+    { glyph: '♉\ufe0e', name: 'Touro', element: 'Terra', ink: '#1b6644', fill: '#c2e3cc' },
+    { glyph: '♊\ufe0e', name: 'Gêmeos', element: 'Ar', ink: '#725204', fill: '#f9de80' },
+    { glyph: '♋\ufe0e', name: 'Câncer', element: 'Água', ink: '#205c96', fill: '#c2ddf4' },
+    { glyph: '♌\ufe0e', name: 'Leão', element: 'Fogo', ink: '#ae352d', fill: '#f2b0a8' },
+    { glyph: '♍\ufe0e', name: 'Virgem', element: 'Terra', ink: '#1b6644', fill: '#c2e3cc' },
+    { glyph: '♎\ufe0e', name: 'Libra', element: 'Ar', ink: '#725204', fill: '#f9de80' },
+    { glyph: '♏\ufe0e', name: 'Escorpião', element: 'Água', ink: '#205c96', fill: '#c2ddf4' },
+    { glyph: '♐\ufe0e', name: 'Sagitário', element: 'Fogo', ink: '#ae352d', fill: '#f2b0a8' },
+    { glyph: '♑\ufe0e', name: 'Capricórnio', element: 'Terra', ink: '#1b6644', fill: '#c2e3cc' },
+    { glyph: '♒\ufe0e', name: 'Aquário', element: 'Ar', ink: '#725204', fill: '#f9de80' },
+    { glyph: '♓\ufe0e', name: 'Peixes', element: 'Água', ink: '#205c96', fill: '#c2ddf4' },
+  ];
+
+  const TODAY_ISO = new Date().toISOString().slice(0, 10);
+
+  function escapeHtml(text) {
+    return String(text || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function addDaysIso(baseIso, days) {
+    const parts = baseIso.split('-').map(Number);
+    const dt = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + days));
+    return dt.toISOString().slice(0, 10);
+  }
+
+  function diffDaysIso(targetIso, baseIso) {
+    const t = targetIso.split('-').map(Number);
+    const b = baseIso.split('-').map(Number);
+    const dtT = Date.UTC(t[0], t[1] - 1, t[2]);
+    const dtB = Date.UTC(b[0], b[1] - 1, b[2]);
+    return Math.round((dtT - dtB) / 86400000);
+  }
+
+  function formatIsoPt(isoDate) {
+    const parts = isoDate.split('-');
+    if (parts.length !== 3) {
+      return isoDate;
+    }
+    return `${parts[2]}/${parts[1]}/${parts[0]}`;
+  }
+
+  function formatOffsetReadout(isoDate) {
+    const label = formatIsoPt(isoDate);
+    const diff = diffDaysIso(isoDate, TODAY_ISO);
+    if (diff === 0) {
+      return `${label} (Hoje)`;
+    }
+    if (diff > 0) {
+      return `${label} (+${diff}d)`;
+    }
+    return `${label} (${diff}d)`;
+  }
 
   function polar(cx, cy, radius, zodiacLon, ascLon) {
     const rel = ((zodiacLon - ascLon) % 360 + 360) % 360;
@@ -57,15 +130,20 @@
 
     let wedges = '';
     let houseLines = '';
-    let signRing = '';
+    let zodiacBand = '';
 
+    // Anel externo colorido por elemento, fiel à mandala natal (portal/wheel.py)
     for (let s = 0; s < 12; s += 1) {
+      const sign = ZODIAC_RING[s];
       const startDeg = s * 30;
-      const p1 = polar(cx, cy, 144, startDeg, ascLon);
-      const p2 = polar(cx, cy, 174, startDeg, ascLon);
-      const labelPos = polar(cx, cy, 159, startDeg + 15, ascLon);
-      signRing += `<line x1="${p1.x.toFixed(1)}" y1="${p1.y.toFixed(1)}" x2="${p2.x.toFixed(1)}" y2="${p2.y.toFixed(1)}" stroke="#cad8d1" stroke-width="1"/>`;
-      signRing += `<text x="${labelPos.x.toFixed(1)}" y="${labelPos.y.toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="13" fill="#4b655f">${SIGNS[s]}</text>`;
+      const endDeg = (s + 1) * 30;
+      const bandPath = wedgePath(cx, cy, startDeg, endDeg, 146, 174, ascLon);
+      const labelPos = polar(cx, cy, 160, startDeg + 15, ascLon);
+      zodiacBand += `<g>`;
+      zodiacBand += `<title>${sign.name} · ${sign.element}</title>`;
+      zodiacBand += `<path d="${bandPath}" fill="${sign.fill}" stroke="#ffffff" stroke-width="1.3"/>`;
+      zodiacBand += `<text x="${labelPos.x.toFixed(1)}" y="${labelPos.y.toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="600" fill="${sign.ink}">${sign.glyph}</text>`;
+      zodiacBand += `</g>`;
     }
 
     if (cusps && cusps.length === 12) {
@@ -77,14 +155,14 @@
         const isNatalHouse = selected && selected.natal_house_num === hNum;
 
         if (isTransitHouse) {
-          wedges += `<path d="${wedgePath(cx, cy, startLon, endLon, 54, 144, ascLon)}" fill="#cce5d9" fill-opacity="0.78"/>`;
+          wedges += `<path d="${wedgePath(cx, cy, startLon, endLon, 54, 146, ascLon)}" fill="#cce5d9" fill-opacity="0.78"/>`;
         } else if (isNatalHouse) {
-          wedges += `<path d="${wedgePath(cx, cy, startLon, endLon, 54, 144, ascLon)}" fill="#f6e6c2" fill-opacity="0.72"/>`;
+          wedges += `<path d="${wedgePath(cx, cy, startLon, endLon, 54, 146, ascLon)}" fill="#f6e6c2" fill-opacity="0.72"/>`;
         }
 
         const isAngle = hNum === 1 || hNum === 4 || hNum === 7 || hNum === 10;
         const pIn = polar(cx, cy, 54, startLon, ascLon);
-        const pOut = polar(cx, cy, 144, startLon, ascLon);
+        const pOut = polar(cx, cy, 146, startLon, ascLon);
         const numPos = polar(cx, cy, 66, midpointLon(startLon, endLon), ascLon);
 
         houseLines += `<line x1="${pIn.x.toFixed(1)}" y1="${pIn.y.toFixed(1)}" x2="${pOut.x.toFixed(1)}" y2="${pOut.y.toFixed(1)}" stroke="${isAngle ? '#183e33' : '#cad8d1'}" stroke-width="${isAngle ? 1.5 : 1}"/>`;
@@ -95,7 +173,7 @@
     let aspectLines = '';
     transitData.aspects.forEach((item) => {
       const isSel = selected && selected.id === item.id;
-      const tp = polar(cx, cy, 126, item.transit_longitude, ascLon);
+      const tp = polar(cx, cy, 127, item.transit_longitude, ascLon);
       const np = polar(cx, cy, 94, item.natal_longitude, ascLon);
       const color = item.nature === 'tense' ? '#a8322a' : item.nature === 'portal' ? '#205c96' : '#1b6644';
       aspectLines += `<line x1="${tp.x.toFixed(1)}" y1="${tp.y.toFixed(1)}" x2="${np.x.toFixed(1)}" y2="${np.y.toFixed(1)}" stroke="${color}" stroke-width="${isSel ? 2.6 : 1}" stroke-opacity="${isSel ? 0.95 : 0.22}" stroke-dasharray="${item.nature === 'tense' ? '4 3' : 'none'}"/>`;
@@ -111,7 +189,7 @@
 
     let skySvg = '';
     (transitData.sky_points || []).forEach((p) => {
-      const pos = polar(cx, cy, 126, p.longitude, ascLon);
+      const pos = polar(cx, cy, 127, p.longitude, ascLon);
       const isSel = selected && selected.transit_key === p.key;
       skySvg += `<g data-sky-key="${p.key}" style="cursor:pointer">`;
       skySvg += `<circle cx="${pos.x.toFixed(1)}" cy="${pos.y.toFixed(1)}" r="${isSel ? 12.5 : 10}" fill="${isSel ? '#b77b18' : '#fbf4e4'}" stroke="#b77b18" stroke-width="${isSel ? 2 : 1.2}"/>`;
@@ -132,13 +210,14 @@
     }
 
     container.innerHTML = `
-      <svg viewBox="0 0 380 380" role="img" aria-label="Bimandala de trânsitos sobre mapa natal">
-        <circle cx="${cx}" cy="${cy}" r="174" fill="#ffffff" stroke="#183e33" stroke-width="1.6"/>
-        <circle cx="${cx}" cy="${cy}" r="144" fill="#f7faf8" stroke="#c7d5cf" stroke-width="1.2"/>
+      <svg viewBox="0 0 380 380" role="img" aria-label="Bimandala de trânsitos com anel zodiacal colorido por elemento">
+        <circle cx="${cx}" cy="${cy}" r="146" fill="#f7faf8" stroke="#c7d5cf" stroke-width="1.2"/>
         ${wedges}
+        ${zodiacBand}
+        <circle cx="${cx}" cy="${cy}" r="174" fill="none" stroke="#183e33" stroke-width="1.4"/>
+        <circle cx="${cx}" cy="${cy}" r="146" fill="none" stroke="#ffffff" stroke-width="1.2"/>
         <circle cx="${cx}" cy="${cy}" r="110" fill="none" stroke="#c69a45" stroke-width="1.1" stroke-dasharray="3 3"/>
         <circle cx="${cx}" cy="${cy}" r="54" fill="#ffffff" stroke="#c7d5cf" stroke-width="1.2"/>
-        ${signRing}
         ${houseLines}
         ${aspectLines}
         ${natalSvg}
@@ -170,15 +249,176 @@
                </div>`
             : '';
         const rulesHtml = selected.natal_rules_label
-          ? ` · Regência: ${selected.natal_name} rege ${selected.natal_rules_label}`
+          ? ` · Regência: ${escapeHtml(selected.natal_name)} rege ${escapeHtml(selected.natal_rules_label)}`
           : '';
         inspectBox.innerHTML = `
           ${bridgeHtml}
-          <h3>${selected.transit_glyph} ${selected.transit_name} (${selected.transit_sign}) ${selected.aspect_glyph} ${selected.natal_name} natal</h3>
-          <p class="tabular">Orbe ${selected.orb}° (${selected.phase}) · Pico ${selected.peak_date_label}${rulesHtml}</p>
+          <h3>${escapeHtml(selected.transit_glyph)} ${escapeHtml(selected.transit_name)} (${escapeHtml(selected.transit_sign)}) ${escapeHtml(selected.aspect_glyph)} ${escapeHtml(selected.natal_name)} natal</h3>
+          <p class="tabular">Orbe ${selected.orb}° (${escapeHtml(selected.phase)}) · Pico ${escapeHtml(selected.peak_date_label)}${rulesHtml}</p>
         `;
       }
     }
+  }
+
+  function renderOuterHousesGrid() {
+    const grid = document.getElementById('outer-houses-grid');
+    const dateLabel = document.getElementById('outer-houses-date-label');
+    if (dateLabel) {
+      dateLabel.textContent = transitData.reference_date_label;
+    }
+    if (!grid) {
+      return;
+    }
+
+    const selected = transitData.aspects.find((a) => a.id === selectedId);
+    grid.innerHTML = (transitData.outer_houses || [])
+      .map((item) => {
+        const isSel = Boolean(selected && selected.transit_key === item.planet_key);
+        const rx = item.retrograde ? ' ℞' : '';
+        const housePill = item.house_num
+          ? `<span class="t-pill t-pill-transit">Casa ${item.house_num}</span>`
+          : '';
+        return `
+          <button type="button" class="outer-house-card${isSel ? ' is-selected' : ''}" data-planet-key="${item.planet_key}">
+            <div class="outer-house-card-top">
+              <strong>${escapeHtml(item.glyph)} ${escapeHtml(item.name)}${rx}</strong>
+              ${housePill}
+            </div>
+            <div class="outer-house-topic">${escapeHtml(item.house_short)}</div>
+            <div class="outer-house-deg tabular">${escapeHtml(item.sign_formatted)}</div>
+          </button>
+        `;
+      })
+      .join('');
+
+    grid.querySelectorAll('.outer-house-card').forEach((card) => {
+      card.addEventListener('click', () => {
+        const match = transitData.aspects.find((a) => a.transit_key === card.dataset.planetKey);
+        if (match) {
+          selectTransit(match.id);
+        }
+      });
+    });
+  }
+
+  function renderAspectsStack() {
+    const stack = document.getElementById('studio-aspects-stack');
+    if (!stack) {
+      return;
+    }
+
+    if (!transitData.aspects || transitData.aspects.length === 0) {
+      stack.innerHTML = `
+        <div class="panel">
+          <p class="hint" style="margin:0">
+            Nenhum aspecto maior dos 5 planetas lentos está dentro da orbe exata nesta data. Arraste a linha do tempo acima para explorar outros períodos.
+          </p>
+        </div>
+      `;
+      applyNatureFilter();
+      return;
+    }
+
+    stack.innerHTML = transitData.aspects
+      .map((item) => {
+        const isSel = item.id === selectedId;
+        const isPinned = sessionPinned.has(item.id) || item.pinned_client;
+        const isPdf = sessionPdf.has(item.id) || item.include_pdf;
+        const noteText = sessionNotes[item.id] !== undefined ? sessionNotes[item.id] : (item.astrologer_note || '');
+        const rx = item.transit_retrograde ? ' ℞' : '';
+        const rulesHtml = item.natal_rules_label
+          ? ` · Regência: ${escapeHtml(item.natal_name)} rege ${escapeHtml(item.natal_rules_label)}`
+          : '';
+
+        let bridgeHtml = '';
+        if (item.transit_house_num) {
+          bridgeHtml += `<span class="t-pill t-pill-transit">Casa ${item.transit_house_num} · ${escapeHtml(item.transit_house_short)}</span>`;
+        }
+        if (item.transit_house_num && item.natal_house_num) {
+          bridgeHtml += '<span aria-hidden="true">→</span>';
+        }
+        if (item.natal_house_num) {
+          bridgeHtml += `<span class="t-pill t-pill-natal">Casa ${item.natal_house_num} · ${escapeHtml(item.natal_house_short)}</span>`;
+        }
+
+        const curateHtml = item.is_outer
+          ? `
+            <div class="transit-curate-row" onclick="event.stopPropagation()">
+              <label class="transit-curate-toggle">
+                <input type="checkbox" name="pinned_ids" value="${escapeHtml(item.id)}" data-curate-pin="${escapeHtml(item.id)}" ${isPinned ? 'checked' : ''}>
+                Fixar p/ Cliente
+              </label>
+              <label class="transit-curate-toggle">
+                <input type="checkbox" name="pdf_ids" value="${escapeHtml(item.id)}" data-curate-pdf="${escapeHtml(item.id)}" ${isPdf ? 'checked' : ''}>
+                Incluir no PDF
+              </label>
+            </div>
+            <div class="transit-note-wrap" onclick="event.stopPropagation()" ${!isPinned && !isPdf ? 'hidden' : ''}>
+              <label for="note_${escapeHtml(item.id)}">Nota personalizada do astrólogo (Cliente + PDF)</label>
+              <textarea id="note_${escapeHtml(item.id)}" name="note_${escapeHtml(item.id)}" data-curate-note="${escapeHtml(item.id)}" rows="2" placeholder="Opcional: substitui o texto padrão nos destaques do cliente e no PDF.">${escapeHtml(noteText)}</textarea>
+            </div>
+          `
+          : '';
+
+        return `
+          <article class="transit-aspect-card${isSel ? ' is-selected' : ''}" data-transit-id="${escapeHtml(item.id)}" data-nature="${escapeHtml(item.nature)}" data-curate-box="yes">
+            <div class="transit-card-top">
+              <div class="bridge-row">${bridgeHtml}</div>
+              <span class="t-pill t-pill-${escapeHtml(item.nature)}">${escapeHtml(item.nature_label)} · ${escapeHtml(item.aspect_name)}</span>
+            </div>
+            <h3 class="transit-card-title">
+              ${escapeHtml(item.transit_glyph)} ${escapeHtml(item.transit_name)} (${escapeHtml(item.transit_sign)}${rx}) ${escapeHtml(item.aspect_glyph)} ${escapeHtml(item.natal_name)} natal
+            </h3>
+            <div class="transit-card-meta tabular">
+              Orbe ${item.orb}° (${escapeHtml(item.phase)}) · Pico ${escapeHtml(item.peak_date_label)} · Janela: ${escapeHtml(item.window_label)}${rulesHtml}
+            </div>
+            <p class="transit-card-reading">${escapeHtml(item.reading)}</p>
+            <p class="transit-card-practical"><strong>Direção prática:</strong> ${escapeHtml(item.practical_focus)}</p>
+            ${curateHtml}
+          </article>
+        `;
+      })
+      .join('');
+
+    bindAspectCardEvents();
+    applyNatureFilter();
+  }
+
+  function bindAspectCardEvents() {
+    document.querySelectorAll('.transit-aspect-card').forEach((card) => {
+      card.addEventListener('click', () => selectTransit(card.dataset.transitId));
+      const checkboxes = card.querySelectorAll('input[type="checkbox"]');
+      const noteWrap = card.querySelector('.transit-note-wrap');
+      checkboxes.forEach((cb) => {
+        cb.addEventListener('change', () => {
+          const pinId = cb.dataset.curatePin;
+          const pdfId = cb.dataset.curatePdf;
+          if (pinId) {
+            if (cb.checked) {
+              sessionPinned.add(pinId);
+            } else {
+              sessionPinned.delete(pinId);
+            }
+          }
+          if (pdfId) {
+            if (cb.checked) {
+              sessionPdf.add(pdfId);
+            } else {
+              sessionPdf.delete(pdfId);
+            }
+          }
+          if (noteWrap) {
+            noteWrap.hidden = !Array.from(checkboxes).some((item) => item.checked);
+          }
+        });
+      });
+      const noteArea = card.querySelector('textarea[data-curate-note]');
+      if (noteArea) {
+        noteArea.addEventListener('input', () => {
+          sessionNotes[noteArea.dataset.curateNote] = noteArea.value;
+        });
+      }
+    });
   }
 
   function selectTransit(id) {
@@ -208,39 +448,140 @@
     }
   }
 
-  function navigateToDate(isoDate, includeFast) {
-    const url = new URL(window.location.href);
+  // Sincronização do slider, input de data e busca ao vivo via API
+  const dateInput = document.getElementById('studio-date-input');
+  const dateSlider = document.getElementById('studio-date-slider');
+  const sliderLabel = document.getElementById('studio-slider-label');
+  const sliderBlock = document.querySelector('.transit-slider-block');
+  const fastToggle = document.getElementById('studio-fast-toggle');
+  const biwheelDatePill = document.getElementById('biwheel-date-pill');
+  const formRefDate = document.getElementById('form-reference-date');
+
+  let fetchTimer = null;
+  let fetchController = null;
+
+  function syncDateControlsUI(isoDate) {
+    if (dateInput) {
+      dateInput.value = isoDate;
+    }
+    if (formRefDate) {
+      formRefDate.value = isoDate;
+    }
+    if (biwheelDatePill) {
+      biwheelDatePill.textContent = formatIsoPt(isoDate);
+    }
+    if (sliderLabel) {
+      sliderLabel.textContent = formatOffsetReadout(isoDate);
+    }
+    const diff = diffDaysIso(isoDate, TODAY_ISO);
+    if (dateSlider) {
+      const clamped = Math.max(Number(dateSlider.min), Math.min(Number(dateSlider.max), diff));
+      dateSlider.value = String(clamped);
+    }
+    document.querySelectorAll('[data-date-offset]').forEach((chip) => {
+      chip.classList.toggle('is-active', Number(chip.dataset.dateOffset) === diff);
+    });
+  }
+
+  async function fetchTransitsForDate(isoDate, includeFast) {
+    if (!apiUrl) {
+      return;
+    }
+    if (fetchController) {
+      fetchController.abort();
+    }
+    fetchController = new AbortController();
+    if (sliderBlock) {
+      sliderBlock.classList.add('is-loading');
+    }
+
+    const url = new URL(apiUrl, window.location.origin);
     url.searchParams.set('date', isoDate);
     if (includeFast) {
       url.searchParams.set('include_fast', '1');
-    } else {
-      url.searchParams.delete('include_fast');
     }
-    window.location.href = url.toString();
-  }
 
-  function addDaysIso(baseIso, days) {
-    const parts = baseIso.split('-').map(Number);
-    const dt = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + days));
-    return dt.toISOString().slice(0, 10);
-  }
-
-  // Bind card selection
-  document.querySelectorAll('.transit-aspect-card').forEach((card) => {
-    card.addEventListener('click', () => selectTransit(card.dataset.transitId));
-  });
-
-  // Bind Layer 1 planet cards
-  document.querySelectorAll('.outer-house-card').forEach((card) => {
-    card.addEventListener('click', () => {
-      const match = transitData.aspects.find((a) => a.transit_key === card.dataset.planetKey);
-      if (match) {
-        selectTransit(match.id);
+    try {
+      const response = await fetch(url.toString(), { signal: fetchController.signal });
+      if (!response.ok) {
+        return;
       }
+      const nextData = await response.json();
+      transitData = nextData;
+      const keepSelection = transitData.aspects.some((a) => a.id === selectedId);
+      if (!keepSelection) {
+        selectedId = (transitData.aspects[0] && transitData.aspects[0].id) || null;
+      }
+
+      const pageUrl = new URL(window.location.href);
+      pageUrl.searchParams.set('date', isoDate);
+      if (includeFast) {
+        pageUrl.searchParams.set('include_fast', '1');
+      } else {
+        pageUrl.searchParams.delete('include_fast');
+      }
+      window.history.replaceState({}, '', pageUrl.toString());
+
+      syncDateControlsUI(transitData.reference_date_iso);
+      renderOuterHousesGrid();
+      renderAspectsStack();
+      renderBiWheel();
+    } catch (err) {
+      if (err && err.name !== 'AbortError') {
+        console.error('Erro ao atualizar trânsitos:', err);
+      }
+    } finally {
+      if (sliderBlock) {
+        sliderBlock.classList.remove('is-loading');
+      }
+    }
+  }
+
+  function scheduleFetch(isoDate, delayMs) {
+    clearTimeout(fetchTimer);
+    const includeFast = Boolean(fastToggle && fastToggle.checked);
+    fetchTimer = setTimeout(() => {
+      fetchTransitsForDate(isoDate, includeFast);
+    }, delayMs);
+  }
+
+  if (dateSlider) {
+    dateSlider.addEventListener('input', () => {
+      const targetIso = addDaysIso(TODAY_ISO, Number(dateSlider.value));
+      syncDateControlsUI(targetIso);
+      scheduleFetch(targetIso, 180);
+    });
+    dateSlider.addEventListener('change', () => {
+      const targetIso = addDaysIso(TODAY_ISO, Number(dateSlider.value));
+      syncDateControlsUI(targetIso);
+      scheduleFetch(targetIso, 0);
+    });
+  }
+
+  if (dateInput) {
+    dateInput.addEventListener('change', () => {
+      if (dateInput.value) {
+        syncDateControlsUI(dateInput.value);
+        scheduleFetch(dateInput.value, 0);
+      }
+    });
+  }
+
+  if (fastToggle) {
+    fastToggle.addEventListener('change', () => {
+      const currentIso = (dateInput && dateInput.value) || transitData.reference_date_iso;
+      scheduleFetch(currentIso, 0);
+    });
+  }
+
+  document.querySelectorAll('[data-date-offset]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const targetIso = addDaysIso(TODAY_ISO, Number(btn.dataset.dateOffset));
+      syncDateControlsUI(targetIso);
+      scheduleFetch(targetIso, 0);
     });
   });
 
-  // Bind nature filter chips
   document.querySelectorAll('[data-filter-nature]').forEach((chip) => {
     chip.addEventListener('click', () => {
       activeNature = chip.dataset.filterNature;
@@ -250,46 +591,7 @@
     });
   });
 
-  // Bind date picker and quick offsets
-  const dateInput = document.getElementById('studio-date-input');
-  const fastToggle = document.getElementById('studio-fast-toggle');
-  if (dateInput) {
-    dateInput.addEventListener('change', () => {
-      if (dateInput.value) {
-        navigateToDate(dateInput.value, Boolean(fastToggle && fastToggle.checked));
-      }
-    });
-  }
-  if (fastToggle) {
-    fastToggle.addEventListener('change', () => {
-      const currentIso = (dateInput && dateInput.value) || transitData.reference_date_iso;
-      navigateToDate(currentIso, fastToggle.checked);
-    });
-  }
-  document.querySelectorAll('[data-date-offset]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const days = Number(btn.dataset.dateOffset);
-      const todayIso = new Date().toISOString().slice(0, 10);
-      const targetIso = days === 0 ? todayIso : addDaysIso(todayIso, days);
-      navigateToDate(targetIso, Boolean(fastToggle && fastToggle.checked));
-    });
-  });
-
-  // Toggle note textarea visibility when curating
-  document.querySelectorAll('[data-curate-box]').forEach((card) => {
-    const checkboxes = card.querySelectorAll('input[type="checkbox"]');
-    const noteWrap = card.querySelector('.transit-note-wrap');
-    if (!noteWrap) {
-      return;
-    }
-    const syncNote = () => {
-      const anyChecked = Array.from(checkboxes).some((cb) => cb.checked);
-      noteWrap.hidden = !anyChecked;
-    };
-    checkboxes.forEach((cb) => cb.addEventListener('change', syncNote));
-  });
-
-  // Copy client link button
+  // Copiar link do cliente
   const copyBtn = document.getElementById('copy-transit-link-btn');
   if (copyBtn) {
     copyBtn.addEventListener('click', async () => {
@@ -310,7 +612,7 @@
     });
   }
 
-  // Guide modal
+  // Modal do guia
   const guideModal = document.getElementById('transit-guide-modal');
   const openGuideBtn = document.getElementById('open-transit-guide-btn');
   const closeGuideBtn = document.getElementById('close-transit-guide-btn');
@@ -332,6 +634,17 @@
     });
   }
 
+  // Inicialização
+  syncDateControlsUI(transitData.reference_date_iso);
+  bindAspectCardEvents();
+  document.querySelectorAll('.outer-house-card').forEach((card) => {
+    card.addEventListener('click', () => {
+      const match = transitData.aspects.find((a) => a.transit_key === card.dataset.planetKey);
+      if (match) {
+        selectTransit(match.id);
+      }
+    });
+  });
   if (selectedId) {
     selectTransit(selectedId);
   } else {

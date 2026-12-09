@@ -53,10 +53,10 @@
 <!-- Camada 1: 5 Planetas Lentos nas Casas -->
 <section class="panel outer-houses-panel" aria-label="Posição atual dos 5 planetas lentos nas casas natais">
   <div class="outer-houses-head">
-    <h2>Camada 1 · Onde os 5 lentos passam em {{ transit_data.reference_date_label }}</h2>
+    <h2>Camada 1 · Onde os 5 lentos passam em <span id="outer-houses-date-label">{{ transit_data.reference_date_label }}</span></h2>
     <span class="hint" style="margin:0;font-size:13.5px">Clique em um planeta para destacá-lo na bimandala</span>
   </div>
-  <div class="outer-houses-grid">
+  <div class="outer-houses-grid" id="outer-houses-grid">
     {% for item in transit_data.outer_houses %}
       <button type="button" class="outer-house-card" data-planet-key="{{ item.planet_key }}">
         <div class="outer-house-card-top">
@@ -83,10 +83,11 @@
         value="{{ transit_data.reference_date_iso }}"
       >
       <div class="t-chip-group" role="group" aria-label="Atalhos de data">
+        <button type="button" class="t-chip" data-date-offset="-180">-6 meses</button>
         <button type="button" class="t-chip" data-date-offset="0">Hoje</button>
-        <button type="button" class="t-chip" data-date-offset="30">+30 dias</button>
-        <button type="button" class="t-chip" data-date-offset="90">+3 meses</button>
         <button type="button" class="t-chip" data-date-offset="180">+6 meses</button>
+        <button type="button" class="t-chip" data-date-offset="365">+1 ano</button>
+        <button type="button" class="t-chip" data-date-offset="730">+2 anos</button>
       </div>
     </div>
 
@@ -94,6 +95,30 @@
       <input type="checkbox" id="studio-fast-toggle" {% if include_fast %}checked{% endif %}>
       Mostrar gatilhos rápidos (Marte/Vênus)
     </label>
+  </div>
+
+  <div class="transit-slider-block">
+    <div class="transit-slider-row">
+      <input
+        type="range"
+        id="studio-date-slider"
+        class="transit-date-slider"
+        min="-365"
+        max="730"
+        step="1"
+        value="0"
+        aria-label="Caminhar pelos dias na linha do tempo (-1 ano até +2 anos)"
+      >
+      <span class="transit-slider-readout tabular" id="studio-slider-label">
+        {{ transit_data.reference_date_label }}
+      </span>
+    </div>
+    <div class="transit-slider-scale tabular" aria-hidden="true">
+      <span>-1 ano</span>
+      <span>Hoje</span>
+      <span>+1 ano</span>
+      <span>+2 anos</span>
+    </div>
   </div>
 
   <div class="transit-controls-row">
@@ -109,16 +134,16 @@
   </div>
 </section>
 
-<form method="post" action="/mapas/{{ chart_id }}/transitos/salvar">
+<form method="post" action="/mapas/{{ chart_id }}/transitos/salvar" id="transits-curate-form">
   <input type="hidden" name="csrf" value="{{ csrf }}">
-  <input type="hidden" name="reference_date" value="{{ transit_data.reference_date_iso }}">
+  <input type="hidden" name="reference_date" id="form-reference-date" value="{{ transit_data.reference_date_iso }}">
 
   <div class="transit-workspace">
     <!-- Bimandala -->
     <aside class="panel biwheel-card">
       <div class="biwheel-head">
         <h2>Bimandala · Ponte das Casas</h2>
-        <span class="t-pill t-pill-natal tabular">{{ transit_data.reference_date_label }}</span>
+        <span class="t-pill t-pill-natal tabular" id="biwheel-date-pill">{{ transit_data.reference_date_label }}</span>
       </div>
       <div class="biwheel-box" id="biwheel-svg-box"></div>
       <div class="biwheel-legend">
@@ -140,8 +165,8 @@
         <h2>Camada 2 · Aspectos ativos (Casa do Trânsito → Casa Natal)</h2>
       </div>
 
+      <div class="transit-stack" id="studio-aspects-stack">
       {% if transit_data.aspects %}
-        <div class="transit-stack">
           {% for item in transit_data.aspects %}
             <article
               class="transit-aspect-card{% if loop.first %} is-selected{% endif %}"
@@ -213,14 +238,14 @@
               {% endif %}
             </article>
           {% endfor %}
-        </div>
       {% else %}
         <div class="panel">
           <p class="hint" style="margin:0">
-            Nenhum aspecto maior dos 5 planetas lentos está dentro da orbe exata nesta data. Experimente avançar +30 dias ou +3 meses nos atalhos acima.
+            Nenhum aspecto maior dos 5 planetas lentos está dentro da orbe exata nesta data. Arraste a linha do tempo acima para explorar outros períodos.
           </p>
         </div>
       {% endif %}
+      </div>
 
       <div class="panel transit-save-bar">
         <h3 style="margin:0;font-size:1.25rem">Síntese do astrólogo para o período</h3>
@@ -255,7 +280,7 @@
 </div>
 
 <script type="application/json" id="transits-bootstrap">
-  {{ {"transitData": transit_data} | tojson }}
+  {{ {"chartId": chart_id, "apiUrl": "/api/mapas/" ~ chart_id ~ "/transitos", "transitData": transit_data} | tojson }}
 </script>
 <script src="{{ url_for('static', filename='transits.js') }}"></script>
 {% endblock %}
