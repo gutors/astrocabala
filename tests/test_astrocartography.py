@@ -1220,7 +1220,31 @@ class AstrocartographyDualInterfaceTests(unittest.TestCase):
         preview_html = preview_resp.get_data(as_text=True)
         self.assertIn('Os 4 Cenários da Vida', preview_html)
         self.assertIn('Os 3 Ritmos', preview_html)
+        self.assertIn('Lazer', preview_html)
+        self.assertIn('Trabalho', preview_html)
+        self.assertNotIn('>Fluxo<', preview_html)
+        self.assertNotIn('>Construção<', preview_html)
         self.assertIn('Curadoria do Astrólogo', preview_html)
         self.assertIn('Excelente equilíbrio para construir raízes com leveza.', preview_html)
         self.assertIn(f'/cliente/astrocartografia/{share_token}', preview_html)
         self.assertNotIn('Recorte regional ·', preview_html)
+
+        for page_html in (studio_html, client_html):
+            self.assertNotIn('id="astro-base-tiles"', page_html)
+            self.assertNotIn('id="astro-base-offline"', page_html)
+            self.assertNotIn('data-astro-region=', page_html)
+            self.assertNotIn('data-astro-angle=', page_html)
+            self.assertNotIn('data-astro-body=', page_html)
+            self.assertIn('Lazer', page_html)
+            self.assertIn('Trabalho', page_html)
+            map_payload = json.loads(
+                re.search(
+                    r'<script id="astro-map-data" type="application/json">(.*?)</script>',
+                    page_html,
+                    re.S,
+                ).group(1)
+            )
+            self.assertIn('astro-glyph-svg', map_payload['body_glyph_svgs']['venus'])
+            self.assertIn('astro-glyph-svg', map_payload['body_glyph_svgs']['mars'])
+            self.assertEqual(map_payload['energy_profiles']['fluxo']['label'], 'Lazer')
+            self.assertEqual(map_payload['energy_profiles']['construcao']['label'], 'Trabalho')

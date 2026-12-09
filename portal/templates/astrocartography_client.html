@@ -163,25 +163,6 @@
       </div>
 
       <div class="astro-map-shell">
-        <div class="astro-map-toolbar">
-          <div class="astro-map-group" role="group" aria-label="Atalhos de região">
-            <button type="button" class="astro-chip" data-astro-region="world">Mundo</button>
-            {% for region_key, region_info in regions.items() %}
-            <button type="button" class="astro-chip" data-astro-region="{{ region_key }}">
-              {{ region_info.label }}
-            </button>
-            {% endfor %}
-            {% if interactive_map_data.birth_point %}
-            <button type="button" class="astro-chip" data-astro-region="birth">Nascimento</button>
-            {% endif %}
-          </div>
-
-          <div class="astro-map-group" role="group" aria-label="Estilo do mapa base">
-            <button type="button" id="astro-base-tiles" class="astro-chip is-active">Mapa detalhado</button>
-            <button type="button" id="astro-base-offline" class="astro-chip">Vetorial offline</button>
-          </div>
-        </div>
-
         <div class="astro-map-stage">
           <div class="astro-map-viewport-wrap">
             <div

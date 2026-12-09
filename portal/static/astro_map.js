@@ -27,8 +27,8 @@
     sun: '\u2609',
     moon: '\u263D',
     mercury: '\u263F',
-    venus: '\u2640',
-    mars: '\u2642',
+    venus: '\u2640\uFE0E',
+    mars: '\u2642\uFE0E',
     jupiter: '\u2643',
     saturn: '\u2644',
     uranus: '\u2645',
@@ -37,6 +37,15 @@
     north_node: '\u260A',
     south_node: '\u260B',
   };
+
+  function renderGlyphHtml(body, fallback) {
+    const svg = mapData.body_glyph_svgs && mapData.body_glyph_svgs[body];
+    if (svg) {
+      return svg;
+    }
+    const text = GLYPHS[body] || fallback || '';
+    return text ? escapeHtml(text) : '';
+  }
 
   const state = {
     baseMode: 'tiles',
@@ -300,7 +309,7 @@
       if (!isLineVisible(zenith.body, 'MC')) {
         continue;
       }
-      const glyph = GLYPHS[zenith.body] || '\u25CE';
+      const glyphHtml = renderGlyphHtml(zenith.body, '\u25CE');
       const color = zenith.color || '#245c4a';
       for (const offset of offsets) {
         const latlng = [zenith.latitude, zenith.longitude + offset];
@@ -312,7 +321,7 @@
             '" title="' +
             escapeHtml(zenith.label) +
             '">' +
-            escapeHtml(glyph) +
+            glyphHtml +
             '</span>',
           iconSize: [24, 24],
           iconAnchor: [12, 12],
@@ -370,17 +379,17 @@
           Math.max(0, Math.floor((inside.length * ((idx % 5) + 2)) / 8))
         );
         const chosen = inside[pickIndex];
-        const glyph = GLYPHS[line.body] || '';
-        const badgeText = isClientMode
-          ? (line.body_label || line.body) + ' · ' + (line.scenario_short || line.angle)
-          : (glyph ? glyph + ' ' : '') + line.angle;
+        const glyphHtml = renderGlyphHtml(line.body, '');
+        const badgeHtml = isClientMode
+          ? escapeHtml((line.body_label || line.body) + ' · ' + (line.scenario_short || line.angle))
+          : (glyphHtml ? glyphHtml + ' ' : '') + '<span>' + escapeHtml(line.angle) + '</span>';
         const icon = window.L.divIcon({
           className: '',
           html:
             '<span class="astro-line-badge" style="color:' +
             escapeHtml(line.color) +
             '">' +
-            escapeHtml(badgeText) +
+            badgeHtml +
             '</span>',
           iconSize: null,
         });
@@ -501,14 +510,16 @@
     if (!isClientMode) {
       for (const z of activeZeniths || []) {
         const interp = z.interpretation || {};
-        const glyph = GLYPHS[z.body] || '\u25CE';
+        const glyphHtml = renderGlyphHtml(z.body, '\u25CE');
         cards.push(
           '<div class="astro-reading-card is-zenith">' +
             '<h4>' +
-            escapeHtml(glyph + ' ' + (interp.title || z.label)) +
+            glyphHtml +
+            ' <span>' +
+            escapeHtml(interp.title || z.label) +
             ' · ' +
             Number(z.distance_km).toFixed(0) +
-            ' km</h4>' +
+            ' km</span></h4>' +
             '<span class="astro-reading-intensity">' +
             escapeHtml(interp.intensity || 'Zênite próximo') +
             '</span>' +
@@ -522,16 +533,20 @@
 
     if (selectedLine && selectedLine.interpretation) {
       const interp = selectedLine.interpretation;
-      const glyph = GLYPHS[selectedLine.body] || '';
+      const glyphHtml = renderGlyphHtml(selectedLine.body, '');
       const profileId = interp.profile || 'fluxo';
-      const profileLabel = interp.profile_label || 'Fluxo';
-      const cardTitle = isClientMode
-        ? (interp.human_title || selectedLine.line_label)
-        : (glyph ? glyph + ' ' : '') +
-          (interp.title || selectedLine.line_label) +
-          ' · ' +
-          Number(selectedLine.distance_km).toFixed(1) +
-          ' km';
+      const profileLabel = interp.profile_label || 'Lazer';
+      const cardTitleHtml = isClientMode
+        ? escapeHtml(interp.human_title || selectedLine.line_label)
+        : (glyphHtml ? glyphHtml + ' ' : '') +
+          '<span>' +
+          escapeHtml(
+            (interp.title || selectedLine.line_label) +
+              ' · ' +
+              Number(selectedLine.distance_km).toFixed(1) +
+              ' km'
+          ) +
+          '</span>';
 
       let natalHtml = '';
       if (!isClientMode && selectedLine.natal && selectedLine.natal.summary) {
@@ -548,7 +563,7 @@
         '<div class="astro-reading-card">' +
           '<div class="astro-reading-head">' +
           '<h4>' +
-          escapeHtml(cardTitle) +
+          cardTitleHtml +
           '</h4>' +
           '<span class="profile-pill is-' +
           escapeHtml(profileId) +
@@ -622,19 +637,20 @@
       inspectorListEl.innerHTML = visibleLines
         .map((item, idx) => {
           const color = (mapData.body_colors && mapData.body_colors[item.body]) || '#245c4a';
-          const glyph = GLYPHS[item.body] || '';
+          const glyphHtml = renderGlyphHtml(item.body, '');
           const interp = item.interpretation || {};
           const selectedClass = idx === 0 ? ' class="is-selected"' : '';
-          const lineName = isClientMode
-            ? interp.human_title || item.line_label
-            : glyph
-              ? glyph + ' ' + item.line_label
-              : item.line_label;
+          const lineNameHtml = isClientMode
+            ? escapeHtml(interp.human_title || item.line_label)
+            : (glyphHtml ? glyphHtml + ' ' : '') +
+              '<span>' +
+              escapeHtml(item.line_label) +
+              '</span>';
           const rightSide = isClientMode
             ? '<span class="profile-pill is-' +
               escapeHtml(interp.profile || 'fluxo') +
               '">' +
-              escapeHtml(interp.profile_label || 'Fluxo') +
+              escapeHtml(interp.profile_label || 'Lazer') +
               '</span>'
             : '<span class="astro-inspector-dist">' +
               Number(item.distance_km).toFixed(1) +
@@ -649,7 +665,7 @@
             '<span class="astro-chip-dot" style="background:' +
             escapeHtml(color) +
             '"></span>' +
-            escapeHtml(lineName) +
+            lineNameHtml +
             '</span>' +
             rightSide +
             '</li>'
@@ -1040,88 +1056,6 @@
   map.on('click', (ev) => {
     inspectPoint(ev.latlng.lat, ev.latlng.lng, null, 'Ponto clicado no mapa', {
       updateRadar: true,
-    });
-  });
-
-  // Bind base layer toggle
-  const btnTiles = document.getElementById('astro-base-tiles');
-  const btnOffline = document.getElementById('astro-base-offline');
-  if (btnTiles) {
-    btnTiles.addEventListener('click', () => setBaseMode('tiles'));
-  }
-  if (btnOffline) {
-    btnOffline.addEventListener('click', () => setBaseMode('offline'));
-  }
-
-  // Bind region jump buttons
-  document.querySelectorAll('[data-astro-region]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const target = btn.getAttribute('data-astro-region');
-      if (target === 'birth' && mapData.birth_point) {
-        map.setView([mapData.birth_point.latitude, mapData.birth_point.longitude], 7);
-        inspectPoint(
-          mapData.birth_point.latitude,
-          mapData.birth_point.longitude,
-          null,
-          mapData.birth_point.name + ' (Nascimento)',
-          { updateRadar: true }
-        );
-      } else {
-        fitRegion(target);
-        refreshRadar({ type: 'region', region: target });
-      }
-    });
-  });
-
-  // Bind angle filter chips (returns to manual mode if a goal was active)
-  document.querySelectorAll('[data-astro-angle]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      if (state.allowedLineKeys !== null) {
-        state.activeGoalId = null;
-        state.allowedLineKeys = null;
-        syncGoalButtons('');
-      }
-      const angle = btn.getAttribute('data-astro-angle');
-      if (state.activeAngles.has(angle)) {
-        state.activeAngles.delete(angle);
-        btn.classList.remove('is-active');
-        btn.classList.add('is-muted');
-      } else {
-        state.activeAngles.add(angle);
-        btn.classList.add('is-active');
-        btn.classList.remove('is-muted');
-      }
-      renderLines();
-      if (state.lastInspect) {
-        renderInspector(state.lastInspect.payload, state.lastInspect.fallbackTitle);
-      }
-      refreshRadar(state.radarScope);
-    });
-  });
-
-  // Bind planet quick filter chips
-  document.querySelectorAll('[data-astro-body]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      if (state.allowedLineKeys !== null) {
-        state.activeGoalId = null;
-        state.allowedLineKeys = null;
-        syncGoalButtons('');
-      }
-      const body = btn.getAttribute('data-astro-body');
-      if (state.activeBodies.has(body)) {
-        state.activeBodies.delete(body);
-        btn.classList.remove('is-active');
-        btn.classList.add('is-muted');
-      } else {
-        state.activeBodies.add(body);
-        btn.classList.add('is-active');
-        btn.classList.remove('is-muted');
-      }
-      renderLines();
-      if (state.lastInspect) {
-        renderInspector(state.lastInspect.payload, state.lastInspect.fallbackTitle);
-      }
-      refreshRadar(state.radarScope);
     });
   });
 

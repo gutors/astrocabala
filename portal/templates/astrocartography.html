@@ -158,18 +158,6 @@
 
   <div class="astro-map-shell">
     <div class="astro-map-toolbar">
-      <div class="astro-map-group" role="group" aria-label="Atalhos de região">
-        <button type="button" class="astro-chip" data-astro-region="world">Mundo</button>
-        {% for region_key, region_info in regions.items() %}
-        <button type="button" class="astro-chip" data-astro-region="{{ region_key }}">
-          {{ region_info.label }}
-        </button>
-        {% endfor %}
-        {% if interactive_map_data.birth_point %}
-        <button type="button" class="astro-chip" data-astro-region="birth">Nascimento</button>
-        {% endif %}
-      </div>
-
       <div class="astro-map-search">
         <input
           type="search"
@@ -179,32 +167,6 @@
           aria-label="Ir para uma cidade no mapa"
         >
         <div id="astro-map-city-results" class="astro-map-search-results"></div>
-      </div>
-
-      <div class="astro-map-group" role="group" aria-label="Estilo do mapa base">
-        <button type="button" id="astro-base-tiles" class="astro-chip is-active">Mapa detalhado</button>
-        <button type="button" id="astro-base-offline" class="astro-chip">Vetorial offline</button>
-      </div>
-    </div>
-
-    <div class="astro-map-toolbar" style="margin-bottom:12px">
-      <div class="astro-map-group" role="group" aria-label="Filtrar ângulos">
-        <button type="button" class="astro-chip is-active" data-astro-angle="MC">MC (sólida)</button>
-        <button type="button" class="astro-chip is-active" data-astro-angle="IC">IC (tracejada)</button>
-        <button type="button" class="astro-chip is-active" data-astro-angle="ASC">ASC (sólida)</button>
-        <button type="button" class="astro-chip is-active" data-astro-angle="DSC">DSC (pontilhada)</button>
-      </div>
-
-      <div class="astro-map-group" role="group" aria-label="Alternar visibilidade dos astros">
-        {% for body_key in selected_bodies %}
-        <button type="button" class="astro-chip is-active" data-astro-body="{{ body_key }}">
-          <span
-            class="astro-chip-dot"
-            style="background:{{ interactive_map_data.body_colors[body_key] }}"
-          ></span>
-          {{ body_labels[body_key] }}
-        </button>
-        {% endfor %}
       </div>
     </div>
 
@@ -253,7 +215,7 @@
 
     <div class="astro-radar-body-wrap">
       <p class="hint" style="margin-top:8px;margin-bottom:0">
-        Clique em qualquer lugar do mapa ou nos atalhos de região acima para atualizar o radar de cidades próximas às linhas ativas.
+        Clique em qualquer lugar do mapa para atualizar o radar de cidades próximas às linhas ativas.
       </p>
 
       <div id="astro-radar-table-wrap"{% if not nearby_cities %} style="display:none"{% endif %}>

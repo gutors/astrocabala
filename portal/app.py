@@ -67,6 +67,7 @@ from portal.astrocartography_methodology import (
 from ephemvis.wheel import PLANET_GLYPHS, font_face_css
 from portal.astrocartography_pdf import export_astrocartography_pdf, render_astrocartography_pdf
 from portal.astrocartography_svg import ANGLE_STYLES, BODY_COLORS, load_map_data
+from portal.glyphs import planet_icon
 from portal.civil_time import pinned_zone, utc_candidates
 from portal.domain import (
     MAX_AUTHORIAL_QUESTIONS,
@@ -564,6 +565,10 @@ def _build_interactive_map_data(
         'angle_labels': ANGLE_LABELS,
         'angle_client_labels': ANGLE_CLIENT_LABELS,
         'body_colors': BODY_COLORS,
+        'body_glyph_svgs': {
+            body: planet_icon(body, 'currentColor')
+            for body in ALL_BODIES
+        },
         'birth_point': birth_point,
         'relocated_points': relocated_points,
         'max_relocated_cities': MAX_RELOCATED_CITIES,

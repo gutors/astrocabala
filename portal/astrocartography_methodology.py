@@ -11,12 +11,12 @@ from portal.astrocartography import (
 ENERGY_PROFILES = {
     'fluxo': {
         'id': 'fluxo',
-        'label': 'Fluxo',
+        'label': 'Lazer',
         'description': 'Facilidade, fluidez, prazer, expansão e receptividade.',
     },
     'construcao': {
         'id': 'construcao',
-        'label': 'Construção',
+        'label': 'Trabalho',
         'description': 'Foco, disciplina, iniciativa, estrutura e conquistas com esforço consciente.',
     },
     'transformacao': {
@@ -37,7 +37,7 @@ HORIZONS = {
         'id': 'temporada',
         'label': 'Temporada / Projeto',
         'short_label': 'Temporada',
-        'description': 'Meses a 2 anos: excelente para Construção ou Transformação ligadas a uma meta.',
+        'description': 'Meses a 2 anos: excelente para Trabalho ou Transformação ligadas a uma meta.',
     },
     'moradia': {
         'id': 'moradia',
@@ -319,7 +319,7 @@ ASTROLOGER_GUIDE = {
     ],
     'orbs': [
         ('0 a 150 km (~1° a 1,5°)', 'Núcleo de impacto máximo — assinatura nítida e imediata.'),
-        ('150 a 400 km (~2° a 4°)', 'Faixa equilibrada — excelente para linhas de Construção ou Transformação.'),
+        ('150 a 400 km (~2° a 4°)', 'Faixa equilibrada — excelente para linhas de Trabalho ou Transformação.'),
         ('400 a 700 km', 'Influência sutil de pano de fundo.'),
     ],
     'nodes': [
@@ -334,13 +334,13 @@ ASTROLOGER_GUIDE = {
     ],
     'neutral_language': {
         'avoid': 'Essa linha é ruim / perigosa / fuja dessa cidade.',
-        'prefer': 'Esta cidade ativa uma energia de Construção (ou Transformação): excelente se o seu momento pede foco, reestruturação e amadurecimento, mas menos indicada se o objetivo principal agora for leveza e descanso.',
+        'prefer': 'Esta cidade ativa uma energia de Trabalho (ou Transformação): excelente se o seu momento pede foco, reestruturação e amadurecimento, mas menos indicada se o objetivo principal agora for leveza e descanso.',
     },
 }
 
 
 def profile_for_line(body, angle, goal_id=None):
-    """Retorna o perfil energético neutro (Fluxo, Construção ou Transformação) de uma linha."""
+    """Retorna o perfil energético neutro (Lazer, Trabalho ou Transformação) de uma linha."""
     if goal_id and goal_id in GOALS_BY_ID:
         goal = GOALS_BY_ID[goal_id]
         for profile_id, pairs in goal['profiles'].items():
@@ -351,7 +351,7 @@ def profile_for_line(body, angle, goal_id=None):
 
 
 def human_line_label(body, angle, goal_id=None):
-    """Formata o nome de uma linha em linguagem humana (ex.: Júpiter · Carreira (Fluxo))."""
+    """Formata o nome de uma linha em linguagem humana (ex.: Júpiter · Carreira (Lazer))."""
     body_label = BODY_LABELS.get(body, body)
     scenario = ANGLE_CLIENT_SHORT.get(angle, ANGLE_LABELS.get(angle, angle))
     profile = profile_for_line(body, angle, goal_id=goal_id)

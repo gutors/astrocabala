@@ -6,7 +6,7 @@ from html import escape
 from pathlib import Path
 
 from portal.astrocartography import BODY_LABELS
-from portal.glyphs import planet_paths
+from portal.glyphs import planet_bounds
 
 BODY_COLORS = {
     'sun': '#b86e00',
@@ -98,10 +98,11 @@ def _split_antimeridian(points):
 
 
 def _glyph_svg(body_key, x, y, color, size=12.0):
-    path, width, units, height = planet_paths()[body_key]
+    path, bounds, units = planet_bounds()[body_key]
+    x_min, y_min, x_max, y_max = bounds
     scale = size / units
-    tx = x - width * scale / 2.0
-    ty = y + height * scale / 2.0
+    tx = x - ((x_min + x_max) / 2.0) * scale
+    ty = y + ((y_min + y_max) / 2.0) * scale
     return (
         f'<path fill="{color}" transform="translate({tx:.2f} {ty:.2f}) '
         f'scale({scale:.5f} {-scale:.5f})" d="{path}"/>'
