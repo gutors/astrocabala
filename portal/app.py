@@ -91,6 +91,7 @@ from portal.service import calculate_exact, calculate_range
 from portal.storage import USER_ROLES, RevisionConflict, Storage
 from portal.natal import EphemerisError
 from portal.transits import (
+    build_ephemeris_track,
     build_six_month_timeline,
     calculate_transits,
     merge_curated_transits,
@@ -2181,6 +2182,9 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
                 include_fast=include_fast,
             )
             merge_curated_transits(transit_data, draft_data)
+            ephemeris_track = build_ephemeris_track(
+                ephemeris_path=root / 'ephe',
+            )
         except (ValueError, EphemerisError) as exc:
             return redirect(url_for('edit', chart_id=chart_id, error=str(exc)))
 
@@ -2197,6 +2201,7 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             appointment=appointment,
             chart=saved['data'],
             transit_data=transit_data,
+            ephemeris_track=ephemeris_track,
             include_fast=include_fast,
             client_share_url=client_share_url,
             notice=request.args.get('notice'),

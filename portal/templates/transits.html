@@ -280,7 +280,7 @@
 </div>
 
 <script type="application/json" id="transits-bootstrap">
-  {{ {"chartId": chart_id, "apiUrl": "/api/mapas/" ~ chart_id ~ "/transitos", "transitData": transit_data} | tojson }}
+  {{ {"chartId": chart_id, "apiUrl": "/api/mapas/" ~ chart_id ~ "/transitos", "transitData": transit_data, "ephemerisTrack": ephemeris_track} | tojson }}
 </script>
 <script src="{{ url_for('static', filename='transits.js') }}"></script>
 {% endblock %}

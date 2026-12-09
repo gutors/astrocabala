@@ -6,9 +6,33 @@
 
   const bootstrap = JSON.parse(dataEl.textContent);
   const apiUrl = bootstrap.apiUrl;
+  const ephemerisTrack = bootstrap.ephemerisTrack || null;
   let transitData = bootstrap.transitData;
   let selectedId = (transitData.aspects[0] && transitData.aspects[0].id) || null;
   let activeNature = 'all';
+
+  const HOUSE_TOPICS_SHORT = {
+    1: 'Identidade e postura',
+    2: 'Recursos próprios',
+    3: 'Comunicação e estudos',
+    4: 'Lar e raízes',
+    5: 'Criação e prazer',
+    6: 'Rotina e saúde',
+    7: 'Relações e parcerias',
+    8: 'Recursos compartilhados',
+    9: 'Expansão e viagens',
+    10: 'Carreira e autoridade',
+    11: 'Projetos em rede',
+    12: 'Bastidores e mundo interno',
+  };
+
+  const LIVE_ASPECTS = [
+    { key: 'conjunction', angle: 0, glyph: '☌', name: 'Conjunção', nature: 'portal', outerOrb: 3.0, fastOrb: 2.0 },
+    { key: 'sextile', angle: 60, glyph: '⚹', name: 'Sextil', nature: 'harmonic', outerOrb: 2.0, fastOrb: 1.5 },
+    { key: 'square', angle: 90, glyph: '□', name: 'Quadratura', nature: 'tense', outerOrb: 3.0, fastOrb: 2.0 },
+    { key: 'trine', angle: 120, glyph: '△', name: 'Trígono', nature: 'harmonic', outerOrb: 3.0, fastOrb: 2.0 },
+    { key: 'opposition', angle: 180, glyph: '☍', name: 'Oposição', nature: 'tense', outerOrb: 3.0, fastOrb: 2.0 },
+  ];
 
   // Preservar curadoria em edição na sessão ao navegar pelas datas no slider
   const sessionPinned = new Set(
@@ -40,7 +64,146 @@
     { glyph: '♓\ufe0e', name: 'Peixes', element: 'Água', ink: '#205c96', fill: '#c2ddf4' },
   ];
 
-  const TODAY_ISO = new Date().toISOString().slice(0, 10);
+  const TODAY_ISO = (ephemerisTrack && ephemerisTrack.anchor_iso) || new Date().toISOString().slice(0, 10);
+
+  function formatDegreeJs(lon) {
+    const norm = ((lon % 360) + 360) % 360;
+    const signIndex = Math.floor(norm / 30);
+    const inSign = norm % 30;
+    let totalMin = Math.round(inSign * 60);
+    if (totalMin >= 1800) {
+      totalMin = 1799;
+    }
+    const deg = String(Math.floor(totalMin / 60)).padStart(2, '0');
+    const min = String(totalMin % 60).padStart(2, '0');
+    return `${ZODIAC_RING[signIndex].name} ${deg}°${min}′`;
+  }
+
+  function houseForLongitudeJs(lon, cusps) {
+    if (!cusps || cusps.length !== 12) {
+      return null;
+    }
+    const norm = ((lon % 360) + 360) % 360;
+    for (let i = 0; i < 12; i += 1) {
+      const start = ((cusps[i] % 360) + 360) % 360;
+      const end = ((cusps[(i + 1) % 12] % 360) + 360) % 360;
+      if (start <= end) {
+        if (norm >= start && norm < end) {
+          return i + 1;
+        }
+      } else if (norm >= start || norm < end) {
+        return i + 1;
+      }
+    }
+    return 1;
+  }
+
+  function interpolateLongitude(planetKey, dayOffset) {
+    if (!ephemerisTrack || !ephemerisTrack.series || !ephemerisTrack.series[planetKey]) {
+      return null;
+    }
+    const arr = ephemerisTrack.series[planetKey];
+    const shifted = dayOffset + ephemerisTrack.days_before;
+    const rawIdx = shifted / ephemerisTrack.step_days;
+    const i0 = Math.max(0, Math.min(arr.length - 1, Math.floor(rawIdx)));
+    const i1 = Math.max(0, Math.min(arr.length - 1, i0 + 1));
+    const frac = Math.max(0, Math.min(1, rawIdx - i0));
+    const a = arr[i0];
+    const b = arr[i1];
+    const delta = ((b - a + 540) % 360) - 180;
+    return {
+      longitude: ((a + delta * frac) % 360 + 360) % 360,
+      retrograde: delta < 0,
+    };
+  }
+
+  function previewScrubDate(dayOffset) {
+    const targetIso = addDaysIso(TODAY_ISO, dayOffset);
+    const targetLabel = formatIsoPt(targetIso);
+    syncDateControlsUI(targetIso);
+
+    if (!ephemerisTrack) {
+      return;
+    }
+
+    const cusps = transitData.cusps;
+    transitData.reference_date_iso = targetIso;
+    transitData.reference_date_label = targetLabel;
+
+    // Atualiza posições dos planetas no anel externo em 60fps
+    (transitData.sky_points || []).forEach((p) => {
+      const interp = interpolateLongitude(p.key, dayOffset);
+      if (interp) {
+        p.longitude = interp.longitude;
+        p.retrograde = interp.retrograde;
+        p.sign_formatted = formatDegreeJs(interp.longitude);
+      }
+    });
+
+    // Atualiza Camada 1 (os 5 lentos por casa) em 60fps
+    (transitData.outer_houses || []).forEach((h) => {
+      const interp = interpolateLongitude(h.planet_key, dayOffset);
+      if (interp) {
+        h.longitude = interp.longitude;
+        h.retrograde = interp.retrograde;
+        h.sign_formatted = formatDegreeJs(interp.longitude);
+        const hNum = houseForLongitudeJs(interp.longitude, cusps);
+        h.house_num = hNum;
+        h.house_short = hNum ? HOUSE_TOPICS_SHORT[hNum] : h.house_short;
+      }
+    });
+
+    // Recalcula aspectos ao vivo para as linhas da bimandala
+    const liveAspects = [];
+    (transitData.sky_points || []).forEach((tp) => {
+      const tHouse = houseForLongitudeJs(tp.longitude, cusps);
+      (transitData.natal_points || []).forEach((np) => {
+        const sep = Math.abs(((tp.longitude - np.longitude + 180) % 360 + 360) % 360 - 180);
+        for (let i = 0; i < LIVE_ASPECTS.length; i += 1) {
+          const asp = LIVE_ASPECTS[i];
+          const maxOrb = tp.is_outer ? asp.outerOrb : asp.fastOrb;
+          const orb = Math.abs(sep - asp.angle);
+          if (orb <= maxOrb) {
+            liveAspects.push({
+              id: `${tp.key}_${asp.key}_${np.key}`,
+              is_outer: tp.is_outer,
+              transit_key: tp.key,
+              transit_name: tp.name,
+              transit_glyph: tp.glyph,
+              transit_sign: tp.sign_formatted,
+              transit_retrograde: tp.retrograde,
+              transit_longitude: tp.longitude,
+              transit_house_num: tHouse,
+              transit_house_short: tHouse ? HOUSE_TOPICS_SHORT[tHouse] : '',
+              aspect_key: asp.key,
+              aspect_name: asp.name,
+              aspect_glyph: asp.glyph,
+              nature: asp.nature,
+              natal_key: np.key,
+              natal_name: np.name,
+              natal_glyph: np.glyph,
+              natal_longitude: np.longitude,
+              natal_house_num: np.house_num,
+              natal_house_short: np.house_num ? HOUSE_TOPICS_SHORT[np.house_num] : '',
+              natal_rules_label: np.rules_label || '',
+              orb: Number(orb.toFixed(2)),
+              phase: 'Ao vivo',
+              peak_date_label: 'solte p/ calcular',
+            });
+            break;
+          }
+        }
+      });
+    });
+    liveAspects.sort((a, b) => (a.is_outer === b.is_outer ? a.orb - b.orb : a.is_outer ? -1 : 1));
+    transitData.aspects = liveAspects;
+    if (!transitData.aspects.some((a) => a.id === selectedId)) {
+      selectedId = (transitData.aspects[0] && transitData.aspects[0].id) || null;
+    }
+
+    renderOuterHousesGrid();
+    renderBiWheel();
+  }
 
   function escapeHtml(text) {
     return String(text || '')
@@ -547,9 +710,8 @@
 
   if (dateSlider) {
     dateSlider.addEventListener('input', () => {
-      const targetIso = addDaysIso(TODAY_ISO, Number(dateSlider.value));
-      syncDateControlsUI(targetIso);
-      scheduleFetch(targetIso, 180);
+      clearTimeout(fetchTimer);
+      previewScrubDate(Number(dateSlider.value));
     });
     dateSlider.addEventListener('change', () => {
       const targetIso = addDaysIso(TODAY_ISO, Number(dateSlider.value));

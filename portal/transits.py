@@ -617,3 +617,43 @@ def merge_curated_transits(transit_data, draft_data):
 
     transit_data['general_message'] = str(draft.get('general_message') or '').strip()
     return transit_data
+
+
+def build_ephemeris_track(
+    center_date=None,
+    ephemeris_path=None,
+    *,
+    days_before=365,
+    days_after=730,
+    step_days=10,
+    swiss=None,
+):
+    """Pré-calcula posições dos 5 lentos (+ Marte/Vênus) para animação fluida em 60fps no slider."""
+    anchor = _parse_target_date(center_date)
+    if swiss is None:
+        import swisseph as swiss
+    ephe = Path(ephemeris_path) if ephemeris_path else EPHEMERIS_DIR
+    swiss.set_ephe_path(str(ephe))
+
+    planet_keys = list(OUTER_PLANETS) + list(FAST_TRIGGER_PLANETS)
+    body_consts = {key: getattr(swiss, key.upper()) for key in planet_keys}
+
+    total_span = int(days_before) + int(days_after)
+    steps = (total_span // step_days) + 2
+    start_date = anchor - timedelta(days=days_before)
+
+    series = {key: [] for key in planet_keys}
+    for idx in range(steps):
+        d = start_date + timedelta(days=idx * step_days)
+        jd = swiss.julday(d.year, d.month, d.day, 12.0)
+        for key in planet_keys:
+            values, _, _ = swiss.calc_ut(jd, body_consts[key], swiss.FLG_SWIEPH)
+            series[key].append(round(float(values[0]) % 360.0, 2))
+
+    return {
+        'anchor_iso': anchor.isoformat(),
+        'days_before': int(days_before),
+        'days_after': int(days_after),
+        'step_days': int(step_days),
+        'series': series,
+    }
