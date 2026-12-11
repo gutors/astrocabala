@@ -352,23 +352,17 @@
 
       {% if relocated_ids | length < max_relocated_cities %}
       <form
-        method="get"
-        action="/mapas/{{ chart_id }}/astrocartografia#mapas-relocados"
+        method="post"
+        action="/mapas/{{ chart_id }}/astrocartografia/cidades"
         id="relocated-add-form"
         style="margin-bottom:20px"
       >
-        <input type="hidden" name="filter_applied" value="1">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="action" value="add">
         <input type="hidden" name="method" value="{{ method }}">
         <input type="hidden" name="region" value="{{ region }}">
-        <input type="hidden" name="radius_km" value="{{ radius_km }}">
-        {% if country %}<input type="hidden" name="country" value="{{ country }}">{% endif %}
-        {% for body_key in selected_bodies %}
-        <input type="hidden" name="bodies" value="{{ body_key }}">
-        {% endfor %}
-        {% for rel_id in relocated_ids %}
-        <input type="hidden" name="relocated_location_ids" value="{{ rel_id }}">
-        {% endfor %}
-        <input type="hidden" name="add_relocated_id" id="relocated-selected-id" value="">
+        <input type="hidden" name="redirect_anchor" value="mapas-relocados">
+        <input type="hidden" name="location_id" id="relocated-selected-id" value="">
 
         <label for="relocated-search">Adicionar cidade à curadoria e relocação</label>
         <div class="astro-map-search astro-relocated-search">
@@ -392,20 +386,11 @@
           <h3>
             {{ item.location.name }}{% if item.location.region %}, {{ item.location.region }}{% endif %}{% if item.location.country %} · {{ item.location.country }}{% endif %}
           </h3>
-          <form method="get" action="/mapas/{{ chart_id }}/astrocartografia#mapas-relocados" style="margin:0">
-            <input type="hidden" name="filter_applied" value="1">
-            <input type="hidden" name="method" value="{{ method }}">
-            <input type="hidden" name="region" value="{{ region }}">
-            <input type="hidden" name="radius_km" value="{{ radius_km }}">
-            {% if country %}<input type="hidden" name="country" value="{{ country }}">{% endif %}
-            {% for body_key in selected_bodies %}
-            <input type="hidden" name="bodies" value="{{ body_key }}">
-            {% endfor %}
-            {% for rel_id in relocated_ids %}
-            {% if rel_id != item.location.id %}
-            <input type="hidden" name="relocated_location_ids" value="{{ rel_id }}">
-            {% endif %}
-            {% endfor %}
+          <form method="post" action="/mapas/{{ chart_id }}/astrocartografia/cidades" style="margin:0">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <input type="hidden" name="action" value="remove">
+            <input type="hidden" name="location_id" value="{{ item.location.id }}">
+            <input type="hidden" name="redirect_anchor" value="mapas-relocados">
             <button type="submit" class="secondary">Remover cidade</button>
           </form>
         </div>
@@ -587,10 +572,10 @@
         <textarea name="notes" placeholder="Síntese geral sobre o momento do cliente, o eixo principal da leitura e recomendações de próximos passos.">{{ notes }}</textarea>
       </label>
       <div class="actions">
-        <button type="submit">Salvar curadoria e abrir prévia do PDF</button>
-        <button type="submit" name="generate_share" value="1" class="secondary">
-          Salvar e atualizar link do cliente
-        </button>
+        <button type="submit">Salvar curadoria</button>
+        <span class="hint" style="margin:0">
+          Salva notas e configurações, atualiza a prévia do PDF abaixo e mantém o link do cliente sincronizado.
+        </span>
       </div>
     </div>
   </form>

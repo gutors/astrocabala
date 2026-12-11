@@ -1254,3 +1254,79 @@ class AstrocartographyDualInterfaceTests(unittest.TestCase):
             self.assertIn('astro-glyph-svg', map_payload['body_glyph_svgs']['mars'])
             self.assertEqual(map_payload['energy_profiles']['fluxo']['label'], 'Lazer')
             self.assertEqual(map_payload['energy_profiles']['construcao']['label'], 'Trabalho')
+
+    def test_relocated_cities_auto_persist_and_reload_without_draft_id(self):
+        client, token, _ = self.app_client()
+        chart_id = self.create_case(client, token)
+
+        lisbon = search(DATA / 'catalog.sqlite', 'Lisbon')[0]
+        tokyo = search(DATA / 'catalog.sqlite', 'Tokyo')[0]
+
+        add_lisbon = client.post(
+            f'/mapas/{chart_id}/astrocartografia/cidades',
+            data={
+                'csrf': token,
+                'action': 'add',
+                'location_id': lisbon['id'],
+            },
+        )
+        self.assertEqual(add_lisbon.status_code, 302)
+
+        # Returning to /astrocartografia WITHOUT ?draft_id= must restore Lisbon automatically.
+        reopened = client.get(f'/mapas/{chart_id}/astrocartografia')
+        self.assertEqual(reopened.status_code, 200)
+        reopened_html = reopened.get_data(as_text=True)
+        self.assertIn(lisbon['name'], reopened_html)
+        self.assertIn('Curadoria e Mapas Relocados · Camada 4 (1/4 cidades)', reopened_html)
+
+        # Save a custom note for Lisbon and general notes.
+        save_resp = client.post(
+            f'/mapas/{chart_id}/astrocartografia/rascunho',
+            data={
+                'csrf': token,
+                'method': 'in_mundo',
+                'regions_submitted': '1',
+                'bodies': list(DEFAULT_BODIES),
+                'radius_km': '200',
+                'relocated_location_ids': [lisbon['id']],
+                f'curated_goal_{lisbon["id"]}': 'lar',
+                f'curated_horizon_{lisbon["id"]}': 'moradia',
+                f'curated_note_{lisbon["id"]}': 'Nota fixa de Lisboa.',
+                'notes': 'Síntese geral preservada.',
+            },
+        )
+        self.assertEqual(save_resp.status_code, 302)
+
+        # Adding Tokyo via POST /cidades must preserve Lisbon's note and general notes.
+        add_tokyo = client.post(
+            f'/mapas/{chart_id}/astrocartografia/cidades',
+            data={
+                'csrf': token,
+                'action': 'add',
+                'location_id': tokyo['id'],
+            },
+        )
+        self.assertEqual(add_tokyo.status_code, 302)
+
+        after_add = client.get(f'/mapas/{chart_id}/astrocartografia').get_data(as_text=True)
+        self.assertIn('Curadoria e Mapas Relocados · Camada 4 (2/4 cidades)', after_add)
+        self.assertIn('Nota fixa de Lisboa.', after_add)
+        self.assertIn('Síntese geral preservada.', after_add)
+        self.assertIn(tokyo['name'], after_add)
+
+        # Removing Lisbon persists immediately and leaves Tokyo + general notes intact.
+        remove_lisbon = client.post(
+            f'/mapas/{chart_id}/astrocartografia/cidades',
+            data={
+                'csrf': token,
+                'action': 'remove',
+                'location_id': lisbon['id'],
+            },
+        )
+        self.assertEqual(remove_lisbon.status_code, 302)
+
+        after_remove = client.get(f'/mapas/{chart_id}/astrocartografia').get_data(as_text=True)
+        self.assertIn('Curadoria e Mapas Relocados · Camada 4 (1/4 cidades)', after_remove)
+        self.assertIn(tokyo['name'], after_remove)
+        self.assertIn('Síntese geral preservada.', after_remove)
+        self.assertNotIn('Nota fixa de Lisboa.', after_remove)

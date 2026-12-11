@@ -778,18 +778,56 @@
         inspectorActionsEl.innerHTML =
           '<p class="hint" style="margin:0;font-size:12.5px">Esta cidade já está fixada na curadoria.</p>';
       } else if (state.relocatedIds.size < mapData.max_relocated_cities) {
-        const link = document.createElement('a');
-        link.className = 'button';
-        link.style.fontSize = '13.5px';
-        link.style.padding = '8px 12px';
-        link.href = buildAddRelocatedUrl(loc.id);
-        link.textContent =
-          '+ Fixar na curadoria (' +
-          state.relocatedIds.size +
-          '/' +
-          mapData.max_relocated_cities +
-          ')';
-        inspectorActionsEl.appendChild(link);
+        const csrfInput = document.querySelector('#astro-pdf-form input[name="csrf"]');
+        if (csrfInput && csrfInput.value) {
+          const form = document.createElement('form');
+          form.method = 'post';
+          form.action = '/mapas/' + mapData.chart_id + '/astrocartografia/cidades';
+          form.style.margin = '0';
+
+          const fields = {
+            csrf: csrfInput.value,
+            action: 'add',
+            location_id: loc.id,
+            method: mapData.method || 'in_mundo',
+            region: mapData.region || 'south_america',
+            redirect_anchor: 'mapas-relocados',
+          };
+          for (const [name, value] of Object.entries(fields)) {
+            const hidden = document.createElement('input');
+            hidden.type = 'hidden';
+            hidden.name = name;
+            hidden.value = value;
+            form.appendChild(hidden);
+          }
+
+          const btn = document.createElement('button');
+          btn.type = 'submit';
+          btn.className = 'button';
+          btn.style.fontSize = '13.5px';
+          btn.style.padding = '8px 12px';
+          btn.textContent =
+            '+ Fixar na curadoria (' +
+            state.relocatedIds.size +
+            '/' +
+            mapData.max_relocated_cities +
+            ')';
+          form.appendChild(btn);
+          inspectorActionsEl.appendChild(form);
+        } else {
+          const link = document.createElement('a');
+          link.className = 'button';
+          link.style.fontSize = '13.5px';
+          link.style.padding = '8px 12px';
+          link.href = buildAddRelocatedUrl(loc.id);
+          link.textContent =
+            '+ Fixar na curadoria (' +
+            state.relocatedIds.size +
+            '/' +
+            mapData.max_relocated_cities +
+            ')';
+          inspectorActionsEl.appendChild(link);
+        }
       } else {
         inspectorActionsEl.innerHTML =
           '<p class="hint" style="margin:0;font-size:12.5px">Limite de ' +

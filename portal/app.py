@@ -1314,9 +1314,25 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
                 abort(404)
             if active_draft['chart_id'] != chart_id:
                 abort(404)
+        else:
+            active_draft = store.latest_astrocartography_draft(chart_id)
 
         draft_data = active_draft['data'] if active_draft else {}
-        use_draft_defaults = active_draft is not None and request.args.get('filter_applied') != '1'
+        has_query_override = request.args.get('filter_applied') == '1' or any(
+            key in request.args
+            for key in (
+                'method',
+                'region',
+                'regions',
+                'country',
+                'radius_km',
+                'bodies',
+                'relocated_location_ids',
+                'add_relocated_id',
+                'remove_relocated_id',
+            )
+        )
+        use_draft_defaults = active_draft is not None and not has_query_override
 
         method = draft_data.get('method', 'in_mundo') if use_draft_defaults else request.args.get('method', 'in_mundo')
         if use_draft_defaults:
@@ -1536,7 +1552,97 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
                     share_notice='Link exclusivo do cliente atualizado com a curadoria atual.',
                 )
             )
-        return redirect(url_for('astrocartography', chart_id=chart_id, draft_id=draft_id))
+        return redirect(
+            url_for(
+                'astrocartography',
+                chart_id=chart_id,
+                draft_id=draft_id,
+                share_notice='Curadoria salva e prévia do PDF atualizada.',
+            )
+        )
+
+    @app.post('/mapas/<int:chart_id>/astrocartografia/cidades')
+    def update_astrocartography_cities(chart_id):
+        try:
+            saved = store.get_chart(chart_id)
+        except KeyError:
+            abort(404)
+        chart = saved['data']
+        if chart.get('uncertainty'):
+            return 'A astrocartografia exige horário exato de nascimento.', 400
+
+        action = request.form.get('action', '').strip().lower()
+        location_id = request.form.get('location_id', '').strip()
+        redirect_anchor = request.form.get('redirect_anchor', 'mapas-relocados').strip()
+        if redirect_anchor not in ('mapas-relocados', 'mapa-interativo', 'exportar-pdf'):
+            redirect_anchor = 'mapas-relocados'
+
+        if action not in ('add', 'remove') or not location_id:
+            return 'Ação ou cidade inválida.', 400
+
+        latest_draft = store.latest_astrocartography_draft(chart_id)
+        base = dict(latest_draft['data']) if latest_draft else {}
+
+        method = request.form.get('method', '').strip() or base.get('method', 'in_mundo')
+        region = request.form.get('region', '').strip() or base.get('region', DEFAULT_REGION)
+        regions = list(base.get('regions') or [])
+        bodies = list(dict.fromkeys(base.get('bodies') or DEFAULT_BODIES))
+        radius_km = int(base.get('radius_km', DEFAULT_RADIUS_KM))
+        country = str(base.get('country') or '')
+        notes = str(base.get('notes') or '')
+        relocated_ids = list(dict.fromkeys(base.get('relocated_location_ids') or []))
+
+        if action == 'add':
+            if location_id not in relocated_ids:
+                relocated_ids.append(location_id)
+        else:
+            relocated_ids = [item for item in relocated_ids if item != location_id]
+
+        try:
+            relocated_locations = resolve_relocated_locations(root / 'catalog.sqlite', relocated_ids)
+            resolved_ids = [loc['id'] for loc in relocated_locations]
+            curated_cities = normalize_curated_cities(
+                base.get('curated_cities'),
+                relocated_ids=resolved_ids,
+            )
+            draft_payload = {
+                'method': method,
+                'region': region,
+                'regions': regions,
+                'bodies': bodies,
+                'radius_km': radius_km,
+                'country': country,
+                'relocated_location_ids': resolved_ids,
+                'curated_cities': curated_cities,
+                'notes': notes,
+            }
+            draft_id = store.save_astrocartography_draft(chart_id, draft_payload)
+            if store.get_astrocartography_share_for_chart(chart_id):
+                store.upsert_astrocartography_share(chart_id, draft_id)
+        except ValueError as exc:
+            return redirect(
+                url_for(
+                    'astrocartography',
+                    chart_id=chart_id,
+                    error=str(exc),
+                )
+                + f'#{redirect_anchor}'
+            )
+
+        notice = (
+            'Cidade adicionada e salva automaticamente na curadoria.'
+            if action == 'add'
+            else 'Cidade removida e curadoria atualizada.'
+        )
+        return redirect(
+            url_for(
+                'astrocartography',
+                chart_id=chart_id,
+                draft_id=draft_id,
+                share_notice=notice,
+            )
+            + f'#{redirect_anchor}'
+        )
 
     @app.post('/mapas/<int:chart_id>/astrocartografia/compartilhar')
     def share_astrocartography(chart_id):
