@@ -10,6 +10,7 @@
 {% block body %}
 <link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet/leaflet.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='astro_map.css') }}">
+{{ mandala.font_css | safe }}
 
 <div class="studio-head">
   <div class="studio-head-title">
@@ -69,7 +70,7 @@
   <details class="astro-radar-details" open>
     <summary class="astro-radar-summary">
       <div class="studio-natal-summary-head">
-        <h2>Contexto Natal · Camada 2 (Seita e Aspectos)</h2>
+        <h2>Contexto Natal · Camada 2</h2>
         <span class="profile-pill is-{{ 'fluxo' if natal_context.sect == 'diurnal' else 'transformacao' }}">
           {{ natal_context.sect_label }}
         </span>
@@ -78,28 +79,128 @@
     </summary>
     <div class="studio-natal-body">
       <p class="studio-sect-note">{{ natal_context.sect_summary }}</p>
-      <div class="studio-natal-grid">
-        {% for item in natal_context.bodies %}
-        <div class="studio-natal-item{% if item.has_tense_aspects %} has-tension{% endif %}{% if item.favored_by_sect %} is-favored{% endif %}">
-          <div class="studio-natal-item-top">
-            <strong>{{ item.label }}</strong>
-            <span class="studio-natal-pos">
-              {{ item.sign_formatted }}{% if item.house %} · Casa {{ item.house }}{% endif %}{% if item.retrograde and item.key not in ('north_node', 'south_node') %} ℞{% endif %}
-            </span>
+
+      <div class="studio-natal-overview">
+        <div class="studio-natal-wheel-stage">
+          <div class="studio-natal-wheel-svg" id="studio-natal-wheel">
+            {{ mandala.svg | safe }}
           </div>
-          {% if item.tense_aspects %}
-          <div class="studio-natal-aspects is-tense">
-            Atenção: {% for asp in item.tense_aspects[:2] %}{{ asp.type_label }} {{ asp.other_label }} ({{ asp.orb }}°){% if not loop.last %}, {% endif %}{% endfor %}
+          <div class="studio-natal-wheel-caption">
+            <span>℞ indica retrógrado · Casas Placidus</span>
+            <button
+              type="button"
+              class="studio-natal-clear-chip"
+              id="studio-natal-clear-focus"
+              hidden
+            ></button>
           </div>
-          {% elif item.aspects %}
-          <div class="studio-natal-aspects">
-            {% for asp in item.aspects[:2] %}{{ asp.type_label }} {{ asp.other_label }}{% if not loop.last %}, {% endif %}{% endfor %}
+        </div>
+
+        <div class="studio-natal-positions-panel">
+          <div class="studio-natal-positions-head">
+            <h3>Planetas, signos e casas</h3>
+            <span class="studio-natal-hint">Clique num planeta para destacar aspectos</span>
           </div>
+          <div class="studio-natal-positions-list">
+            {% for item in mandala.positions %}
+            <button
+              type="button"
+              class="studio-natal-pos-item"
+              data-natal-select-planet="{{ item.key }}"
+              data-natal-planet-label="{{ item.label }}"
+            >
+              <span class="studio-natal-pos-left">
+                {% if item.is_axis %}
+                  <span class="studio-natal-axis">{{ item.symbol }}</span>
+                {% else %}
+                  <span class="studio-natal-sym">{{ item.symbol }}{% if item.retrograde %}<span class="studio-natal-rx">℞</span>{% endif %}</span>
+                {% endif %}
+                <span>{{ item.label }}</span>
+              </span>
+              <span class="studio-natal-pos-right">
+                <span>{{ item.sign_text }}</span>
+                {% if item.house %}
+                  <span class="studio-natal-house-tag">Casa {{ item.house }}</span>
+                {% endif %}
+              </span>
+            </button>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+
+      <div class="studio-natal-highlights">
+        <div class="studio-natal-highlight-card is-positive">
+          <div class="studio-natal-highlight-head">
+            <h3>Pontos positivos · Linhas favoráveis</h3>
+            <p>Planetas bem posicionados ou apoiados por aspectos harmônicos para explorar no mapa.</p>
+          </div>
+          {% if natal_context.highlights.positives %}
+          <ul class="studio-natal-highlight-list">
+            {% for item in natal_context.highlights.positives %}
+            <li>
+              <button
+                type="button"
+                class="studio-natal-highlight-row"
+                data-natal-select-planet="{{ item.key }}"
+                data-natal-planet-label="{{ item.label }}"
+              >
+                <span class="studio-natal-highlight-main">
+                  <span class="studio-natal-sym">{{ item.symbol }}</span>
+                  <strong>{{ item.label }}</strong>
+                  {% if item.house %}
+                    <span class="studio-natal-house-tag">Casa {{ item.house }}</span>
+                  {% endif %}
+                </span>
+                <span class="studio-natal-highlight-detail">{{ item.summary }}</span>
+              </button>
+            </li>
+            {% endfor %}
+          </ul>
           {% else %}
-          <div class="studio-natal-aspects is-quiet">Sem aspectos maiores exatos</div>
+          <p class="studio-natal-highlight-empty">
+            Nenhum planeta livre de tensões paralelas — priorize os trígonos e sêxtis mais exatos na mandala acima.
+          </p>
           {% endif %}
         </div>
-        {% endfor %}
+
+        <div class="studio-natal-highlight-card is-attention">
+          <div class="studio-natal-highlight-head">
+            <h3>Pontos de atenção · Tensões natais</h3>
+            <p>Aspectos tensos que pedem critério antes de escolher a linha desses planetas.</p>
+          </div>
+          {% if natal_context.highlights.attentions %}
+          <ul class="studio-natal-highlight-list">
+            {% for asp in natal_context.highlights.attentions %}
+            <li>
+              <button
+                type="button"
+                class="studio-natal-highlight-row"
+                data-natal-focus-aspect="1"
+                data-aspect-first="{{ asp.first_key }}"
+                data-aspect-second="{{ asp.second_key }}"
+                data-aspect-label="{{ asp.first_label }} {{ asp.glyph }} {{ asp.second_label }}"
+              >
+                <span class="studio-natal-highlight-main">
+                  <span class="studio-natal-sym">{{ asp.first_symbol }}</span>
+                  <strong>{{ asp.first_label }}</strong>
+                  <span class="studio-natal-asp-glyph is-tense">{{ asp.glyph }}</span>
+                  <span class="studio-natal-sym">{{ asp.second_symbol }}</span>
+                  <strong>{{ asp.second_label }}</strong>
+                </span>
+                <span class="studio-natal-highlight-detail">
+                  {{ asp.type_label }} ({{ '%.1f'|format(asp.orb) }}°)
+                </span>
+              </button>
+            </li>
+            {% endfor %}
+          </ul>
+          {% else %}
+          <p class="studio-natal-highlight-empty">
+            Nenhuma quadratura, oposição ou conjunção tensa dentro da orbe padrão.
+          </p>
+          {% endif %}
+        </div>
       </div>
     </div>
   </details>
@@ -644,4 +745,145 @@
 <script id="astro-map-data" type="application/json">{{ interactive_map_data | tojson }}</script>
 <script src="{{ url_for('static', filename='vendor/leaflet/leaflet.js') }}"></script>
 <script src="{{ url_for('static', filename='astro_map.js') }}"></script>
+<script>
+  (function () {
+    var section = document.getElementById('contexto-natal');
+    var wheelHost = document.getElementById('studio-natal-wheel');
+    var clearChip = document.getElementById('studio-natal-clear-focus');
+    if (!section || !wheelHost) {
+      return;
+    }
+
+    var focusState = {
+      mode: null,
+      planet: null,
+      first: null,
+      second: null,
+      label: '',
+    };
+
+    function applyFocus() {
+      var hasFocus = Boolean(focusState.mode);
+      wheelHost.querySelectorAll('line.aspect').forEach(function (line) {
+        var f = line.getAttribute('data-aspect-first');
+        var s = line.getAttribute('data-aspect-second');
+        var match = false;
+        if (focusState.mode === 'planet') {
+          match = f === focusState.planet || s === focusState.planet;
+        } else if (focusState.mode === 'aspect') {
+          match =
+            (f === focusState.first && s === focusState.second) ||
+            (f === focusState.second && s === focusState.first);
+        }
+        line.classList.toggle('is-aspect-focus', hasFocus && match);
+        line.classList.toggle('is-aspect-dim', hasFocus && !match);
+      });
+
+      wheelHost.querySelectorAll('text.planet[data-planet-key]').forEach(function (node) {
+        var key = node.getAttribute('data-planet-key');
+        var active =
+          (focusState.mode === 'planet' && key === focusState.planet) ||
+          (focusState.mode === 'aspect' && (key === focusState.first || key === focusState.second));
+        node.classList.toggle('is-planet-focus', active);
+      });
+
+      section.querySelectorAll('[data-natal-select-planet]').forEach(function (btn) {
+        var active =
+          focusState.mode === 'planet' &&
+          btn.getAttribute('data-natal-select-planet') === focusState.planet;
+        btn.classList.toggle('is-selected', active);
+      });
+
+      section.querySelectorAll('[data-natal-focus-aspect]').forEach(function (btn) {
+        var active =
+          focusState.mode === 'aspect' &&
+          btn.getAttribute('data-aspect-first') === focusState.first &&
+          btn.getAttribute('data-aspect-second') === focusState.second;
+        btn.classList.toggle('is-selected', active);
+      });
+
+      if (clearChip) {
+        if (hasFocus) {
+          clearChip.textContent = 'Destaque: ' + focusState.label + ' ×';
+          clearChip.hidden = false;
+        } else {
+          clearChip.hidden = true;
+        }
+      }
+    }
+
+    function clearFocus() {
+      focusState.mode = null;
+      focusState.planet = null;
+      focusState.first = null;
+      focusState.second = null;
+      focusState.label = '';
+      applyFocus();
+    }
+
+    function togglePlanet(key, label) {
+      if (focusState.mode === 'planet' && focusState.planet === key) {
+        clearFocus();
+        return;
+      }
+      focusState.mode = 'planet';
+      focusState.planet = key;
+      focusState.first = null;
+      focusState.second = null;
+      focusState.label = label || key;
+      applyFocus();
+    }
+
+    function toggleAspect(first, second, label) {
+      if (
+        focusState.mode === 'aspect' &&
+        focusState.first === first &&
+        focusState.second === second
+      ) {
+        clearFocus();
+        return;
+      }
+      focusState.mode = 'aspect';
+      focusState.planet = null;
+      focusState.first = first;
+      focusState.second = second;
+      focusState.label = label || (first + ' · ' + second);
+      applyFocus();
+    }
+
+    section.addEventListener('click', function (event) {
+      if (event.target.closest('#studio-natal-clear-focus')) {
+        clearFocus();
+        return;
+      }
+
+      var aspectBtn = event.target.closest('[data-natal-focus-aspect]');
+      if (aspectBtn) {
+        toggleAspect(
+          aspectBtn.getAttribute('data-aspect-first'),
+          aspectBtn.getAttribute('data-aspect-second'),
+          aspectBtn.getAttribute('data-aspect-label')
+        );
+        return;
+      }
+
+      var planetBtn = event.target.closest('[data-natal-select-planet]');
+      if (planetBtn) {
+        togglePlanet(
+          planetBtn.getAttribute('data-natal-select-planet'),
+          planetBtn.getAttribute('data-natal-planet-label')
+        );
+        return;
+      }
+
+      var svgPlanet = event.target.closest('text.planet[data-planet-key]');
+      if (svgPlanet && wheelHost.contains(svgPlanet)) {
+        var svgKey = svgPlanet.getAttribute('data-planet-key');
+        var matchBtn = section.querySelector('[data-natal-select-planet="' + svgKey + '"]');
+        var svgLabel = matchBtn ? matchBtn.getAttribute('data-natal-planet-label') : svgKey;
+        togglePlanet(svgKey, svgLabel);
+      }
+    });
+  })();
+</script>
 {% endblock %}

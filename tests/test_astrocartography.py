@@ -1128,6 +1128,9 @@ class AstrocartographyDualInterfaceTests(unittest.TestCase):
         self.assertIn('sun', ctx['by_body'])
         self.assertIn('north_node', ctx['by_body'])
         self.assertIn('south_node', ctx['by_body'])
+        self.assertIn('highlights', ctx)
+        self.assertIsInstance(ctx['highlights']['positives'], list)
+        self.assertIsInstance(ctx['highlights']['attentions'], list)
         self.assertEqual(len(GOALS), 7)
 
         glossary_bodies = {
@@ -1171,6 +1174,9 @@ class AstrocartographyDualInterfaceTests(unittest.TestCase):
 
         studio_html = client.get(save_resp.location).get_data(as_text=True)
         self.assertIn('Contexto Natal · Camada 2', studio_html)
+        self.assertIn('studio-natal-wheel', studio_html)
+        self.assertIn('Pontos positivos · Linhas favoráveis', studio_html)
+        self.assertIn('Pontos de atenção · Tensões natais', studio_html)
         self.assertIn('Guia do Astrólogo (4 Camadas)', studio_html)
         self.assertIn('/cliente/astrocartografia/', studio_html)
 

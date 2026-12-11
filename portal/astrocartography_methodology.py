@@ -7,6 +7,7 @@ from portal.astrocartography import (
     MAX_RELOCATED_CITIES,
     format_degree_pt,
 )
+from portal.glyphs import PLANET_CODEPOINTS
 
 ENERGY_PROFILES = {
     'fluxo': {
@@ -194,7 +195,59 @@ ASPECT_LABELS_PT = {
     'opposition': 'Oposição',
 }
 
+ASPECT_GLYPHS = {
+    'conjunction': '☌',
+    'sextile': '⚹',
+    'square': '□',
+    'trine': '△',
+    'opposition': '☍',
+}
+
 TENSE_ASPECTS = {'square', 'opposition'}
+
+HIGHLIGHT_PLANETS = (
+    'sun',
+    'moon',
+    'mercury',
+    'venus',
+    'mars',
+    'jupiter',
+    'saturn',
+    'uranus',
+    'neptune',
+    'pluto',
+)
+
+PERSONAL_PLANETS = {'sun', 'moon', 'mercury', 'venus', 'mars'}
+BENEFIC_CONJUNCTION_BODIES = {'sun', 'moon', 'venus', 'jupiter', 'mercury'}
+INTENSE_CONJUNCTION_BODIES = {'saturn', 'mars', 'pluto'}
+FEMININE_BODIES = {'moon', 'venus'}
+
+POSITIVE_BODY_RANK = {
+    'venus': 0,
+    'jupiter': 1,
+    'moon': 2,
+    'sun': 3,
+    'mercury': 4,
+    'mars': 5,
+    'saturn': 6,
+    'uranus': 7,
+    'neptune': 8,
+    'pluto': 9,
+}
+
+PAIR_ORDER_RANK = {
+    'sun': 0,
+    'moon': 1,
+    'venus': 2,
+    'mercury': 3,
+    'mars': 4,
+    'jupiter': 5,
+    'saturn': 6,
+    'uranus': 7,
+    'neptune': 8,
+    'pluto': 9,
+}
 
 CLIENT_ASTRO_GLOSSARY = [
     {
@@ -407,6 +460,174 @@ def _house_for_longitude(longitude, houses):
     return 1
 
 
+def _planet_symbol(body_key):
+    codepoint = PLANET_CODEPOINTS.get(body_key)
+    return chr(codepoint) if codepoint else ''
+
+
+def _build_natal_highlights(by_body, raw_aspects, favored_bodies):
+    """Sintetiza pontos positivos (linhas favoráveis) e pontos de atenção (tensões natais)."""
+    positives = []
+    fallback_positives = []
+
+    for body_key in HIGHLIGHT_PLANETS:
+        entry = by_body.get(body_key)
+        if not entry:
+            continue
+        body_aspects = entry.get('aspects') or []
+        tense = [
+            asp for asp in body_aspects
+            if asp['type'] in TENSE_ASPECTS
+            and asp['other'] in HIGHLIGHT_PLANETS
+        ]
+        hard_conj = [
+            asp for asp in body_aspects
+            if asp['type'] == 'conjunction'
+            and asp['other'] in INTENSE_CONJUNCTION_BODIES
+            and asp['other'] != body_key
+            and asp['orb'] <= 5.0
+        ]
+        supportive = [
+            asp for asp in body_aspects
+            if asp['other'] in HIGHLIGHT_PLANETS
+            and (
+                asp['type'] in ('trine', 'sextile')
+                or (
+                    asp['type'] == 'conjunction'
+                    and asp['other'] in BENEFIC_CONJUNCTION_BODIES
+                    and not (
+                        body_key in INTENSE_CONJUNCTION_BODIES
+                        and asp['other'] in PERSONAL_PLANETS
+                        and asp['orb'] <= 5.0
+                    )
+                )
+            )
+        ]
+        supportive.sort(key=lambda item: (item['type'] != 'conjunction', item['orb']))
+
+        favored = body_key in favored_bodies
+        reasons = []
+        if favored:
+            reasons.append(
+                'Favorecida pela seita'
+                if body_key in FEMININE_BODIES
+                else 'Favorecido pela seita'
+            )
+        for asp in supportive[:2]:
+            reasons.append(
+                f"{asp['type_label']} {asp['other_label']} ({asp['orb']}°)"
+            )
+
+        best_orb = supportive[0]['orb'] if supportive else 9.9
+        sort_key = (
+            POSITIVE_BODY_RANK.get(body_key, 99),
+            not favored,
+            -len(supportive),
+            best_orb,
+        )
+
+        if not tense and not hard_conj and (supportive or favored):
+            positives.append((
+                sort_key,
+                {
+                    'key': body_key,
+                    'label': entry['label'],
+                    'symbol': _planet_symbol(body_key),
+                    'house': entry['house'],
+                    'favored_by_sect': favored,
+                    'reasons': reasons,
+                    'summary': ' · '.join(reasons),
+                },
+            ))
+        elif supportive and supportive[0]['orb'] <= 4.0:
+            fallback_reasons = reasons[:2] + ['com tensão paralela']
+            fallback_positives.append((
+                sort_key,
+                {
+                    'key': body_key,
+                    'label': entry['label'],
+                    'symbol': _planet_symbol(body_key),
+                    'house': entry['house'],
+                    'favored_by_sect': favored,
+                    'reasons': fallback_reasons,
+                    'summary': ' · '.join(fallback_reasons),
+                },
+            ))
+
+    positives.sort(key=lambda item: item[0])
+    selected_positives = [item[1] for item in positives[:5]]
+    if not selected_positives and fallback_positives:
+        fallback_positives.sort(key=lambda item: item[0])
+        selected_positives = [item[1] for item in fallback_positives[:3]]
+
+    seen_pairs = set()
+    attentions = []
+    for asp in raw_aspects:
+        first = asp.get('first')
+        second = asp.get('second')
+        asp_type = asp.get('type')
+        if first not in HIGHLIGHT_PLANETS or second not in HIGHLIGHT_PLANETS:
+            continue
+        if first not in by_body or second not in by_body:
+            continue
+        orb = round(float(asp.get('orb', 0.0)), 1)
+
+        is_tense = asp_type in TENSE_ASPECTS
+        is_intense_conj = (
+            asp_type == 'conjunction'
+            and orb <= 5.0
+            and (
+                (first in PERSONAL_PLANETS and second in INTENSE_CONJUNCTION_BODIES)
+                or (second in PERSONAL_PLANETS and first in INTENSE_CONJUNCTION_BODIES)
+            )
+        )
+        if not is_tense and not is_intense_conj:
+            continue
+
+        if PAIR_ORDER_RANK.get(second, 99) < PAIR_ORDER_RANK.get(first, 99):
+            first, second = second, first
+
+        pair_id = (first, second, asp_type)
+        if pair_id in seen_pairs:
+            continue
+        seen_pairs.add(pair_id)
+
+        involves_personal = first in PERSONAL_PLANETS or second in PERSONAL_PLANETS
+        note = (
+            'Conjunção intensa'
+            if asp_type == 'conjunction'
+            else ASPECT_LABELS_PT.get(asp_type, asp_type)
+        )
+        attentions.append((
+            (
+                not involves_personal,
+                asp_type == 'conjunction',
+                orb,
+                PAIR_ORDER_RANK.get(first, 99),
+            ),
+            {
+                'first_key': first,
+                'first_label': BODY_LABELS[first],
+                'first_symbol': _planet_symbol(first),
+                'second_key': second,
+                'second_label': BODY_LABELS[second],
+                'second_symbol': _planet_symbol(second),
+                'type': asp_type,
+                'type_label': note,
+                'glyph': ASPECT_GLYPHS.get(asp_type, '•'),
+                'orb': orb,
+            },
+        ))
+
+    attentions.sort(key=lambda item: item[0])
+    selected_attentions = [item[1] for item in attentions[:6]]
+
+    return {
+        'positives': selected_positives,
+        'attentions': selected_attentions,
+    }
+
+
 def build_natal_context(chart):
     """Extrai o Cartão de Contexto Natal (Camada 2): Seita, casas e aspectos principais."""
     points = chart.get('points') or {}
@@ -521,6 +742,8 @@ def build_natal_context(chart):
         bodies_summary.append(entry)
         by_body[body_key] = entry
 
+    highlights = _build_natal_highlights(by_body, raw_aspects, favored_bodies)
+
     return {
         'sect': sect,
         'sect_label': sect_label,
@@ -529,6 +752,7 @@ def build_natal_context(chart):
         'favored_bodies': favored_bodies,
         'bodies': bodies_summary,
         'by_body': by_body,
+        'highlights': highlights,
     }
 
 

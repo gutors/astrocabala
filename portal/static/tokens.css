@@ -1,0 +1,79 @@
+/* Design tokens compartilhados do portal web AstroCabala.
+ * Fonte única de verdade para cores, raios, sombras e movimento.
+ * Consulte DESIGN.md na raiz do repositório para regras de uso.
+ */
+
+:root {
+  color-scheme: light;
+
+  /* Marca e ação */
+  --deep: #183e33;
+  --accent: #245c4a;
+  --accent-hover: #1d4c3d;
+  --seal-gold: #c69a45;
+  --seal-gold-light: #e0ba68;
+  --gold: #b77b18;
+
+  /* Neutros: texto, superfícies e bordas */
+  --ink: #172e2b;
+  --muted: #506a64;
+  --paper: #ffffff;
+  --surface-tinted: #f7faf8;
+  --bg: #edf3ef;
+  --surface-wash: #e4ece7;
+  --accent-wash: #e6f0ec;
+  --on-dark: #f4f7f5;
+  --on-dark-muted: #c4d8cf;
+  --on-dark-gold: #fff6df;
+  --line-subtle: #dde7e2;
+  --line: #c7d5cf;
+  --line-accent: #b8d5c7;
+  --field-stroke: #9bafa6;
+  --status-online: #6ee7b7;
+
+  /* Estados semânticos */
+  --error: #a42f28;
+  --error-ink: #7a2a24;
+  --error-border: #ebc8c3;
+  --error-wash: #fdf1ef;
+  --warning-ink: #774e0d;
+  --warning-border: #e4cf9b;
+  --warning-wash: #fdf8eb;
+  --success: #1b6644;
+  --success-border: #bfe0cf;
+  --success-wash: #ebf6f0;
+  --info: #205c96;
+  --info-border: #c2d9ee;
+  --info-wash: #edf4fb;
+  --map-ocean: #e9f2f5;
+
+  /* Quatro elementos astrológicos */
+  --element-fire: #ae352d;
+  --element-earth: #1b6644;
+  --element-air: #725204;
+  --element-water: #205c96;
+
+  /* Tipografia */
+  --font-display: Georgia, serif;
+  --font-sans: system-ui, -apple-system, sans-serif;
+
+  /* Raios */
+  --radius-sm: 5px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-pill: 999px;
+
+  /* Sombras (camadas flutuantes, sempre tingidas de verde) */
+  --shadow-hairline: 0 1px 3px rgba(23, 46, 43, 0.14);
+  --shadow-dropdown: 0 10px 26px rgba(23, 46, 43, 0.14);
+  --shadow-drawer: -12px 0 36px rgba(10, 24, 19, 0.35);
+  --shadow-modal: 0 24px 64px rgba(10, 28, 22, 0.32);
+  --shadow-sheet: 0 -14px 40px rgba(10, 26, 22, 0.28);
+
+  /* Movimento */
+  --dur-fast: 140ms;
+  --dur-standard: 180ms;
+  --dur-sheet: 220ms;
+  --ease-standard: ease-out;
+  --ease-sheet: cubic-bezier(0.22, 1, 0.36, 1);
+}

@@ -1423,6 +1423,12 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
         except (ValueError, EphemerisError, FileNotFoundError) as exc:
             return str(exc), 400
 
+        dictionary = json.loads(
+            (Path(__file__).resolve().parent.parent / 'signs_dictionary.json').read_text(encoding='utf-8')
+        )
+        sign_names = {item['id']: item['sign_name_pt'] for item in dictionary['signs']}
+        mandala = _build_mandala_context(chart, sign_names)
+
         share = store.get_astrocartography_share_for_chart(chart_id)
         client_share_url = (
             url_for('client_astrocartography', token=share['token'], _external=True)
@@ -1435,6 +1441,7 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             chart=chart,
             chart_id=chart_id,
             appointment=appointment,
+            mandala=mandala,
             method=method,
             method_descriptions=METHOD_DESCRIPTIONS,
             all_bodies=ALL_BODIES,
