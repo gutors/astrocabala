@@ -646,8 +646,36 @@ def calculate_relocated_chart(chart, location, ephemeris_path, astro_data=None, 
             'sign': point['sign'],
             'formatted': format_degree_pt(point['longitude']) + (' ℞' if point.get('retrograde') else ''),
         })
-    houses_formatted = [format_degree_pt(cusp) for cusp in (relocated.get('houses') or [])]
-    nearest = inspect_city_lines(astro_data, location, limit=6) if astro_data else []
+    houses_list = relocated.get('houses') or []
+    houses_formatted = [format_degree_pt(cusp) for cusp in houses_list]
+    house_axes = []
+    if len(houses_list) == 12:
+        sign_names = _sign_names_pt()
+        axis_tags = {0: 'ASC / DSC', 3: 'IC / MC'}
+        for idx in range(6):
+            lon_a = houses_list[idx] % 360.0
+            lon_b = houses_list[idx + 6] % 360.0
+            sign_a = sign_names[sign_for_longitude(lon_a)]
+            sign_b = sign_names[sign_for_longitude(lon_b)]
+            minutes = min(1799, int((lon_a % 30.0) * 60 + 0.5))
+            deg_label = f'{minutes // 60:02d}°{minutes % 60:02d}′'
+            house_axes.append({
+                'axis_label': f'Casas {idx + 1} / {idx + 7}',
+                'angle_tag': axis_tags.get(idx, ''),
+                'sign_a': sign_a,
+                'sign_b': sign_b,
+                'degree': deg_label,
+            })
+    nearest = (
+        inspect_city_lines(
+            astro_data,
+            location,
+            limit=10,
+            max_distance_km=MAX_INFLUENCE_DISTANCE_KM,
+        )
+        if astro_data
+        else []
+    )
     return {
         'location': location,
         'chart': relocated,
@@ -655,6 +683,7 @@ def calculate_relocated_chart(chart, location, ephemeris_path, astro_data=None, 
         'midheaven_label': format_degree_pt(mc['longitude']) if mc else 'Indisponível',
         'positions': positions,
         'houses_formatted': houses_formatted,
+        'house_axes': house_axes,
         'nearest_lines': nearest,
         'wheel_svg': wheel_svg(relocated) if include_svg else None,
     }

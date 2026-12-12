@@ -381,13 +381,16 @@
 <section class="panel" style="margin-bottom:24px" id="mapas-relocados">
   <details id="astro-relocated-details" class="astro-radar-details" open>
     <summary class="astro-radar-summary">
-      <h2>Curadoria e Mapas Relocados · Camada 4 ({{ relocated_ids | length }}/{{ max_relocated_cities }} cidades)</h2>
+      <div class="studio-natal-summary-head">
+        <h2>Curadoria e Mapas Relocados</h2>
+        <span class="studio-count-pill">{{ relocated_ids | length }}/{{ max_relocated_cities }} cidades</span>
+      </div>
       <span class="astro-radar-toggle-label" aria-hidden="true"></span>
     </summary>
 
     <div style="margin-top:10px">
       <p class="hint" style="margin-top:0">
-        Selecione até <strong>{{ max_relocated_cities }} cidades</strong> para entregar ao cliente (no PDF e na Visão do Cliente). O Mapa Relocado atua como <strong>1 peso em 4</strong> para refinamento e desempate — sem veto automático.
+        Selecione até <strong>{{ max_relocated_cities }} cidades</strong> para entregar ao cliente (no PDF e na Visão do Cliente).
       </p>
 
       {% if relocated_ids | length < max_relocated_cities %}
@@ -431,40 +434,67 @@
             <input type="hidden" name="action" value="remove">
             <input type="hidden" name="location_id" value="{{ item.location.id }}">
             <input type="hidden" name="redirect_anchor" value="mapas-relocados">
-            <button type="submit" class="secondary">Remover cidade</button>
+            <button type="submit" class="secondary studio-remove-city-btn">Remover cidade</button>
           </form>
         </div>
 
-        <div class="astro-relocated-layout">
-          <div class="astro-relocated-wheel">
-            {{ item.wheel_svg | safe }}
-          </div>
-          <div class="astro-relocated-info">
-            <p style="margin-top:0">
-              <strong>Ascendente relocado:</strong> {{ item.ascendant_label }}<br>
-              <strong>Meio do Céu relocado:</strong> {{ item.midheaven_label }}
-            </p>
-            <h4>Linhas mais próximas</h4>
-            <ul>
-              {% for line in item.nearest_lines %}
-              <li>{{ line.line_label }} — {{ '%.1f'|format(line.distance_km) }} km</li>
-              {% endfor %}
-            </ul>
-            <h4>Posições e casas</h4>
-            <div class="astro-relocated-lists">
-              <div>
-                {% for pos in item.positions %}
-                <div><strong>{{ pos.label }}:</strong> {{ pos.formatted }}</div>
+        <details class="astro-radar-details studio-relocated-details">
+          <summary class="astro-radar-summary studio-relocated-summary">
+            <span class="studio-relocated-summary-text">
+              Ver detalhes do mapa relocado · ASC {{ item.ascendant_label }} · MC {{ item.midheaven_label }}
+            </span>
+            <span class="astro-radar-toggle-label" aria-hidden="true"></span>
+          </summary>
+
+          <div class="astro-relocated-layout">
+            <div class="astro-relocated-wheel">
+              {{ item.wheel_svg | safe }}
+            </div>
+            <div class="astro-relocated-info">
+              <p style="margin-top:0">
+                <strong>Ascendente relocado:</strong> {{ item.ascendant_label }}<br>
+                <strong>Meio do Céu relocado:</strong> {{ item.midheaven_label }}
+              </p>
+              <h4>Linhas mais próximas (até 1000 km)</h4>
+              {% if item.nearest_lines %}
+              <ul class="studio-relocated-lines-list">
+                {% for line in item.nearest_lines %}
+                <li>
+                  <strong>{{ line.line_label }}</strong> — {{ '%.1f'|format(line.distance_km) }} km
+                  {% if line.intensity %}
+                  <span class="muted">· {{ line.intensity }}</span>
+                  {% endif %}
+                </li>
                 {% endfor %}
-              </div>
-              <div>
-                {% for cusp in item.houses_formatted %}
-                <div><strong>Casa {{ loop.index }}:</strong> {{ cusp }}</div>
-                {% endfor %}
+              </ul>
+              {% else %}
+              <p class="hint" style="margin:0 0 8px">Nenhuma linha ativa dentro de 1000 km.</p>
+              {% endif %}
+              <h4>Posições e eixos das casas</h4>
+              <div class="astro-relocated-lists">
+                <div>
+                  {% for pos in item.positions %}
+                  <div><strong>{{ pos.label }}:</strong> {{ pos.formatted }}</div>
+                  {% endfor %}
+                </div>
+                <div class="studio-house-axes-list">
+                  {% if item.house_axes %}
+                  {% for axis in item.house_axes %}
+                  <div class="studio-house-axis-row">
+                    <strong>{{ axis.axis_label }}{% if axis.angle_tag %} <span class="muted">({{ axis.angle_tag }})</span>{% endif %}:</strong>
+                    <span>{{ axis.sign_a }} / {{ axis.sign_b }} · {{ axis.degree }}</span>
+                  </div>
+                  {% endfor %}
+                  {% else %}
+                  {% for cusp in item.houses_formatted %}
+                  <div><strong>Casa {{ loop.index }}:</strong> {{ cusp }}</div>
+                  {% endfor %}
+                  {% endif %}
+                </div>
               </div>
             </div>
           </div>
-        </div>
+        </details>
       </article>
       {% else %}
       <p class="hint">Nenhuma cidade adicionada à curadoria ainda. Clique em uma cidade no mapa ou use a busca acima.</p>
@@ -494,37 +524,54 @@
         {% for item in relocated_charts %}
         {% set loc_id = item.location.id %}
         {% set cur = curated_by_id.get(loc_id, {}) %}
-        <div class="studio-curation-box">
-          <h4>
-            {{ item.location.name }}{% if item.location.country %} · {{ item.location.country }}{% endif %}
-          </h4>
-          <div class="studio-curation-fields">
-            <label>Objetivo principal
-              <select name="curated_goal_{{ loc_id }}">
-                {% for goal in goals %}
-                <option value="{{ goal.id }}" {% if cur.get('goal', 'carreira') == goal.id %}selected{% endif %}>
-                  {{ goal.label }}
-                </option>
-                {% endfor %}
-              </select>
-            </label>
-            <label>Horizonte sugerido
-              <select name="curated_horizon_{{ loc_id }}">
-                {% for h_key, h_info in horizons.items() %}
-                <option value="{{ h_key }}" {% if cur.get('horizon', 'moradia') == h_key %}selected{% endif %}>
-                  {{ h_info.label }}
-                </option>
-                {% endfor %}
-              </select>
-            </label>
+        <details class="studio-curation-box astro-radar-details">
+          <summary class="astro-radar-summary studio-curation-summary">
+            <h4>
+              {{ item.location.name }}{% if item.location.country %} · {{ item.location.country }}{% endif %}
+            </h4>
+            <span class="astro-radar-toggle-label" aria-hidden="true"></span>
+          </summary>
+          <div class="studio-curation-body">
+            <div class="studio-curation-fields">
+              <label>Objetivo principal
+                <select name="curated_goal_{{ loc_id }}">
+                  {% for goal in goals %}
+                  <option value="{{ goal.id }}" {% if cur.get('goal', 'carreira') == goal.id %}selected{% endif %}>
+                    {{ goal.label }}
+                  </option>
+                  {% endfor %}
+                </select>
+              </label>
+              <label>Horizonte sugerido
+                <select name="curated_horizon_{{ loc_id }}">
+                  {% for h_key, h_info in horizons.items() %}
+                  <option value="{{ h_key }}" {% if cur.get('horizon', 'moradia') == h_key %}selected{% endif %}>
+                    {{ h_info.label }}
+                  </option>
+                  {% endfor %}
+                </select>
+              </label>
+            </div>
+            <div class="studio-textarea-block">
+              <div class="studio-textarea-head">
+                <label for="curated-note-{{ loc_id }}">Nota personalizada do astrólogo</label>
+                <button
+                  type="button"
+                  class="studio-expand-btn"
+                  data-expand-textarea="curated-note-{{ loc_id }}"
+                  aria-expanded="false"
+                >
+                  Expandir texto
+                </button>
+              </div>
+              <textarea
+                id="curated-note-{{ loc_id }}"
+                name="curated_note_{{ loc_id }}"
+                placeholder="Explique por que esta cidade entrou na seleção, como viver bem essa energia ali e um ponto de atenção equilibrado."
+              >{{ cur.get('note', '') }}</textarea>
+            </div>
           </div>
-          <label style="margin-top:10px">Nota personalizada do astrólogo (3 a 5 linhas em tom neutro)
-            <textarea
-              name="curated_note_{{ loc_id }}"
-              placeholder="Explique por que esta cidade entrou na seleção, como viver bem essa energia ali e um ponto de atenção equilibrado."
-            >{{ cur.get('note', '') }}</textarea>
-          </label>
-        </div>
+        </details>
         {% endfor %}
       </div>
     </div>
@@ -597,9 +644,24 @@
 
     <div style="margin-top:24px;padding-top:20px;border-top:1px solid var(--line)">
       <h3 style="margin-top:0">Síntese geral e ações de entrega</h3>
-      <label>Nota geral da leitura (opcional — aparece na Visão do Cliente e no PDF)
-        <textarea name="notes" placeholder="Síntese geral sobre o momento do cliente, o eixo principal da leitura e recomendações de próximos passos.">{{ notes }}</textarea>
-      </label>
+      <div class="studio-textarea-block" style="margin-top:0">
+        <div class="studio-textarea-head">
+          <label for="studio-general-notes">Nota geral da leitura (opcional — aparece na Visão do Cliente e no PDF)</label>
+          <button
+            type="button"
+            class="studio-expand-btn"
+            data-expand-textarea="studio-general-notes"
+            aria-expanded="false"
+          >
+            Expandir texto
+          </button>
+        </div>
+        <textarea
+          id="studio-general-notes"
+          name="notes"
+          placeholder="Síntese geral sobre o momento do cliente, o eixo principal da leitura e recomendações de próximos passos."
+        >{{ notes }}</textarea>
+      </div>
       <div class="actions">
         <button type="submit">Salvar curadoria</button>
         <span class="hint" style="margin:0">
@@ -625,8 +687,32 @@
 
   {% if draft_id %}
   <div style="margin-top:24px;padding-top:16px;border-top:1px solid var(--line)">
-    <h3>Prévia de impressão (A4 paisagem)</h3>
-    <iframe title="Prévia do PDF astrocartográfico" src="/astrocartografia/{{ draft_id }}/previa"></iframe>
+    <details class="astro-radar-details studio-pdf-preview-details">
+      <summary class="astro-radar-summary">
+        <h3 style="margin:0">Prévia de impressão (A4 paisagem)</h3>
+        <span class="astro-radar-toggle-label" aria-hidden="true"></span>
+      </summary>
+      <div class="studio-pdf-preview-body">
+        <div class="studio-pdf-preview-toolbar">
+          <span class="hint" style="margin:0">No celular, você pode abrir a prévia em tela cheia ou rolar horizontalmente abaixo.</span>
+          <a
+            class="button secondary studio-icon-btn"
+            href="/astrocartografia/{{ draft_id }}/previa"
+            target="_blank"
+            rel="noopener"
+          >
+            Abrir prévia em tela cheia
+          </a>
+        </div>
+        <div class="studio-pdf-preview-wrap">
+          <iframe
+            class="studio-pdf-preview-frame"
+            title="Prévia do PDF astrocartográfico"
+            src="/astrocartografia/{{ draft_id }}/previa"
+          ></iframe>
+        </div>
+      </div>
+    </details>
     <div class="actions">
       {% if not historical_review_required %}
       <form method="post" action="/astrocartografia/{{ draft_id }}/exportar">

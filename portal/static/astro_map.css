@@ -1120,18 +1120,89 @@ h3 {
 }
 
 /* Curation & Relocated entries */
+.studio-count-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-wash);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  font: 600 12px/1.2 system-ui, sans-serif;
+  white-space: nowrap;
+}
+
 .studio-relocated-entry {
   border-top: 1px solid var(--line);
-  padding-top: 18px;
-  margin-top: 18px;
+  padding-top: 16px;
+  margin-top: 16px;
 }
 
 .studio-relocated-entry-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: nowrap;
+  gap: 10px;
+}
+
+.studio-relocated-entry-head h3 {
+  margin: 0;
+  min-width: 0;
+  font-size: 1.1rem;
+}
+
+.studio-remove-city-btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  font-size: 13px;
+  padding: 7px 11px;
+}
+
+.studio-relocated-details {
+  margin-top: 10px;
+  border: 1px solid var(--line-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-tinted);
+  padding: 10px 12px;
+}
+
+.studio-relocated-summary {
+  align-items: center;
+}
+
+.studio-relocated-summary-text {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+.studio-relocated-lines-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.studio-house-axes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.studio-house-axis-row {
+  display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  justify-content: space-between;
+  gap: 4px 10px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--line-subtle);
+  font-variant-numeric: tabular-nums;
+}
+
+.studio-house-axis-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
 }
 
 .studio-curation-editor h3 {
@@ -1142,22 +1213,31 @@ h3 {
 .studio-curation-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  gap: 14px;
+  align-items: start;
 }
 
 .studio-curation-box {
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: var(--surface-tinted);
-  padding: 14px 16px;
+  padding: 12px 14px;
+}
+
+.studio-curation-summary {
+  align-items: center;
 }
 
 .studio-curation-box h4 {
-  margin: 0 0 10px;
+  margin: 0;
   font-family: Georgia, serif;
   font-weight: 400;
-  font-size: 1.1rem;
+  font-size: 1.08rem;
   color: var(--ink);
+}
+
+.studio-curation-body {
+  margin-top: 12px;
 }
 
 .studio-curation-fields {
@@ -1166,8 +1246,78 @@ h3 {
   gap: 10px;
 }
 
+.studio-textarea-block {
+  margin-top: 12px;
+}
+
+.studio-textarea-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.studio-textarea-head label {
+  margin: 0;
+}
+
+.studio-expand-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 9px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--accent);
+  font: 600 12px/1.2 system-ui, sans-serif;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.studio-expand-btn:hover {
+  background: var(--accent-wash);
+  border-color: var(--line-accent);
+}
+
 .studio-curation-box textarea {
   min-height: 84px;
+  transition: min-height 0.18s ease;
+}
+
+.studio-textarea-block textarea.is-expanded {
+  min-height: 240px;
+}
+
+.studio-pdf-preview-body {
+  margin-top: 12px;
+}
+
+.studio-pdf-preview-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.studio-pdf-preview-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+}
+
+.studio-pdf-preview-frame {
+  display: block;
+  width: 100%;
+  min-width: 720px;
+  height: 70vh;
+  max-height: 680px;
+  border: 0;
 }
 
 /* Client Share Strip */
@@ -1444,6 +1594,15 @@ h3 {
 
   .studio-curation-fields {
     grid-template-columns: 1fr;
+  }
+
+  .studio-remove-city-btn {
+    font-size: 12px;
+    padding: 6px 9px;
+  }
+
+  .studio-pdf-preview-frame {
+    height: 440px;
   }
 
   .studio-natal-highlight-card {

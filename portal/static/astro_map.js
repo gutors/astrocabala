@@ -1266,6 +1266,22 @@
     });
   }
 
+  document.querySelectorAll('[data-expand-textarea]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const targetId = btn.getAttribute('data-expand-textarea');
+      const textarea = targetId ? document.getElementById(targetId) : null;
+      if (!textarea) {
+        return;
+      }
+      const expanded = textarea.classList.toggle('is-expanded');
+      btn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+      btn.textContent = expanded ? 'Reduzir texto' : 'Expandir texto';
+      if (expanded) {
+        textarea.focus();
+      }
+    });
+  });
+
   // Horizon selector guidance (Astrologer Studio)
   const horizonTipEl = document.getElementById('studio-horizon-tip');
   document.querySelectorAll('[data-astro-horizon]').forEach((btn) => {

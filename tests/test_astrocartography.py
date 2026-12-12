@@ -464,7 +464,10 @@ class AstrocartographyS3Tests(unittest.TestCase):
         self.assertTrue(relocated['ascendant_label'].startswith('Libra 29°'))
         self.assertTrue(relocated['midheaven_label'].startswith('Leão 04°'))
         self.assertEqual(len(relocated['houses_formatted']), 12)
+        self.assertEqual(len(relocated['house_axes']), 6)
+        self.assertEqual(relocated['house_axes'][0]['axis_label'], 'Casas 1 / 7')
         self.assertTrue(relocated['nearest_lines'])
+        self.assertTrue(all(item['distance_km'] <= 1000.0 for item in relocated['nearest_lines']))
         self.assertIn('<svg', relocated['wheel_svg'])
         for body in DEFAULT_BODIES:
             self.assertEqual(
@@ -1307,7 +1310,10 @@ class AstrocartographyDualInterfaceTests(unittest.TestCase):
         self.assertEqual(reopened.status_code, 200)
         reopened_html = reopened.get_data(as_text=True)
         self.assertIn(lisbon['name'], reopened_html)
-        self.assertIn('Curadoria e Mapas Relocados · Camada 4 (1/4 cidades)', reopened_html)
+        self.assertIn('<h2>Curadoria e Mapas Relocados</h2>', reopened_html)
+        self.assertIn('1/4 cidades', reopened_html)
+        self.assertNotIn('Curadoria e Mapas Relocados · Camada 4', reopened_html)
+        self.assertNotIn('1 peso em 4', reopened_html)
 
         # Save a custom note for Lisbon and general notes.
         save_resp = client.post(
@@ -1339,7 +1345,7 @@ class AstrocartographyDualInterfaceTests(unittest.TestCase):
         self.assertEqual(add_tokyo.status_code, 302)
 
         after_add = client.get(f'/mapas/{chart_id}/astrocartografia').get_data(as_text=True)
-        self.assertIn('Curadoria e Mapas Relocados · Camada 4 (2/4 cidades)', after_add)
+        self.assertIn('2/4 cidades', after_add)
         self.assertIn('Nota fixa de Lisboa.', after_add)
         self.assertIn('Síntese geral preservada.', after_add)
         self.assertIn(tokyo['name'], after_add)
@@ -1356,7 +1362,7 @@ class AstrocartographyDualInterfaceTests(unittest.TestCase):
         self.assertEqual(remove_lisbon.status_code, 302)
 
         after_remove = client.get(f'/mapas/{chart_id}/astrocartografia').get_data(as_text=True)
-        self.assertIn('Curadoria e Mapas Relocados · Camada 4 (1/4 cidades)', after_remove)
+        self.assertIn('1/4 cidades', after_remove)
         self.assertIn(tokyo['name'], after_remove)
         self.assertIn('Síntese geral preservada.', after_remove)
         self.assertNotIn('Nota fixa de Lisboa.', after_remove)

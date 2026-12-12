@@ -49,6 +49,7 @@ from portal.astrocartography_interpretations import (
     describe_crossing,
     describe_line,
     describe_zenith,
+    intensity_label,
 )
 from portal.astrocartography_methodology import (
     ANGLE_CLIENT_LABELS,
@@ -1439,6 +1440,9 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
                 calculate_relocated_chart(chart, loc, root / 'ephe', astro_data)
                 for loc in relocated_locations
             ]
+            for item in relocated_charts:
+                for line in item.get('nearest_lines') or []:
+                    line['intensity'] = intensity_label(line['distance_km'])
         except (ValueError, EphemerisError, FileNotFoundError) as exc:
             return str(exc), 400
 

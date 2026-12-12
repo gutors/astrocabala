@@ -426,7 +426,7 @@ ASTROLOGER_GUIDE = {
             'title': 'Refinamento Estrutural',
             'question': 'Como os demais planetas e casas se reorganizam nessa cidade?',
             'tool': 'Mapa Relocado (comparação de até 4 cidades)',
-            'when': 'Complementar (desempate e contexto; 1 peso em 4, sem veto automático)',
+            'when': 'Complementar (desempate e contexto, sem veto automático)',
         },
     ],
     'orbs': [
