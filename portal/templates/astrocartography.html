@@ -97,89 +97,99 @@
         </div>
 
         <div class="studio-natal-highlights">
-          <div class="studio-natal-highlight-card is-positive">
-            <div class="studio-natal-highlight-head">
-              <h3>Pontos positivos · Linhas favoráveis</h3>
-              <p>Planetas bem posicionados ou apoiados por aspectos harmônicos para explorar no mapa.</p>
+          <details class="studio-natal-highlight-card is-positive astro-radar-details">
+            <summary class="astro-radar-summary studio-natal-highlight-head">
+              <div>
+                <h3>Pontos positivos · Linhas favoráveis</h3>
+                <p>Planetas bem posicionados ou apoiados por aspectos harmônicos para explorar no mapa.</p>
+              </div>
+              <span class="astro-radar-toggle-label" aria-hidden="true"></span>
+            </summary>
+            <div class="studio-natal-highlight-body">
+              {% if natal_context.highlights.positives %}
+              <ul class="studio-natal-highlight-list">
+                {% for item in natal_context.highlights.positives %}
+                <li>
+                  <button
+                    type="button"
+                    class="studio-natal-highlight-row"
+                    data-natal-select-planet="{{ item.key }}"
+                    data-natal-planet-label="{{ item.label }}"
+                  >
+                    <span class="studio-natal-highlight-main">
+                      <span class="studio-natal-sym">{{ item.symbol }}</span>
+                      <strong>{{ item.label }}</strong>
+                      {% if item.house %}
+                        <span class="studio-natal-house-tag">Casa {{ item.house }}</span>
+                      {% endif %}
+                    </span>
+                    <span class="studio-natal-highlight-detail">
+                      {% if item.sect_note %}<span>{{ item.sect_note }}</span>{% endif %}
+                      {% for asp in item.supportive_aspects %}
+                        {% if item.sect_note or not loop.first %}<span class="studio-natal-sep">·</span>{% endif %}
+                        <span class="studio-natal-asp-chip" title="{{ asp.type_label }} com {{ asp.other_label }}">
+                          <span class="studio-natal-asp-glyph is-harmonic">{{ asp.glyph }}</span>
+                          <span class="studio-natal-sym is-inline">{{ asp.other_symbol }}</span>
+                          <span class="studio-natal-orb">({{ '%.1f'|format(asp.orb) }}°)</span>
+                        </span>
+                      {% endfor %}
+                      {% if item.has_parallel_tension %}
+                        <span class="studio-natal-sep">·</span><span>com tensão paralela</span>
+                      {% endif %}
+                    </span>
+                  </button>
+                </li>
+                {% endfor %}
+              </ul>
+              {% else %}
+              <p class="studio-natal-highlight-empty">
+                Nenhum planeta livre de tensões paralelas — priorize os trígonos e sêxtis mais exatos na mandala acima.
+              </p>
+              {% endif %}
             </div>
-            {% if natal_context.highlights.positives %}
-            <ul class="studio-natal-highlight-list">
-              {% for item in natal_context.highlights.positives %}
-              <li>
-                <button
-                  type="button"
-                  class="studio-natal-highlight-row"
-                  data-natal-select-planet="{{ item.key }}"
-                  data-natal-planet-label="{{ item.label }}"
-                >
-                  <span class="studio-natal-highlight-main">
-                    <span class="studio-natal-sym">{{ item.symbol }}</span>
-                    <strong>{{ item.label }}</strong>
-                    {% if item.house %}
-                      <span class="studio-natal-house-tag">Casa {{ item.house }}</span>
-                    {% endif %}
-                  </span>
-                  <span class="studio-natal-highlight-detail">
-                    {% if item.sect_note %}<span>{{ item.sect_note }}</span>{% endif %}
-                    {% for asp in item.supportive_aspects %}
-                      {% if item.sect_note or not loop.first %}<span class="studio-natal-sep">·</span>{% endif %}
-                      <span class="studio-natal-asp-chip" title="{{ asp.type_label }} com {{ asp.other_label }}">
-                        <span class="studio-natal-asp-glyph is-harmonic">{{ asp.glyph }}</span>
-                        <span class="studio-natal-sym is-inline">{{ asp.other_symbol }}</span>
+          </details>
+
+          <details class="studio-natal-highlight-card is-attention astro-radar-details">
+            <summary class="astro-radar-summary studio-natal-highlight-head">
+              <div>
+                <h3>Pontos de atenção · Tensões natais</h3>
+                <p>Aspectos tensos que pedem critério antes de escolher a linha desses planetas.</p>
+              </div>
+              <span class="astro-radar-toggle-label" aria-hidden="true"></span>
+            </summary>
+            <div class="studio-natal-highlight-body">
+              {% if natal_context.highlights.attentions %}
+              <ul class="studio-natal-highlight-list">
+                {% for asp in natal_context.highlights.attentions %}
+                <li>
+                  <button
+                    type="button"
+                    class="studio-natal-highlight-row"
+                    data-natal-focus-aspect="1"
+                    data-aspect-first="{{ asp.first_key }}"
+                    data-aspect-second="{{ asp.second_key }}"
+                    data-aspect-label="{{ asp.first_label }} {{ asp.glyph }} {{ asp.second_label }}"
+                  >
+                    <span class="studio-natal-highlight-main">
+                      <span class="studio-natal-sym">{{ asp.first_symbol }}</span>
+                      <strong>{{ asp.first_label }}</strong>
+                      <span class="studio-natal-asp-chip" title="{{ asp.type_label }} com {{ asp.second_label }}">
+                        <span class="studio-natal-asp-glyph is-tense">{{ asp.glyph }}</span>
+                        <span class="studio-natal-sym is-inline">{{ asp.second_symbol }}</span>
                         <span class="studio-natal-orb">({{ '%.1f'|format(asp.orb) }}°)</span>
                       </span>
-                    {% endfor %}
-                    {% if item.has_parallel_tension %}
-                      <span class="studio-natal-sep">·</span><span>com tensão paralela</span>
-                    {% endif %}
-                  </span>
-                </button>
-              </li>
-              {% endfor %}
-            </ul>
-            {% else %}
-            <p class="studio-natal-highlight-empty">
-              Nenhum planeta livre de tensões paralelas — priorize os trígonos e sêxtis mais exatos na mandala acima.
-            </p>
-            {% endif %}
-          </div>
-
-          <div class="studio-natal-highlight-card is-attention">
-            <div class="studio-natal-highlight-head">
-              <h3>Pontos de atenção · Tensões natais</h3>
-              <p>Aspectos tensos que pedem critério antes de escolher a linha desses planetas.</p>
-            </div>
-            {% if natal_context.highlights.attentions %}
-            <ul class="studio-natal-highlight-list">
-              {% for asp in natal_context.highlights.attentions %}
-              <li>
-                <button
-                  type="button"
-                  class="studio-natal-highlight-row"
-                  data-natal-focus-aspect="1"
-                  data-aspect-first="{{ asp.first_key }}"
-                  data-aspect-second="{{ asp.second_key }}"
-                  data-aspect-label="{{ asp.first_label }} {{ asp.glyph }} {{ asp.second_label }}"
-                >
-                  <span class="studio-natal-highlight-main">
-                    <span class="studio-natal-sym">{{ asp.first_symbol }}</span>
-                    <strong>{{ asp.first_label }}</strong>
-                    <span class="studio-natal-asp-chip" title="{{ asp.type_label }} com {{ asp.second_label }}">
-                      <span class="studio-natal-asp-glyph is-tense">{{ asp.glyph }}</span>
-                      <span class="studio-natal-sym is-inline">{{ asp.second_symbol }}</span>
-                      <span class="studio-natal-orb">({{ '%.1f'|format(asp.orb) }}°)</span>
                     </span>
-                  </span>
-                </button>
-              </li>
-              {% endfor %}
-            </ul>
-            {% else %}
-            <p class="studio-natal-highlight-empty">
-              Nenhuma quadratura, oposição ou conjunção tensa dentro da orbe padrão.
-            </p>
-            {% endif %}
-          </div>
+                  </button>
+                </li>
+                {% endfor %}
+              </ul>
+              {% else %}
+              <p class="studio-natal-highlight-empty">
+                Nenhuma quadratura, oposição ou conjunção tensa dentro da orbe padrão.
+              </p>
+              {% endif %}
+            </div>
+          </details>
         </div>
       </div>
     </div>
@@ -302,7 +312,7 @@
 </section>
 
 <section class="panel" style="margin-bottom:24px" id="radar-cidades" aria-live="polite">
-  <details id="astro-radar-details" class="astro-radar-details" open>
+  <details id="astro-radar-details" class="astro-radar-details">
     <summary class="astro-radar-summary">
       <h2 id="astro-radar-heading">
         Radar de cidades ·
@@ -662,8 +672,26 @@
       </button>
     </div>
     <div class="guide-drawer-body">
+      <h3 style="margin-top:0">As 4 Linhas do Mapa (Ponto de Partida)</h3>
       <p class="lead" style="margin-top:0">
-        Princípio editorial <strong>neutro e construtivo</strong>: não existem linhas boas ou ruins em absoluto — cada linha ativa um perfil de experiência:
+        Antes de escolher qualquer destino, comece entendendo o papel de cada uma das <strong>4 linhas angulares</strong> — elas indicam qual área da vida o planeta ativa naquela região:
+      </p>
+      <div class="guide-angles-grid">
+        {% for line in astrologer_guide.angular_lines %}
+        <div class="guide-angle-item">
+          <div class="guide-angle-head">
+            <strong>{{ line.name }}</strong>
+            <span class="muted">{{ line.house }}</span>
+          </div>
+          <p class="guide-angle-headline">{{ line.headline }}</p>
+          <p>{{ line.summary }}</p>
+        </div>
+        {% endfor %}
+      </div>
+
+      <h3>Princípio Editorial e Ritmos de Energia</h3>
+      <p style="margin-top:0">
+        Princípio <strong>neutro e construtivo</strong>: não existem linhas boas ou ruins em absoluto — cada linha ativa um perfil de experiência:
       </p>
       <div class="guide-profiles-row">
         {% for p_key, p_info in energy_profiles.items() %}
@@ -704,6 +732,12 @@
         <li><strong>{{ orb_range }}:</strong> {{ orb_desc }}</li>
         {% endfor %}
       </ul>
+
+      <h3>{{ astrologer_guide.relocation_mechanism.title }}</h3>
+      <div class="guide-language-box">
+        <p>{{ astrologer_guide.relocation_mechanism.summary }}</p>
+        <p>{{ astrologer_guide.relocation_mechanism.detail }}</p>
+      </div>
 
       <h3>Diretriz de Linguagem Neutra na Entrega</h3>
       <div class="guide-language-box">

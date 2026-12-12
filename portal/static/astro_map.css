@@ -462,8 +462,8 @@ body {
 .astro-radar-summary {
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  gap: 12px;
+  align-items: flex-start;
+  gap: 10px;
   cursor: pointer;
   list-style: none;
 }
@@ -477,21 +477,35 @@ body {
 }
 
 .astro-radar-toggle-label {
-  flex-shrink: 0;
-  font: 600 13px/1.2 system-ui, sans-serif;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   color: var(--accent);
   background: var(--bg);
   border: 1px solid var(--line);
-  border-radius: var(--radius-pill);
-  padding: 5px 12px;
+  border-radius: 50%;
+  transition: transform 0.18s ease, background 0.15s ease, border-color 0.15s ease;
 }
 
-.astro-radar-details[open] .astro-radar-toggle-label::after {
-  content: 'Recolher \25B4';
+.astro-radar-summary:hover > .astro-radar-toggle-label {
+  background: var(--accent-wash);
+  border-color: var(--line-accent);
 }
 
-.astro-radar-details:not([open]) .astro-radar-toggle-label::after {
-  content: 'Abrir \25BE';
+.astro-radar-toggle-label::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-1.5px) rotate(45deg);
+}
+
+.astro-radar-details[open] > .astro-radar-summary > .astro-radar-toggle-label {
+  transform: rotate(180deg);
 }
 
 .astro-country-search {
@@ -876,10 +890,15 @@ h3 {
 }
 
 .studio-natal-highlight-head p {
-  margin: 3px 0 10px;
+  margin: 3px 0 0;
   font-size: 12.5px;
   color: var(--muted);
   line-height: 1.38;
+  font-weight: 400;
+}
+
+.studio-natal-highlight-body {
+  margin-top: 10px;
 }
 
 .studio-natal-highlight-list {
@@ -1247,6 +1266,47 @@ h3 {
   color: var(--deep);
 }
 
+.guide-angles-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.guide-angle-item {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 11px 13px;
+  background: var(--surface-tinted);
+}
+
+.guide-angle-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.guide-angle-head .muted {
+  font-size: 12px;
+}
+
+.guide-angle-headline {
+  margin: 5px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--deep);
+  line-height: 1.38;
+}
+
+.guide-angle-item p:last-child {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.42;
+  color: var(--muted);
+}
+
 .guide-profiles-row {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1315,7 +1375,8 @@ h3 {
   .studio-natal-overview,
   .studio-goal-profiles,
   .studio-curation-grid,
-  .guide-profiles-row {
+  .guide-profiles-row,
+  .guide-angles-grid {
     grid-template-columns: 1fr;
   }
 

@@ -339,7 +339,66 @@ CLIENT_ASTRO_GLOSSARY = [
     },
 ]
 
+ANGULAR_LINES_GUIDE = [
+    {
+        'code': 'MC',
+        'name': 'Meio do Céu (MC)',
+        'house': 'Casa 10 · Angular',
+        'headline': 'Carreira, trabalho, ações no mundo, reputação e imagem pública',
+        'summary': (
+            'Representa sua vocação, realizações profissionais, reconhecimento e como suas ações '
+            'ganham visibilidade pública. É a linha principal para metas de carreira, autoridade e projetos externos.'
+        ),
+    },
+    {
+        'code': 'ASC',
+        'name': 'Ascendente (ASC)',
+        'house': 'Casa 1 · Angular',
+        'headline': 'Corpo físico, expressão pessoal, caráter, aparência e atitudes',
+        'summary': (
+            'Ativa diretamente quem você é no dia a dia: vitalidade, corpo físico, postura, aparência '
+            'e a forma espontânea como você se expressa e se posiciona diante da vida.'
+        ),
+    },
+    {
+        'code': 'IC',
+        'name': 'Fundo do Céu (IC)',
+        'house': 'Casa 4 · Angular',
+        'headline': 'Casa, imóveis, família, pais, raízes e vida privada',
+        'summary': (
+            'Fala do seu mundo íntimo, do lar, de imóveis e patrimônio familiar, da relação com pais e '
+            'origens, e da sensação de pertencimento e segurança emocional.'
+        ),
+    },
+    {
+        'code': 'DSC',
+        'name': 'Descendente (DSC)',
+        'house': 'Casa 7 · Angular',
+        'headline': 'Parcerias, relacionamentos, casamento, negócios e comunicação com o outro',
+        'summary': (
+            'Rege encontros marcantes, vida afetiva, casamento, sócios, clientes e acordos com outras '
+            'pessoas — tudo o que envolve troca direta e parceria com o outro.'
+        ),
+    },
+]
+
+RELOCATION_MECHANISM_GUIDE = {
+    'title': 'O que muda no seu mapa quando você muda de lugar?',
+    'summary': (
+        'Ao viajar ou morar em outro ponto do planeta, seus planetas não mudam: eles continuam nos '
+        'mesmos signos, graus e com os mesmos aspectos do seu Mapa Natal. O que acontece, na prática, '
+        'é que o anel externo das 12 casas gira de acordo com a nova latitude e longitude.'
+    ),
+    'detail': (
+        'Esse giro reposiciona o Ascendente, o Meio do Céu, o Fundo do Céu e o Descendente — colocando '
+        'determinados planetas em destaque nos ângulos (as linhas do mapa) e redistribuindo em quais '
+        'áreas da vida (casas) cada planeta se expressa com mais força naquele destino.'
+    ),
+}
+
 ASTROLOGER_GUIDE = {
+    'angular_lines': ANGULAR_LINES_GUIDE,
+    'relocation_mechanism': RELOCATION_MECHANISM_GUIDE,
     'layers': [
         {
             'number': 1,

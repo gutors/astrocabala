@@ -195,11 +195,21 @@
       <div class="client-section-head">
         <h2>Guia Rápido de Leitura</h2>
         <p>
-          Você não muda quem é ao viajar ou morar em outro lugar — mas cada cidade coloca um holofote diferente sobre seus talentos, emoções, relações e oportunidades.
+          O primeiro passo para escolher uma linha no mapa é entender o que cada uma das <strong>4 linhas angulares</strong> ativa na sua vida.
         </p>
       </div>
 
-      <div class="client-steps-grid">
+      <h3>As 4 Linhas do Mapa (Ponto de Partida)</h3>
+      <div class="client-scenarios-grid">
+        {% for line in angular_lines_guide %}
+        <div class="client-scenario-box">
+          <strong>{{ line.name }} · {{ line.house }}</strong>
+          <p><strong>{{ line.headline }}.</strong> {{ line.summary }}</p>
+        </div>
+        {% endfor %}
+      </div>
+
+      <div class="client-steps-grid" style="margin-top:20px">
         <div class="client-step-box">
           <h3>1. Comece pelas suas cidades</h3>
           <p>As cidades no topo já passaram pela análise completa do seu Mapa Natal e do Mapa Relocado de cada destino.</p>
@@ -211,26 +221,6 @@
         <div class="client-step-box">
           <h3>3. Considere o tempo da estadia</h3>
           <p>Um destino pode ser incrível para férias curtas e intenso para morar (ou ótimo para um projeto de 1 a 2 anos).</p>
-        </div>
-      </div>
-
-      <h3>Os 4 Cenários da Vida</h3>
-      <div class="client-scenarios-grid">
-        <div class="client-scenario-box">
-          <strong>Carreira e Imagem Pública (MC)</strong>
-          <p>Trabalho, vocação, visibilidade e conquistas no mundo.</p>
-        </div>
-        <div class="client-scenario-box">
-          <strong>Lar e Raízes (IC)</strong>
-          <p>Vida íntima, família, descanso e sensação de pertencimento.</p>
-        </div>
-        <div class="client-scenario-box">
-          <strong>Identidade e Vitalidade (ASC)</strong>
-          <p>Energia física, presença, confiança e forma como as pessoas percebem você.</p>
-        </div>
-        <div class="client-scenario-box">
-          <strong>Relações e Parcerias (DSC)</strong>
-          <p>Amor, amizades próximas, sócios e encontros marcantes.</p>
         </div>
       </div>
 
@@ -263,6 +253,12 @@
         </div>
       </div>
       {% endfor %}
+
+      <div class="client-general-note" style="margin-top:24px">
+        <h3>{{ relocation_mechanism_guide.title }}</h3>
+        <p>{{ relocation_mechanism_guide.summary }}</p>
+        <p style="margin-top:8px">{{ relocation_mechanism_guide.detail }}</p>
+      </div>
     </section>
   </main>
 
@@ -296,11 +292,27 @@
         </button>
       </div>
       <div class="guide-drawer-body">
+        <h3 style="margin-top:0">As 4 Linhas do Mapa (Por onde começar)</h3>
+        <p style="margin-top:0">
+          O ponto inicial para escolher um lugar no mapa é entender qual área da vida cada uma das <strong>4 linhas angulares</strong> coloca em destaque:
+        </p>
+        <div class="guide-angles-grid">
+          {% for line in angular_lines_guide %}
+          <div class="guide-angle-item">
+            <div class="guide-angle-head">
+              <strong>{{ line.name }}</strong>
+              <span class="muted">{{ line.house }}</span>
+            </div>
+            <p class="guide-angle-headline">{{ line.headline }}</p>
+            <p>{{ line.summary }}</p>
+          </div>
+          {% endfor %}
+        </div>
+
+        <h3>Os 3 Ritmos de Energia</h3>
         <p style="margin-top:0">
           Na astrocartografia não existem lugares "bons" ou "ruins" — existem <strong>ritmos diferentes</strong>, cada um útil para uma fase da vida.
         </p>
-
-        <h3>Os 3 Ritmos de Energia</h3>
         <div class="guide-layers-list">
           {% for p_key, p_info in energy_profiles.items() %}
           <div class="guide-layer-item">
@@ -326,6 +338,12 @@
             <p>{{ item.text }}</p>
           </div>
           {% endfor %}
+        </div>
+
+        <h3>{{ relocation_mechanism_guide.title }}</h3>
+        <div class="guide-language-box">
+          <p>{{ relocation_mechanism_guide.summary }}</p>
+          <p>{{ relocation_mechanism_guide.detail }}</p>
         </div>
 
         <h3>Pesquisa Livre</h3>
