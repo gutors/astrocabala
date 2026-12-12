@@ -116,6 +116,7 @@
   const inspectorCrossingsEl = document.getElementById('astro-inspector-crossings');
   const inspectorActionsEl = document.getElementById('astro-inspector-actions');
   const radarHeadingEl = document.getElementById('astro-radar-heading');
+  const radarLocationEl = document.getElementById('astro-radar-location');
   const radarTableWrapEl = document.getElementById('astro-radar-table-wrap');
   const radarBodyEl = document.getElementById('astro-radar-body');
   const radarNoteEl = document.getElementById('astro-radar-note');
@@ -852,17 +853,20 @@
   }
 
   function renderRadar(payload) {
-    if (!radarHeadingEl || !radarBodyEl || !radarTableWrapEl || !radarEmptyEl) {
+    if (!radarBodyEl || !radarTableWrapEl || !radarEmptyEl) {
       return;
     }
-    const scopeLabel = payload.title_scope || 'Região selecionada';
     const radius = payload.radius_km || mapData.radius_km;
-    radarHeadingEl.textContent =
-      'Radar de cidades · ' +
-      scopeLabel +
-      ' (população \u2265 100.000 · raio de ' +
-      radius +
-      ' km)';
+    if (radarHeadingEl) {
+      radarHeadingEl.textContent = 'Radar de Cidades';
+    }
+    if (radarLocationEl) {
+      if (state.radarScope && state.radarScope.type === 'point') {
+        radarLocationEl.textContent = state.radarScope.label || 'Ponto Local';
+      } else {
+        radarLocationEl.textContent = payload.title_scope || 'Ponto Local';
+      }
+    }
 
     const cities = payload.cities || [];
     if (cities.length === 0) {
@@ -881,8 +885,8 @@
       .map((city) => {
         const regionCountry = [city.region, city.country].filter(Boolean).join(', ');
         return (
-          '<tr style="border-bottom:1px solid var(--line)">' +
-          '<td style="padding:7px 6px">' +
+          '<tr>' +
+          '<td>' +
           '<button type="button" class="astro-radar-focus" ' +
           'data-radar-id="' + escapeHtml(city.id) + '" ' +
           'data-radar-lat="' + escapeHtml(city.latitude) + '" ' +
@@ -890,9 +894,9 @@
           escapeHtml(city.name) +
           '</button>' +
           '</td>' +
-          '<td style="padding:7px 6px">' + escapeHtml(regionCountry) + '</td>' +
-          '<td style="padding:7px 6px">' + escapeHtml(city.line_label) + '</td>' +
-          '<td style="padding:7px 6px;text-align:right;font-variant-numeric:tabular-nums">' +
+          '<td>' + escapeHtml(regionCountry) + '</td>' +
+          '<td>' + escapeHtml(city.line_label) + '</td>' +
+          '<td class="is-num">' +
           Number(city.distance_km).toFixed(1) +
           ' km</td>' +
           '</tr>'
@@ -1045,7 +1049,7 @@
         ? [loc.name, loc.region, loc.country].filter(Boolean).join(' · ')
         : fallbackTitle && fallbackTitle !== 'Ponto clicado no mapa'
           ? fallbackTitle
-          : '';
+          : 'Ponto Local';
       refreshRadar({
         type: 'point',
         lat: payload.latitude,
@@ -1266,21 +1270,69 @@
     });
   }
 
-  document.querySelectorAll('[data-expand-textarea]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const targetId = btn.getAttribute('data-expand-textarea');
-      const textarea = targetId ? document.getElementById(targetId) : null;
-      if (!textarea) {
+  // Attach corner drag resizer on textareas (matches edit.html mobile/touch standard)
+  const attachTextareaCornerResizer = (area) => {
+    if (!area || area.dataset.mobileResizerAttached === 'yes') {
+      return;
+    }
+    area.dataset.mobileResizerAttached = 'yes';
+
+    const minHeight = 84;
+    const maxHeight = 520;
+    const clampHeight = (val) => Math.max(minHeight, Math.min(maxHeight, Math.round(val)));
+
+    const wrap = document.createElement('div');
+    wrap.className = 'textarea-wrap';
+    area.parentNode.insertBefore(wrap, area);
+    wrap.appendChild(area);
+
+    const handle = document.createElement('span');
+    handle.className = 'textarea-corner-handle';
+    handle.setAttribute('role', 'separator');
+    handle.setAttribute('aria-orientation', 'horizontal');
+    handle.setAttribute('aria-label', 'Redimensionar caixa de texto');
+    handle.innerHTML =
+      '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true">' +
+      '<line x1="3" y1="11" x2="11" y2="3"></line>' +
+      '<line x1="7" y1="11" x2="11" y2="7"></line>' +
+      '</svg>';
+
+    let dragStartY = 0;
+    let dragStartHeight = minHeight;
+    let activePointerId = null;
+
+    handle.addEventListener('pointerdown', (event) => {
+      activePointerId = event.pointerId;
+      dragStartY = event.clientY;
+      dragStartHeight = area.getBoundingClientRect().height || minHeight;
+      if (handle.setPointerCapture) {
+        handle.setPointerCapture(event.pointerId);
+      }
+      event.preventDefault();
+    });
+
+    handle.addEventListener('pointermove', (event) => {
+      if (activePointerId !== event.pointerId) {
         return;
       }
-      const expanded = textarea.classList.toggle('is-expanded');
-      btn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
-      btn.textContent = expanded ? 'Reduzir texto' : 'Expandir texto';
-      if (expanded) {
-        textarea.focus();
-      }
+      const nextHeight = clampHeight(dragStartHeight + (event.clientY - dragStartY));
+      area.style.height = nextHeight + 'px';
     });
-  });
+
+    const stopDrag = (event) => {
+      if (activePointerId !== event.pointerId) {
+        return;
+      }
+      activePointerId = null;
+    };
+
+    handle.addEventListener('pointerup', stopDrag);
+    handle.addEventListener('pointercancel', stopDrag);
+
+    wrap.appendChild(handle);
+  };
+
+  document.querySelectorAll('#astro-pdf-form textarea').forEach(attachTextareaCornerResizer);
 
   // Horizon selector guidance (Astrologer Studio)
   const horizonTipEl = document.getElementById('studio-horizon-tip');
@@ -1477,15 +1529,104 @@
     });
   }
 
-  // Country autocomplete in PDF settings
+  // Radar filters (radius + country autocomplete) synced with PDF form
+  const radarRadiusInput = document.getElementById('radar-radius-input');
   const countrySearchInput = document.getElementById('pdf-country-search');
   const countrySearchResults = document.getElementById('pdf-country-results');
+  const radarFiltersSummaryEl = document.getElementById('radar-filters-summary');
+  const radarFiltersApplyBtn = document.getElementById('radar-filters-apply');
+  const radarFiltersResetBtn = document.getElementById('radar-filters-reset');
+  const pdfRadiusHidden = document.getElementById('pdf-radius-hidden');
+  const pdfCountryHidden = document.getElementById('pdf-country-hidden');
+
+  const updateRadarFiltersSummary = (radiusVal, countryVal) => {
+    if (!radarFiltersSummaryEl) {
+      return;
+    }
+    if (countryVal) {
+      radarFiltersSummaryEl.textContent = `Raio: ${radiusVal} km · País: ${countryVal}`;
+    } else {
+      radarFiltersSummaryEl.textContent = `Raio: ${radiusVal} km · Todos os países (clique para ajustar)`;
+    }
+  };
+
+  const applyRadarFilters = ({ forceDefaultScope = false } = {}) => {
+    let parsedRadius = Number.parseInt(radarRadiusInput ? radarRadiusInput.value : String(mapData.radius_km), 10);
+    if (!Number.isFinite(parsedRadius)) {
+      parsedRadius = Number(mapData.radius_km) || 250;
+    }
+    parsedRadius = Math.max(10, Math.min(1000, parsedRadius));
+    if (radarRadiusInput) {
+      radarRadiusInput.value = String(parsedRadius);
+    }
+    const nextCountry = countrySearchInput ? countrySearchInput.value.trim() : '';
+
+    mapData.radius_km = parsedRadius;
+    mapData.country = nextCountry;
+    if (pdfRadiusHidden) {
+      pdfRadiusHidden.value = String(parsedRadius);
+    }
+    if (pdfCountryHidden) {
+      pdfCountryHidden.value = nextCountry;
+    }
+    updateRadarFiltersSummary(parsedRadius, nextCountry);
+
+    if (nextCountry) {
+      refreshRadar({
+        type: 'default',
+        region: mapData.region || 'south_america',
+        country: nextCountry,
+      });
+    } else if (forceDefaultScope || !state.radarScope || state.radarScope.type === 'default') {
+      refreshRadar({
+        type: 'default',
+        region: mapData.region || 'south_america',
+        country: null,
+      });
+    } else {
+      refreshRadar(state.radarScope);
+    }
+  };
+
+  if (radarFiltersApplyBtn) {
+    radarFiltersApplyBtn.addEventListener('click', () => {
+      applyRadarFilters({ forceDefaultScope: false });
+    });
+  }
+
+  if (radarFiltersResetBtn) {
+    radarFiltersResetBtn.addEventListener('click', () => {
+      if (radarRadiusInput) {
+        radarRadiusInput.value = '250';
+      }
+      if (countrySearchInput) {
+        countrySearchInput.value = '';
+      }
+      if (countrySearchResults) {
+        countrySearchResults.classList.remove('is-open');
+      }
+      applyRadarFilters({ forceDefaultScope: true });
+    });
+  }
+
+  if (radarRadiusInput) {
+    radarRadiusInput.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter') {
+        ev.preventDefault();
+        applyRadarFilters({ forceDefaultScope: false });
+      }
+    });
+  }
+
   if (countrySearchInput && countrySearchResults) {
     let countrySerial = 0;
 
     countrySearchInput.addEventListener('input', async () => {
       const current = ++countrySerial;
       const query = countrySearchInput.value.trim();
+      if (pdfCountryHidden) {
+        pdfCountryHidden.value = query;
+      }
       countrySearchResults.innerHTML = '';
       if (query.length < 2) {
         countrySearchResults.classList.remove('is-open');
@@ -1508,6 +1649,7 @@
         item.addEventListener('click', () => {
           countrySearchInput.value = countryName;
           countrySearchResults.classList.remove('is-open');
+          applyRadarFilters({ forceDefaultScope: true });
         });
         countrySearchResults.appendChild(item);
       }
@@ -1517,6 +1659,10 @@
     countrySearchInput.addEventListener('keydown', (ev) => {
       if (ev.key === 'Escape') {
         countrySearchResults.classList.remove('is-open');
+      } else if (ev.key === 'Enter') {
+        ev.preventDefault();
+        countrySearchResults.classList.remove('is-open');
+        applyRadarFilters({ forceDefaultScope: true });
       }
     });
 
@@ -1545,6 +1691,49 @@
         regionBoxes.forEach((box) => {
           box.checked = false;
         });
+      });
+    }
+
+    const bodyBoxes = Array.from(pdfForm.querySelectorAll('input[name="bodies"]'));
+    const bodiesSummaryEl = document.getElementById('pdf-bodies-summary');
+    const resetBodiesBtn = document.getElementById('pdf-bodies-reset-default');
+
+    const updateBodiesSummary = () => {
+      if (!bodiesSummaryEl || !bodyBoxes.length) {
+        return;
+      }
+      const planetBoxes = bodyBoxes.filter((box) => box.dataset.bodyGroup === 'planet');
+      const nodeBoxes = bodyBoxes.filter((box) => box.dataset.bodyGroup === 'node');
+      const checkedPlanets = planetBoxes.filter((box) => box.checked);
+      const checkedNodes = nodeBoxes.filter((box) => box.checked);
+      const totalPlanets = planetBoxes.length;
+
+      if (checkedPlanets.length === totalPlanets && checkedNodes.length === 0) {
+        bodiesSummaryEl.textContent = 'Padrão: 10 planetas (clique para alterar ou incluir nodos)';
+      } else if (checkedPlanets.length === totalPlanets && checkedNodes.length > 0) {
+        const nodeNames = checkedNodes.map((box) => box.dataset.bodyLabel || box.value).join(' e ');
+        bodiesSummaryEl.textContent = `${totalPlanets} planetas + ${nodeNames}`;
+      } else if (checkedNodes.length > 0) {
+        const nodeNames = checkedNodes.map((box) => box.dataset.bodyLabel || box.value).join(' e ');
+        bodiesSummaryEl.textContent = `${checkedPlanets.length} de ${totalPlanets} planetas + ${nodeNames}`;
+      } else {
+        bodiesSummaryEl.textContent = `${checkedPlanets.length} de ${totalPlanets} planetas selecionados`;
+      }
+    };
+
+    if (bodyBoxes.length) {
+      bodyBoxes.forEach((box) => {
+        box.addEventListener('change', updateBodiesSummary);
+      });
+      updateBodiesSummary();
+    }
+
+    if (resetBodiesBtn && bodyBoxes.length) {
+      resetBodiesBtn.addEventListener('click', () => {
+        bodyBoxes.forEach((box) => {
+          box.checked = box.dataset.bodyGroup === 'planet';
+        });
+        updateBodiesSummary();
       });
     }
   }

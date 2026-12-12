@@ -311,36 +311,86 @@
   </div>
 </section>
 
-<section class="panel" style="margin-bottom:24px" id="radar-cidades" aria-live="polite">
+<section class="panel astro-radar-panel" style="margin-bottom:24px" id="radar-cidades" aria-live="polite">
   <details id="astro-radar-details" class="astro-radar-details">
     <summary class="astro-radar-summary">
-      <h2 id="astro-radar-heading">
-        Radar de cidades ·
-        {% if country %}País: {{ country }}{% else %}{{ regions[region].label }}{% endif %}
-        (população &ge; 100.000 · raio de {{ radius_km }} km)
-      </h2>
+      <h2 id="astro-radar-heading">Radar de Cidades</h2>
       <span class="astro-radar-toggle-label" aria-hidden="true"></span>
     </summary>
 
     <div class="astro-radar-body-wrap">
-      <p class="hint" style="margin-top:8px;margin-bottom:0">
+      <p class="astro-radar-location" id="astro-radar-location">
+        {% if country %}{{ country }}{% else %}{{ regions[region].label }}{% endif %}
+      </p>
+      <p class="hint" style="margin-top:4px;margin-bottom:0">
         Clique em qualquer lugar do mapa para atualizar o radar de cidades próximas às linhas ativas.
       </p>
 
-      <div id="astro-radar-table-wrap"{% if not nearby_cities %} style="display:none"{% endif %}>
-        <table style="width:100%;border-collapse:collapse;margin-top:12px">
+      <details class="studio-curation-box astro-radar-details studio-radar-filters-details" id="radar-filters-details">
+        <summary class="astro-radar-summary studio-curation-summary">
+          <div class="studio-bodies-head">
+            <h3 style="margin:0">Filtros do radar</h3>
+            <span class="hint studio-bodies-summary" id="radar-filters-summary">
+              {% if country %}
+              Raio: {{ radius_km }} km · País: {{ country }}
+              {% else %}
+              Raio: {{ radius_km }} km · Todos os países (clique para ajustar)
+              {% endif %}
+            </span>
+          </div>
+          <span class="astro-radar-toggle-label" aria-hidden="true"></span>
+        </summary>
+        <div class="studio-bodies-body">
+          <div class="studio-radar-filters-grid">
+            <label for="radar-radius-input">Raio do radar (km)
+              <input
+                type="number"
+                id="radar-radius-input"
+                min="10"
+                max="1000"
+                value="{{ radius_km }}"
+                required
+              >
+            </label>
+            <div>
+              <label for="pdf-country-search">Filtrar país (opcional)</label>
+              <div class="astro-map-search astro-country-search">
+                <input
+                  type="search"
+                  id="pdf-country-search"
+                  value="{{ country }}"
+                  autocomplete="off"
+                  placeholder="Digite pelo menos duas letras..."
+                >
+                <div id="pdf-country-results" class="astro-map-search-results"></div>
+              </div>
+            </div>
+          </div>
+          <div class="studio-radar-filters-actions">
+            <button type="button" class="button secondary" id="radar-filters-apply">
+              Aplicar filtro
+            </button>
+            <button type="button" class="astro-radar-focus" id="radar-filters-reset">
+              Restaurar padrão
+            </button>
+          </div>
+        </div>
+      </details>
+
+      <div id="astro-radar-table-wrap" class="astro-radar-table-scroll"{% if not nearby_cities %} style="display:none"{% endif %}>
+        <table class="astro-radar-table">
           <thead>
-            <tr style="text-align:left;border-bottom:2px solid var(--line)">
-              <th style="padding:8px 6px">Cidade</th>
-              <th style="padding:8px 6px">Região / País</th>
-              <th style="padding:8px 6px">Linha mais próxima</th>
-              <th style="padding:8px 6px;text-align:right">Distância</th>
+            <tr>
+              <th>Cidade</th>
+              <th>Região / País</th>
+              <th>Linha mais próxima</th>
+              <th class="is-num">Distância</th>
             </tr>
           </thead>
           <tbody id="astro-radar-body">
             {% for city in nearby_cities[:80] %}
-            <tr style="border-bottom:1px solid var(--line)">
-              <td style="padding:7px 6px">
+            <tr>
+              <td>
                 <button
                   type="button"
                   class="astro-radar-focus"
@@ -349,9 +399,9 @@
                   data-radar-lon="{{ city.longitude }}"
                 >{{ city.name }}</button>
               </td>
-              <td style="padding:7px 6px">{{ [city.region, city.country] | select | join(', ') }}</td>
-              <td style="padding:7px 6px">{{ city.line_label }}</td>
-              <td style="padding:7px 6px;text-align:right;font-variant-numeric:tabular-nums">{{ '%.1f'|format(city.distance_km) }} km</td>
+              <td>{{ [city.region, city.country] | select | join(', ') }}</td>
+              <td>{{ city.line_label }}</td>
+              <td class="is-num">{{ '%.1f'|format(city.distance_km) }} km</td>
             </tr>
             {% endfor %}
           </tbody>
@@ -513,6 +563,8 @@
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <input type="hidden" name="method" value="in_mundo">
     <input type="hidden" name="regions_submitted" value="1">
+    <input type="hidden" name="radius_km" id="pdf-radius-hidden" value="{{ radius_km }}">
+    <input type="hidden" name="country" id="pdf-country-hidden" value="{{ country }}">
     {% for rel_id in relocated_ids %}
     <input type="hidden" name="relocated_location_ids" value="{{ rel_id }}">
     {% endfor %}
@@ -553,17 +605,7 @@
               </label>
             </div>
             <div class="studio-textarea-block">
-              <div class="studio-textarea-head">
-                <label for="curated-note-{{ loc_id }}">Nota personalizada do astrólogo</label>
-                <button
-                  type="button"
-                  class="studio-expand-btn"
-                  data-expand-textarea="curated-note-{{ loc_id }}"
-                  aria-expanded="false"
-                >
-                  Expandir texto
-                </button>
-              </div>
+              <label for="curated-note-{{ loc_id }}">Nota personalizada do astrólogo</label>
               <textarea
                 id="curated-note-{{ loc_id }}"
                 name="curated_note_{{ loc_id }}"
@@ -580,16 +622,83 @@
     <div id="configuracoes-pdf" style="margin-top:22px;padding-top:20px;border-top:1px solid var(--line)">
       <div class="grid">
         <div>
-          <h3 style="margin-top:0">Astros no mapa</h3>
-          <p class="hint">Os 10 planetas vêm marcados por padrão; Nodo Norte e Nodo Sul podem ser incluídos conforme a consulta.</p>
-          <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px">
-            {% for body_key in all_bodies %}
-            <label style="font-weight:500">
-              <input type="checkbox" name="bodies" value="{{ body_key }}" {% if body_key in selected_bodies %}checked{% endif %}>
-              {{ body_labels[body_key] }}
-            </label>
-            {% endfor %}
-          </div>
+          {% set planet_keys = ['sun', 'moon', 'mercury', 'venus', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto'] %}
+          {% set node_keys = ['north_node', 'south_node'] %}
+          {% set selected_planets = [] %}
+          {% for body_key in planet_keys %}
+            {% if body_key in selected_bodies %}
+              {% set _ = selected_planets.append(body_key) %}
+            {% endif %}
+          {% endfor %}
+          {% set selected_nodes = [] %}
+          {% for body_key in node_keys %}
+            {% if body_key in selected_bodies %}
+              {% set _ = selected_nodes.append(body_key) %}
+            {% endif %}
+          {% endfor %}
+          <details class="studio-curation-box astro-radar-details studio-bodies-details" id="pdf-bodies-details">
+            <summary class="astro-radar-summary studio-curation-summary">
+              <div class="studio-bodies-head">
+                <h3 style="margin:0">Astros no mapa</h3>
+                <span class="hint studio-bodies-summary" id="pdf-bodies-summary">
+                  {% if selected_planets | length == planet_keys | length and not selected_nodes %}
+                  Padrão: 10 planetas (clique para alterar ou incluir nodos)
+                  {% elif selected_planets | length == planet_keys | length and selected_nodes | length == 2 %}
+                  10 planetas + Nodo Norte e Nodo Sul
+                  {% elif selected_planets | length == planet_keys | length and selected_nodes | length == 1 %}
+                  10 planetas + {{ body_labels[selected_nodes[0]] }}
+                  {% elif selected_nodes %}
+                  {{ selected_planets | length }} de 10 planetas + {% for n in selected_nodes %}{{ body_labels[n] }}{% if not loop.last %} e {% endif %}{% endfor %}
+                  {% else %}
+                  {{ selected_planets | length }} de 10 planetas selecionados
+                  {% endif %}
+                </span>
+              </div>
+              <span class="astro-radar-toggle-label" aria-hidden="true"></span>
+            </summary>
+            <div class="studio-bodies-body">
+              <div class="studio-bodies-toolbar">
+                <p class="hint" style="margin:0">
+                  Os 10 planetas vêm marcados por padrão. Ajuste aqui se quiser ocultar planetas ou incluir os nodos.
+                </p>
+                <button type="button" class="astro-radar-focus" id="pdf-bodies-reset-default">
+                  Restaurar padrão
+                </button>
+              </div>
+              <div class="studio-bodies-group">
+                <span class="studio-bodies-group-title">Planetas (padrão)</span>
+                <div class="studio-bodies-grid">
+                  {% for body_key in planet_keys %}
+                  <label style="font-weight:500">
+                    <input
+                      type="checkbox"
+                      data-body-group="planet"
+                      data-body-label="{{ body_labels[body_key] }}"
+                      name="bodies" value="{{ body_key }}" {% if body_key in selected_bodies %}checked{% endif %}
+                    >
+                    {{ body_labels[body_key] }}
+                  </label>
+                  {% endfor %}
+                </div>
+              </div>
+              <div class="studio-bodies-group">
+                <span class="studio-bodies-group-title">Nodos lunares (opcional)</span>
+                <div class="studio-bodies-grid">
+                  {% for body_key in node_keys %}
+                  <label style="font-weight:500">
+                    <input
+                      type="checkbox"
+                      data-body-group="node"
+                      data-body-label="{{ body_labels[body_key] }}"
+                      name="bodies" value="{{ body_key }}" {% if body_key in selected_bodies %}checked{% endif %}
+                    >
+                    {{ body_labels[body_key] }}
+                  </label>
+                  {% endfor %}
+                </div>
+              </div>
+            </div>
+          </details>
         </div>
         <div>
           <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap">
@@ -620,42 +729,13 @@
             {% endfor %}
           </div>
         </div>
-        <div class="grid">
-          <label>Raio do radar (km)
-            <input type="number" name="radius_km" min="10" max="1000" value="{{ radius_km }}" required>
-          </label>
-          <div>
-            <label for="pdf-country-search">Filtrar país (opcional)</label>
-            <div class="astro-map-search astro-country-search">
-              <input
-                type="search"
-                id="pdf-country-search"
-                name="country"
-                value="{{ country }}"
-                autocomplete="off"
-                placeholder="Digite pelo menos duas letras..."
-              >
-              <div id="pdf-country-results" class="astro-map-search-results"></div>
-            </div>
-          </div>
-        </div>
       </div>
     </div>
 
     <div style="margin-top:24px;padding-top:20px;border-top:1px solid var(--line)">
       <h3 style="margin-top:0">Síntese geral e ações de entrega</h3>
       <div class="studio-textarea-block" style="margin-top:0">
-        <div class="studio-textarea-head">
-          <label for="studio-general-notes">Nota geral da leitura (opcional — aparece na Visão do Cliente e no PDF)</label>
-          <button
-            type="button"
-            class="studio-expand-btn"
-            data-expand-textarea="studio-general-notes"
-            aria-expanded="false"
-          >
-            Expandir texto
-          </button>
-        </div>
+        <label for="studio-general-notes">Nota geral da leitura (opcional — aparece na Visão do Cliente e no PDF)</label>
         <textarea
           id="studio-general-notes"
           name="notes"

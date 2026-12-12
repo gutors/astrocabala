@@ -526,8 +526,55 @@ body {
   border: 0;
   padding: 0;
   font: 600 14px/1.3 system-ui, sans-serif;
+  text-align: left;
   text-decoration: underline;
   cursor: pointer;
+}
+
+.astro-radar-location {
+  margin: 8px 0 0;
+  font: 600 14px/1.35 system-ui, sans-serif;
+  color: var(--deep);
+}
+
+.astro-radar-table-scroll {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.astro-radar-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 12px;
+  font-size: 14px;
+}
+
+.astro-radar-table thead tr {
+  text-align: left;
+  border-bottom: 2px solid var(--line);
+}
+
+.astro-radar-table tbody tr {
+  border-bottom: 1px solid var(--line);
+}
+
+.astro-radar-table th {
+  padding: 8px 6px;
+}
+
+.astro-radar-table td {
+  padding: 7px 6px;
+  vertical-align: top;
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
+.astro-radar-table th.is-num,
+.astro-radar-table td.is-num {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .astro-relocated-search {
@@ -1246,47 +1293,149 @@ h3 {
   gap: 10px;
 }
 
+.studio-bodies-details {
+  align-self: start;
+}
+
+.studio-bodies-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.studio-bodies-head h3 {
+  font-size: 1.05rem;
+}
+
+.studio-bodies-summary {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.studio-bodies-body {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.studio-bodies-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.studio-bodies-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.studio-bodies-group-title {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.studio-bodies-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 12px;
+}
+
+.studio-bodies-grid label {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.studio-radar-filters-details {
+  margin-top: 12px;
+}
+
+.studio-radar-filters-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.studio-radar-filters-grid label {
+  margin: 0;
+}
+
+.studio-radar-filters-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 640px) {
+  .studio-radar-filters-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 .studio-textarea-block {
   margin-top: 12px;
 }
 
-.studio-textarea-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.studio-textarea-head label {
-  margin: 0;
-}
-
-.studio-expand-btn {
-  display: inline-flex;
-  align-items: center;
-  padding: 4px 9px;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--line);
-  background: var(--paper);
-  color: var(--accent);
-  font: 600 12px/1.2 system-ui, sans-serif;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.studio-expand-btn:hover {
-  background: var(--accent-wash);
-  border-color: var(--line-accent);
+.studio-textarea-block textarea {
+  resize: vertical;
 }
 
 .studio-curation-box textarea {
-  min-height: 84px;
-  transition: min-height 0.18s ease;
+  min-height: 96px;
+  resize: vertical;
 }
 
-.studio-textarea-block textarea.is-expanded {
-  min-height: 240px;
+.textarea-wrap {
+  position: relative;
+  display: block;
+  margin-top: 5px;
+}
+
+.textarea-wrap > textarea {
+  display: block;
+  margin-top: 0;
+}
+
+.textarea-corner-handle {
+  display: none;
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  width: 28px;
+  height: 28px;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 4px;
+  color: var(--muted);
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+  background: transparent;
+}
+
+@media (max-width: 700px), (pointer: coarse) {
+  .textarea-wrap > textarea {
+    resize: none;
+    padding-bottom: 18px;
+  }
+
+  .textarea-corner-handle {
+    display: inline-flex;
+  }
 }
 
 .studio-pdf-preview-body {
@@ -1570,8 +1719,43 @@ h3 {
     flex-shrink: 0;
   }
 
-  .studio-natal-panel {
+  .studio-natal-panel,
+  .astro-radar-panel {
     padding: 16px;
+  }
+
+  .astro-radar-table {
+    font-size: 12.5px;
+    table-layout: fixed;
+  }
+
+  .astro-radar-table th,
+  .astro-radar-table td {
+    padding: 6px 4px;
+  }
+
+  .astro-radar-table th:nth-child(1),
+  .astro-radar-table td:nth-child(1) {
+    width: 28%;
+  }
+
+  .astro-radar-table th:nth-child(2),
+  .astro-radar-table td:nth-child(2) {
+    width: 28%;
+  }
+
+  .astro-radar-table th:nth-child(3),
+  .astro-radar-table td:nth-child(3) {
+    width: 25%;
+  }
+
+  .astro-radar-table th:nth-child(4),
+  .astro-radar-table td:nth-child(4) {
+    width: 19%;
+  }
+
+  .astro-radar-focus {
+    font-size: 12.5px;
   }
 
   .studio-natal-wheel-stage {
