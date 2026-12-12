@@ -110,6 +110,7 @@
   const statusBaseEl = document.getElementById('astro-map-base-status');
   const inspectorTitleEl = document.getElementById('astro-inspector-title');
   const inspectorMetaEl = document.getElementById('astro-inspector-meta');
+  const inspectorInfoBtnEl = document.getElementById('astro-inspector-info-btn');
   const inspectorReadingEl = document.getElementById('astro-inspector-reading');
   const inspectorListEl = document.getElementById('astro-inspector-list');
   const inspectorCrossingsEl = document.getElementById('astro-inspector-crossings');
@@ -554,7 +555,7 @@
         natalHtml =
           '<div class="astro-natal-callout' +
           tenseClass +
-          '"><strong>Contexto natal:</strong> ' +
+          '"><strong>Mapa natal:</strong> ' +
           escapeHtml(selectedLine.natal.summary) +
           '</div>';
       }
@@ -592,28 +593,41 @@
     state.lastInspect = { payload: payload, fallbackTitle: fallbackTitle };
 
     const loc = payload.location;
+    let metaText = '';
     if (loc) {
       const placeParts = [loc.name, loc.region, loc.country].filter(Boolean);
       inspectorTitleEl.textContent = placeParts.join(' · ');
       if (isClientMode) {
-        inspectorMetaEl.textContent = payload.is_curated
+        metaText = payload.is_curated
           ? 'Cidade selecionada pelo seu astrólogo (validada nas 4 camadas).'
           : 'Pesquisa livre no mapa · primeiro olhar das linhas mais próximas.';
       } else {
         const popText = loc.population
           ? ' · pop. ' + Number(loc.population).toLocaleString('pt-BR')
           : '';
-        inspectorMetaEl.textContent =
+        metaText =
           payload.latitude.toFixed(4) + '°, ' + payload.longitude.toFixed(4) + '°' + popText;
       }
     } else {
       inspectorTitleEl.textContent = fallbackTitle || 'Ponto clicado no mapa';
-      inspectorMetaEl.textContent = isClientMode
+      metaText = isClientMode
         ? 'Ponto explorado no mapa · linhas mais próximas desta região.'
         : payload.latitude.toFixed(4) + '°, ' + payload.longitude.toFixed(4) + '° · coordenada livre';
     }
+    inspectorMetaEl.textContent = metaText;
 
-    let filteredLines = payload.lines || [];
+    if (!isClientMode && inspectorInfoBtnEl) {
+      inspectorInfoBtnEl.hidden = false;
+      inspectorInfoBtnEl.title = metaText;
+      inspectorInfoBtnEl.setAttribute('aria-expanded', 'false');
+      inspectorMetaEl.hidden = true;
+    } else {
+      inspectorMetaEl.hidden = false;
+    }
+
+    let filteredLines = (payload.lines || []).filter(
+      (item) => Number(item.distance_km) <= 1000
+    );
     if (!isClientMode) {
       filteredLines = filteredLines.filter((item) => isLineVisible(item.body, item.angle));
     } else if (state.allowedLineKeys && state.allowedLineKeys.size > 0 && state.activeGoalId) {
@@ -631,7 +645,7 @@
 
     if (filteredLines.length === 0) {
       inspectorListEl.innerHTML =
-        '<li class="hint">Nenhuma linha ativa selecionada nos filtros atuais.</li>';
+        '<li class="hint">Nenhuma linha ativa dentro de 1000 km para os filtros atuais.</li>';
     } else {
       const visibleLines = filteredLines.slice(0, isClientMode ? 6 : 10);
       inspectorListEl.innerHTML = visibleLines
@@ -949,11 +963,17 @@
   async function inspectPoint(lat, lon, locationId, fallbackTitle, options) {
     const opts = options || {};
     const serial = ++state.inspectSerial;
-    const normLon = normalizeLon(lon);
-    showClickPin(lat, normLon);
+    const safeLat = Math.max(-85, Math.min(85, Number(lat)));
+    const normLon = normalizeLon(Number(lon));
+    showClickPin(safeLat, normLon);
 
     if (inspectorMetaEl) {
+      inspectorMetaEl.hidden = false;
       inspectorMetaEl.textContent = 'Calculando distâncias...';
+    }
+    if (inspectorInfoBtnEl) {
+      inspectorInfoBtnEl.hidden = true;
+      inspectorInfoBtnEl.setAttribute('aria-expanded', 'false');
     }
 
     const params = new URLSearchParams();
@@ -970,15 +990,53 @@
     if (locationId) {
       params.set('location_id', locationId);
     } else {
-      params.set('lat', String(lat));
+      params.set('lat', String(safeLat));
       params.set('lon', String(normLon));
     }
 
-    const response = await fetch(apiUrls.inspect + '?' + params.toString());
-    if (!response.ok || serial !== state.inspectSerial) {
+    let payload = null;
+    try {
+      const response = await fetch(apiUrls.inspect + '?' + params.toString(), {
+        headers: { Accept: 'application/json' },
+      });
+      if (serial !== state.inspectSerial) {
+        return;
+      }
+      const contentType = response.headers.get('content-type') || '';
+      if (!response.ok || !contentType.includes('application/json')) {
+        let errorMsg = 'Não foi possível calcular as distâncias para este ponto. Tente novamente.';
+        if (contentType.includes('application/json')) {
+          try {
+            const errJson = await response.json();
+            if (errJson && errJson.error) {
+              errorMsg = errJson.error;
+            }
+          } catch (_ignore) {
+            // keep default error message
+          }
+        }
+        if (inspectorMetaEl) {
+          inspectorMetaEl.hidden = false;
+          inspectorMetaEl.textContent = errorMsg;
+        }
+        return;
+      }
+      payload = await response.json();
+    } catch (_err) {
+      if (serial !== state.inspectSerial) {
+        return;
+      }
+      if (inspectorMetaEl) {
+        inspectorMetaEl.hidden = false;
+        inspectorMetaEl.textContent =
+          'Erro de conexão ao calcular as distâncias. Verifique o servidor e tente novamente.';
+      }
       return;
     }
-    const payload = await response.json();
+
+    if (serial !== state.inspectSerial || !payload) {
+      return;
+    }
     renderInspector(payload, fallbackTitle);
 
     if (opts.updateRadar) {
@@ -1104,6 +1162,9 @@
       const gid = el.getAttribute('data-astro-goal') || '';
       el.classList.toggle('is-active', gid === selectedGoalId);
     });
+    document.querySelectorAll('[data-astro-goal-select]').forEach((select) => {
+      select.value = selectedGoalId || '';
+    });
     if (!goalProfilesEl) {
       return;
     }
@@ -1180,6 +1241,30 @@
       applyGoal(goalId);
     });
   });
+
+  document.querySelectorAll('[data-astro-goal-select]').forEach((select) => {
+    select.addEventListener('change', () => {
+      applyGoal(select.value || '');
+    });
+  });
+
+  if (inspectorInfoBtnEl && inspectorMetaEl) {
+    inspectorInfoBtnEl.addEventListener('click', () => {
+      const willOpen = inspectorMetaEl.hidden;
+      inspectorMetaEl.hidden = !willOpen;
+      inspectorInfoBtnEl.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    });
+  }
+
+  const mapLegendBtnEl = document.getElementById('astro-map-legend-btn');
+  const mapLegendBoxEl = document.getElementById('astro-map-legend-box');
+  if (mapLegendBtnEl && mapLegendBoxEl) {
+    mapLegendBtnEl.addEventListener('click', () => {
+      const willOpen = mapLegendBoxEl.hidden;
+      mapLegendBoxEl.hidden = !willOpen;
+      mapLegendBtnEl.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    });
+  }
 
   // Horizon selector guidance (Astrologer Studio)
   const horizonTipEl = document.getElementById('studio-horizon-tip');

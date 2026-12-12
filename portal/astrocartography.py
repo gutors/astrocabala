@@ -86,6 +86,7 @@ EARTH_RADIUS_KM = 6371.0
 DEFAULT_RADIUS_KM = 150
 MIN_RADIUS_KM = 10
 MAX_RADIUS_KM = 1000
+MAX_INFLUENCE_DISTANCE_KM = 1000.0
 MAX_RELOCATED_CITIES = 4
 
 
@@ -338,25 +339,29 @@ def _line_label(body, angle):
     return f'{BODY_LABELS.get(body, body)} · {angle}'
 
 
-def inspect_city_lines(astro_data, location, *, limit=10):
+def inspect_city_lines(astro_data, location, *, limit=10, max_distance_km=None):
     """Calcula a distância de uma cidade específica até todas as linhas ativas."""
     lat = float(location['latitude'])
     lon = float(location['longitude'])
     matches = []
     for line in astro_data.get('lines', []):
         dist = distance_to_line_km(lat, lon, line)
-        if math.isfinite(dist):
-            matches.append({
-                'body': line['body'],
-                'angle': line['angle'],
-                'line_label': _line_label(line['body'], line['angle']),
-                'distance_km': round(dist, 1),
-            })
+        if not math.isfinite(dist):
+            continue
+        rounded = round(dist, 1)
+        if max_distance_km is not None and rounded > max_distance_km:
+            continue
+        matches.append({
+            'body': line['body'],
+            'angle': line['angle'],
+            'line_label': _line_label(line['body'], line['angle']),
+            'distance_km': rounded,
+        })
     matches.sort(key=lambda item: (item['distance_km'], item['body'], item['angle']))
     return matches[:limit] if limit else matches
 
 
-def inspect_point_lines(astro_data, latitude, longitude, *, limit=10):
+def inspect_point_lines(astro_data, latitude, longitude, *, limit=10, max_distance_km=None):
     """Calcula a distância de uma coordenada geográfica livre até todas as linhas ativas."""
     lat = float(latitude)
     lon = normalize_longitude(float(longitude))
@@ -366,6 +371,7 @@ def inspect_point_lines(astro_data, latitude, longitude, *, limit=10):
         astro_data,
         {'latitude': lat, 'longitude': lon},
         limit=limit,
+        max_distance_km=max_distance_km,
     )
 
 

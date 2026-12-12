@@ -227,13 +227,15 @@ LINE_INTERPRETATIONS = {
 
 def intensity_label(distance_km):
     """Classifica qualitativamente a proximidade de uma linha astrocartográfica."""
-    if distance_km <= 150.0:
-        return 'Influência muito forte (faixa direta)'
-    if distance_km <= 350.0:
-        return 'Influência forte'
-    if distance_km <= 650.0:
-        return 'Influência moderada'
-    return 'Influência sutil (linha distante)'
+    if distance_km <= 250.0:
+        return 'Influência intensa (até 250 km · ~2°)'
+    if distance_km <= 500.0:
+        return 'Influência média (250 a 500 km · ~4°)'
+    if distance_km <= 750.0:
+        return 'Influência fraca (500 a 750 km · ~6°)'
+    if distance_km <= 1000.0:
+        return 'Influência muito fraca (750 a 1000 km · ~8°)'
+    return 'Fora da faixa de influência (> 1000 km)'
 
 
 def describe_line(body, angle, distance_km, *, goal_id=None):

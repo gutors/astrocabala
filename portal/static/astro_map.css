@@ -21,11 +21,31 @@ body {
 
 .astro-map-toolbar {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  justify-content: flex-start;
+  gap: 8px;
   margin-bottom: 10px;
+}
+
+.astro-map-legend-btn {
+  width: 34px;
+  height: 34px;
+}
+
+.astro-map-legend-box {
+  margin: 0 0 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-tinted);
+  font-size: 13px;
+  line-height: 1.42;
+  max-width: none;
+}
+
+.astro-map-legend-box[hidden] {
+  display: none;
 }
 
 .astro-map-group {
@@ -73,7 +93,7 @@ body {
 
 .astro-map-search {
   position: relative;
-  min-width: 240px;
+  min-width: 0;
   flex: 1 1 240px;
   max-width: 340px;
 }
@@ -132,7 +152,7 @@ body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 340px;
   gap: 14px;
-  align-items: stretch;
+  align-items: start;
 }
 
 .astro-map-viewport-wrap {
@@ -177,8 +197,14 @@ body {
   flex-direction: column;
   gap: 10px;
   max-height: calc(68vh + 34px);
-  min-height: 574px;
   overflow-y: auto;
+}
+
+.astro-inspector-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .astro-inspector h3 {
@@ -186,12 +212,43 @@ body {
   font-family: Georgia, serif;
   font-size: 1.15rem;
   font-weight: 400;
+  min-width: 0;
+}
+
+.astro-inspector-info-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.astro-inspector-info-btn[hidden] {
+  display: none;
+}
+
+.astro-inspector-info-btn:hover,
+.astro-inspector-info-btn[aria-expanded='true'] {
+  color: var(--accent);
+  border-color: var(--line-accent);
+  background: var(--accent-wash);
 }
 
 .astro-inspector-meta {
   margin: 0;
   font-size: 12.5px;
   color: var(--muted);
+}
+
+.astro-inspector-meta[hidden] {
+  display: none;
 }
 
 .astro-inspector-list {
@@ -743,6 +800,10 @@ h3 {
   cursor: pointer;
 }
 
+.studio-natal-clear-chip[hidden] {
+  display: none;
+}
+
 .studio-natal-clear-chip:hover {
   background: var(--surface-wash);
 }
@@ -756,6 +817,11 @@ h3 {
   font-size: 16px;
   line-height: 1;
   color: var(--deep);
+}
+
+.studio-natal-sym.is-inline {
+  min-width: auto;
+  font-size: 14px;
 }
 
 .studio-natal-house-tag {
@@ -862,9 +928,30 @@ h3 {
 }
 
 .studio-natal-highlight-detail {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
   font-size: 12.5px;
   color: var(--muted);
   line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+
+.studio-natal-asp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+}
+
+.studio-natal-sep {
+  opacity: 0.6;
+}
+
+.studio-natal-orb {
+  font-size: 12px;
+  color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
 
@@ -874,7 +961,11 @@ h3 {
   justify-content: center;
   font-weight: 700;
   font-size: 14px;
-  padding: 0 2px;
+  padding: 0 1px;
+}
+
+.studio-natal-asp-glyph.is-harmonic {
+  color: var(--success);
 }
 
 .studio-natal-asp-glyph.is-tense {
@@ -931,6 +1022,18 @@ h3 {
   font: 600 13px/1.2 system-ui, sans-serif;
   color: var(--ink);
   white-space: nowrap;
+  margin: 0;
+}
+
+.studio-goal-select {
+  width: auto;
+  min-width: 240px;
+  max-width: 100%;
+  margin-top: 0;
+  padding: 6px 10px;
+  font-size: 13.5px;
+  line-height: 1.3;
+  border-radius: var(--radius-sm);
 }
 
 .studio-horizon-tip {
@@ -1222,6 +1325,62 @@ h3 {
 }
 
 @media (max-width: 600px) {
+  .studio-head {
+    gap: 12px;
+  }
+
+  .studio-head-actions {
+    width: 100%;
+    gap: 8px;
+  }
+
+  .studio-head-actions form {
+    display: flex;
+    flex: 1 1 auto;
+  }
+
+  .studio-head-actions form .studio-icon-btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .studio-icon-btn {
+    font-size: 12.5px;
+    padding: 8px 10px;
+    gap: 5px;
+    white-space: nowrap;
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .studio-icon-btn svg {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+  }
+
+  .studio-natal-panel {
+    padding: 16px;
+  }
+
+  .studio-natal-wheel-stage {
+    padding: 8px;
+  }
+
+  .studio-natal-wheel-caption {
+    font-size: 11px;
+    gap: 6px;
+  }
+
+  .studio-natal-caption-text {
+    white-space: nowrap;
+  }
+
+  .studio-goal-select {
+    min-width: 0;
+    flex: 1 1 180px;
+  }
+
   .studio-curation-fields {
     grid-template-columns: 1fr;
   }

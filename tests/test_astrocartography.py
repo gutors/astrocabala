@@ -25,6 +25,7 @@ from portal.astrocartography import (
     normalize_longitude,
     resolve_relocated_locations,
 )
+from portal.astrocartography_interpretations import intensity_label
 from portal.astrocartography_pdf import render_astrocartography_pdf
 from portal.astrocartography_svg import render_map_svg
 from portal.locations import get_location, list_cities_in_bbox, search
@@ -124,17 +125,17 @@ class AstrocartographyS1Tests(unittest.TestCase):
         client, token, _ = self.app_client()
         url = self.create_case(client, token)
         html = client.get(f'{url}/astrocartografia').get_data(as_text=True)
-        self.assertIn('Método: <code>in_mundo</code>', html)
-        self.assertIn('Astro.com', html)
-        self.assertIn('mapa relocado', html)
+        self.assertNotIn('Método: <code>', html)
+        self.assertNotIn('>Zodiacal<', html)
         self.assertIn('id="astro-leaflet-map"', html)
         map_json = json.loads(
             re.search(r'<script id="astro-map-data" type="application/json">(.*?)</script>', html, re.S).group(1)
         )
+        self.assertEqual(map_json['method'], 'in_mundo')
         labels = {item['label'] for item in map_json['lines']}
         for angle in ('MC', 'IC', 'ASC', 'DSC'):
             self.assertIn(f'Sol · {angle}', labels)
-        self.assertRegex(html, r'name="method" value="in_mundo"\s+checked')
+        self.assertIn('name="method" value="in_mundo"', html)
         for body in DEFAULT_BODIES:
             self.assertRegex(html, f'name="bodies" value="{body}"\\s+checked')
         for node in ('north_node', 'south_node'):
@@ -160,7 +161,28 @@ class AstrocartographyS1Tests(unittest.TestCase):
         resp = client.get(f'{url}/astrocartografia?method=zodiacal&bodies=sun&bodies=pluto&filter_applied=1')
         self.assertEqual(resp.status_code, 200)
         html = resp.get_data(as_text=True)
-        self.assertIn('Método: <code>zodiacal</code>', html)
+        map_json = json.loads(
+            re.search(r'<script id="astro-map-data" type="application/json">(.*?)</script>', html, re.S).group(1)
+        )
+        self.assertEqual(map_json['method'], 'zodiacal')
+
+    def test_distance_intensity_tiers_and_1000km_cutoff(self):
+        self.assertIn('Influência intensa', intensity_label(0.0))
+        self.assertIn('Influência intensa', intensity_label(250.0))
+        self.assertIn('Influência média', intensity_label(250.1))
+        self.assertIn('Influência média', intensity_label(500.0))
+        self.assertIn('Influência fraca', intensity_label(500.1))
+        self.assertIn('Influência fraca', intensity_label(750.0))
+        self.assertIn('Influência muito fraca', intensity_label(750.1))
+        self.assertIn('Influência muito fraca', intensity_label(1000.0))
+        self.assertIn('Fora da faixa', intensity_label(1000.1))
+
+        astro_data = calculate_astrocartography(self.exact_chart, EPHE, method='in_mundo', bodies=['sun'])
+        all_lines = inspect_point_lines(astro_data, -23.55, -46.63, limit=10)
+        filtered = inspect_point_lines(astro_data, -23.55, -46.63, limit=10, max_distance_km=1000.0)
+        self.assertTrue(all(item['distance_km'] <= 1000.0 for item in filtered))
+        self.assertTrue(any(item['distance_km'] > 1000.0 for item in all_lines))
+        self.assertLess(len(filtered), len(all_lines))
 
     def test_criteria_6_and_8_filter_bodies_and_validation(self):
         client, token, _ = self.app_client()
@@ -1173,11 +1195,19 @@ class AstrocartographyDualInterfaceTests(unittest.TestCase):
         draft_id = int(re.search(r'draft_id=(\d+)', save_resp.location).group(1))
 
         studio_html = client.get(save_resp.location).get_data(as_text=True)
-        self.assertIn('Contexto Natal · Camada 2', studio_html)
+        self.assertIn('<h2>Mapa Natal</h2>', studio_html)
+        self.assertNotIn('Contexto Natal', studio_html)
+        self.assertNotIn('Mapa Natal · Camada 2', studio_html)
+        self.assertNotIn('Casas Placidus', studio_html)
+        self.assertIn('<h2>Mapa astrocartográfico</h2>', studio_html)
+        self.assertNotIn('Mapa astrocartográfico interativo', studio_html)
+        self.assertIn('id="studio-goal-select"', studio_html)
+        self.assertIn('id="astro-inspector-info-btn"', studio_html)
         self.assertIn('studio-natal-wheel', studio_html)
         self.assertIn('Pontos positivos · Linhas favoráveis', studio_html)
         self.assertIn('Pontos de atenção · Tensões natais', studio_html)
-        self.assertIn('Guia do Astrólogo (4 Camadas)', studio_html)
+        self.assertIn('Guia do Astrólogo', studio_html)
+        self.assertNotIn('Guia do Astrólogo (4 Camadas)', studio_html)
         self.assertIn('/cliente/astrocartografia/', studio_html)
 
         store = Storage(path / 'atendimentos.sqlite')

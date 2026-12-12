@@ -12,6 +12,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='icons/apple-touch-icon.png') }}">
   <link rel="manifest" href="/cliente/astrocartografia/{{ client_token }}/manifest.webmanifest">
   <title>Mapa Astrocartográfico · {{ client_name }} · AstroCabala</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='tokens.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet/leaflet.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='astro_map.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='astro_client.css') }}">
@@ -311,9 +312,10 @@
 
         <h3>Distância da Linha</h3>
         <ul class="guide-plain-list">
-          <li><strong>Até 150 km:</strong> influência direta e muito perceptível.</li>
-          <li><strong>Entre 150 km e 400 km:</strong> influência clara e equilibrada.</li>
-          <li><strong>Acima de 400 km:</strong> influência mais suave, como pano de fundo.</li>
+          <li><strong>Até 250 km (~2°):</strong> influência intensa — muito direta e perceptível.</li>
+          <li><strong>250 a 500 km (~4°):</strong> influência média — clara e equilibrada.</li>
+          <li><strong>500 a 750 km (~6°):</strong> influência fraca — suave, como pano de fundo.</li>
+          <li><strong>750 a 1000 km (~8°):</strong> influência muito fraca — limite da faixa de atuação.</li>
         </ul>
 
         <h3>Os Nodos Lunares</h3>

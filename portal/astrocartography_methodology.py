@@ -352,7 +352,7 @@ ASTROLOGER_GUIDE = {
             'number': 2,
             'title': 'Filtro Natal',
             'question': 'Como esse planeta realmente opera na carta natal desta pessoa?',
-            'tool': 'Cartão de Contexto Natal (Seita + Aspectos)',
+            'tool': 'Cartão de Mapa Natal (Seita + Aspectos)',
             'when': 'Sempre antes de recomendar uma cidade',
         },
         {
@@ -371,9 +371,10 @@ ASTROLOGER_GUIDE = {
         },
     ],
     'orbs': [
-        ('0 a 150 km (~1° a 1,5°)', 'Núcleo de impacto máximo — assinatura nítida e imediata.'),
-        ('150 a 400 km (~2° a 4°)', 'Faixa equilibrada — excelente para linhas de Trabalho ou Transformação.'),
-        ('400 a 700 km', 'Influência sutil de pano de fundo.'),
+        ('Até 250 km (~2°)', 'Influência intensa — núcleo de impacto máximo, assinatura nítida e imediata.'),
+        ('250 a 500 km (~4°)', 'Influência média — faixa equilibrada, clara e perceptível.'),
+        ('500 a 750 km (~6°)', 'Influência fraca — atua de forma suave como pano de fundo.'),
+        ('750 a 1000 km (~8°)', 'Influência muito fraca — limite máximo de atuação (linhas acima de 1000 km não são exibidas).'),
     ],
     'nodes': [
         {
@@ -506,16 +507,29 @@ def _build_natal_highlights(by_body, raw_aspects, favored_bodies):
         supportive.sort(key=lambda item: (item['type'] != 'conjunction', item['orb']))
 
         favored = body_key in favored_bodies
+        sect_note = (
+            'Favorecida pela seita'
+            if body_key in FEMININE_BODIES
+            else 'Favorecido pela seita'
+        ) if favored else ''
+        supportive_items = [
+            {
+                'type': asp['type'],
+                'type_label': asp['type_label'],
+                'glyph': ASPECT_GLYPHS.get(asp['type'], '•'),
+                'other_key': asp['other'],
+                'other_label': asp['other_label'],
+                'other_symbol': _planet_symbol(asp['other']),
+                'orb': asp['orb'],
+            }
+            for asp in supportive[:2]
+        ]
         reasons = []
-        if favored:
+        if sect_note:
+            reasons.append(sect_note)
+        for asp in supportive_items:
             reasons.append(
-                'Favorecida pela seita'
-                if body_key in FEMININE_BODIES
-                else 'Favorecido pela seita'
-            )
-        for asp in supportive[:2]:
-            reasons.append(
-                f"{asp['type_label']} {asp['other_label']} ({asp['orb']}°)"
+                f"{asp['glyph']} {asp['other_symbol']} ({asp['orb']}°)"
             )
 
         best_orb = supportive[0]['orb'] if supportive else 9.9
@@ -535,6 +549,9 @@ def _build_natal_highlights(by_body, raw_aspects, favored_bodies):
                     'symbol': _planet_symbol(body_key),
                     'house': entry['house'],
                     'favored_by_sect': favored,
+                    'sect_note': sect_note,
+                    'supportive_aspects': supportive_items,
+                    'has_parallel_tension': False,
                     'reasons': reasons,
                     'summary': ' · '.join(reasons),
                 },
@@ -549,6 +566,9 @@ def _build_natal_highlights(by_body, raw_aspects, favored_bodies):
                     'symbol': _planet_symbol(body_key),
                     'house': entry['house'],
                     'favored_by_sect': favored,
+                    'sect_note': sect_note,
+                    'supportive_aspects': supportive_items[:1] if sect_note else supportive_items[:2],
+                    'has_parallel_tension': True,
                     'reasons': fallback_reasons,
                     'summary': ' · '.join(fallback_reasons),
                 },

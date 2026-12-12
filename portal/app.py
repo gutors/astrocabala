@@ -28,6 +28,7 @@ from portal.astrocartography import (
     DEFAULT_BODIES,
     DEFAULT_RADIUS_KM,
     DEFAULT_REGION,
+    MAX_INFLUENCE_DISTANCE_KM,
     MAX_RELOCATED_CITIES,
     METHOD_DESCRIPTIONS,
     REGIONS,
@@ -1885,13 +1886,24 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
                     'latitude': lat,
                     'longitude': lon,
                 }
-                matches = inspect_city_lines(astro_data, loc, limit=limit)
+                matches = inspect_city_lines(
+                    astro_data,
+                    loc,
+                    limit=limit,
+                    max_distance_km=MAX_INFLUENCE_DISTANCE_KM,
+                )
             else:
                 if 'lat' not in request.args or 'lon' not in request.args:
                     raise ValueError('Informe lat e lon ou location_id para inspecionar')
                 lat = float(request.args['lat'])
                 lon = normalize_longitude(float(request.args['lon']))
-                matches = inspect_point_lines(astro_data, lat, lon, limit=limit)
+                matches = inspect_point_lines(
+                    astro_data,
+                    lat,
+                    lon,
+                    limit=limit,
+                    max_distance_km=MAX_INFLUENCE_DISTANCE_KM,
+                )
             goal_id = request.args.get('goal', '').strip() or None
             natal_context = build_natal_context(chart)
             natal_by_body = natal_context.get('by_body', {})
@@ -2177,13 +2189,24 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
                     'latitude': lat,
                     'longitude': lon,
                 }
-                matches = inspect_city_lines(astro_data, loc, limit=limit)
+                matches = inspect_city_lines(
+                    astro_data,
+                    loc,
+                    limit=limit,
+                    max_distance_km=MAX_INFLUENCE_DISTANCE_KM,
+                )
             else:
                 if 'lat' not in request.args or 'lon' not in request.args:
                     raise ValueError('Informe lat e lon ou location_id para inspecionar')
                 lat = float(request.args['lat'])
                 lon = normalize_longitude(float(request.args['lon']))
-                matches = inspect_point_lines(astro_data, lat, lon, limit=limit)
+                matches = inspect_point_lines(
+                    astro_data,
+                    lat,
+                    lon,
+                    limit=limit,
+                    max_distance_km=MAX_INFLUENCE_DISTANCE_KM,
+                )
 
             curated_ids = {
                 entry['location_id']: entry
