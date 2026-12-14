@@ -91,6 +91,15 @@ from portal.pdf import (
     export_revision,
     render_revision,
 )
+from portal.relocated_transits import (
+    evaluate_relocated_transits,
+    has_client_visible_transits,
+    normalize_relocated_transits,
+    parse_transit_date,
+    preserve_relocated_transits,
+    today_iso,
+    validate_relocated_transits_payload,
+)
 from portal.report import LEVEL_LABELS, POINT_LABELS
 from portal.service import calculate_exact, calculate_range
 from portal.storage import USER_ROLES, RevisionConflict, Storage
@@ -1443,6 +1452,22 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             for item in relocated_charts:
                 for line in item.get('nearest_lines') or []:
                     line['intensity'] = intensity_label(line['distance_km'])
+            relocated_transits_by_id = {}
+            if relocated_locations:
+                rt_summary = evaluate_relocated_transits(
+                    chart,
+                    relocated_locations,
+                    root / 'ephe',
+                    curated_by_id=curated_by_id,
+                    transit_state=(active_draft['data'].get('relocated_transits') if active_draft else None),
+                    astro_data=astro_data,
+                    include_svg=False,
+                    relocated_charts_by_id={item['location']['id']: item for item in relocated_charts},
+                )
+                relocated_transits_by_id = {
+                    city['location_id']: city
+                    for city in rt_summary['cities']
+                }
         except (ValueError, EphemerisError, FileNotFoundError) as exc:
             return str(exc), 400
 
@@ -1480,6 +1505,7 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             nearby_cities=nearby_cities,
             relocated_ids=relocated_ids,
             relocated_charts=relocated_charts,
+            relocated_transits_by_id=relocated_transits_by_id,
             max_relocated_cities=MAX_RELOCATED_CITIES,
             conventions=astro_data['conventions'],
             interactive_map_data=interactive_map_data,
@@ -1499,6 +1525,182 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             historical_review_required=bool(chart.get('birth', {}).get('historical_review_required')),
             error=request.args.get('error'),
         )
+
+    def _build_relocated_date_presets():
+        base = parse_transit_date(today_iso(), default_today=True)
+        return [
+            {'iso': base.isoformat(), 'label': 'Hoje'},
+            {'iso': (base + timedelta(days=90)).isoformat(), 'label': '+3 meses'},
+            {'iso': (base + timedelta(days=180)).isoformat(), 'label': '+6 meses'},
+            {'iso': (base + timedelta(days=365)).isoformat(), 'label': '+1 ano'},
+        ]
+
+    @app.get('/mapas/<int:chart_id>/astrocartografia/transitos')
+    def astrocartography_transits(chart_id):
+        try:
+            saved = store.get_chart(chart_id)
+            appointment = store.get_appointment(saved['appointment_id'])
+        except KeyError:
+            abort(404)
+        chart = saved['data']
+        if chart.get('uncertainty'):
+            return 'A astrocartografia e os trânsitos relocados exigem horário exato de nascimento.', 400
+
+        latest_draft = store.latest_astrocartography_draft(chart_id)
+        draft_data = latest_draft['data'] if latest_draft else {}
+        method = draft_data.get('method', 'in_mundo')
+        bodies = list(dict.fromkeys(draft_data.get('bodies') or DEFAULT_BODIES))
+        relocated_ids = list(dict.fromkeys(draft_data.get('relocated_location_ids') or []))
+
+        share = store.get_astrocartography_share_for_chart(chart_id)
+        client_share_url = (
+            url_for('client_astrocartography', token=share['token'], _external=True)
+            if share
+            else None
+        )
+
+        if not relocated_ids:
+            return render_template(
+                'astrocartography_transits.html',
+                chart=chart,
+                chart_id=chart_id,
+                appointment=appointment,
+                draft_id=latest_draft['id'] if latest_draft else None,
+                client_share_url=client_share_url,
+                max_relocated_cities=MAX_RELOCATED_CITIES,
+                has_cities=False,
+                initial_data=None,
+                date_presets=[],
+                bootstrap_payload={},
+            )
+
+        try:
+            relocated_locations = resolve_relocated_locations(root / 'catalog.sqlite', relocated_ids)
+            curated_entries = normalize_curated_cities(
+                draft_data.get('curated_cities'),
+                relocated_ids=[loc['id'] for loc in relocated_locations],
+            )
+            curated_by_id = {entry['location_id']: entry for entry in curated_entries}
+            astro_data = calculate_astrocartography(
+                chart,
+                root / 'ephe',
+                method=method,
+                bodies=bodies,
+            )
+            initial_data = evaluate_relocated_transits(
+                chart,
+                relocated_locations,
+                root / 'ephe',
+                curated_by_id=curated_by_id,
+                transit_state=draft_data.get('relocated_transits'),
+                astro_data=astro_data,
+                include_svg=True,
+            )
+        except (ValueError, EphemerisError, FileNotFoundError) as exc:
+            return str(exc), 400
+
+        requested_city = request.args.get('cidade', '').strip()
+        valid_city_ids = [loc['id'] for loc in relocated_locations]
+        selected_city_id = requested_city if requested_city in valid_city_ids else valid_city_ids[0]
+
+        bootstrap_payload = {
+            'chart_id': chart_id,
+            'csrf': session.get('csrf', ''),
+            'api_url': url_for('api_astrocartography_transits', chart_id=chart_id),
+            'save_url': f'/mapas/{chart_id}/astrocartografia/transitos/salvar',
+            'client_share_url': client_share_url or '',
+            'selected_city_id': selected_city_id,
+            'data': initial_data,
+        }
+
+        return render_template(
+            'astrocartography_transits.html',
+            chart=chart,
+            chart_id=chart_id,
+            appointment=appointment,
+            draft_id=latest_draft['id'] if latest_draft else None,
+            client_share_url=client_share_url,
+            max_relocated_cities=MAX_RELOCATED_CITIES,
+            has_cities=True,
+            initial_data=initial_data,
+            date_presets=_build_relocated_date_presets(),
+            bootstrap_payload=bootstrap_payload,
+        )
+
+    @app.get('/api/mapas/<int:chart_id>/astrocartografia/transitos')
+    def api_astrocartography_transits(chart_id):
+        try:
+            saved = store.get_chart(chart_id)
+        except KeyError:
+            abort(404)
+        chart = saved['data']
+        if chart.get('uncertainty'):
+            return jsonify({'error': 'A astrocartografia e os trânsitos relocados exigem horário exato de nascimento.'}), 400
+
+        raw_date = request.args.get('date', '').strip()
+        raw_include_fast = request.args.get('include_fast', '1').strip().lower()
+        include_fast = raw_include_fast not in ('0', 'false', 'no', 'off')
+        target_location_id = request.args.get('location_id', '').strip() or None
+
+        try:
+            target_date = parse_transit_date(raw_date, default_today=False).isoformat()
+        except ValueError as exc:
+            return jsonify({'error': str(exc)}), 400
+
+        latest_draft = store.latest_astrocartography_draft(chart_id)
+        draft_data = latest_draft['data'] if latest_draft else {}
+        method = draft_data.get('method', 'in_mundo')
+        bodies = list(dict.fromkeys(draft_data.get('bodies') or DEFAULT_BODIES))
+        relocated_ids = list(dict.fromkeys(draft_data.get('relocated_location_ids') or []))
+
+        if target_location_id:
+            if target_location_id not in relocated_ids:
+                return jsonify({'error': f'Cidade não encontrada na curadoria: {target_location_id}'}), 400
+            eval_ids = [target_location_id]
+        else:
+            eval_ids = relocated_ids
+
+        try:
+            relocated_locations = resolve_relocated_locations(root / 'catalog.sqlite', eval_ids)
+            curated_entries = normalize_curated_cities(
+                draft_data.get('curated_cities'),
+                relocated_ids=relocated_ids,
+            )
+            curated_by_id = {entry['location_id']: entry for entry in curated_entries}
+            base_state = normalize_relocated_transits(
+                draft_data.get('relocated_transits'),
+                relocated_ids=relocated_ids,
+                default_date=target_date,
+            )
+            query_cities = {}
+            for loc_id in eval_ids:
+                existing_cfg = dict(base_state['cities'].get(loc_id, {}))
+                existing_cfg['use_custom_date'] = False
+                existing_cfg['custom_date'] = target_date
+                query_cities[loc_id] = existing_cfg
+
+            astro_data = calculate_astrocartography(
+                chart,
+                root / 'ephe',
+                method=method,
+                bodies=bodies,
+            )
+            result = evaluate_relocated_transits(
+                chart,
+                relocated_locations,
+                root / 'ephe',
+                curated_by_id=curated_by_id,
+                transit_state={
+                    'global_date': target_date,
+                    'include_fast': include_fast,
+                    'cities': query_cities,
+                },
+                astro_data=astro_data,
+                include_svg=True,
+            )
+            return jsonify(result)
+        except (ValueError, EphemerisError, FileNotFoundError) as exc:
+            return jsonify({'error': str(exc)}), 400
 
     @app.post('/mapas/<int:chart_id>/astrocartografia/rascunho')
     def save_astrocartography_draft(chart_id):

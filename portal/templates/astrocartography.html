@@ -2,6 +2,7 @@
 
 {% block header_actions %}
 <nav class="header-actions" aria-label="Navegação do mapa">
+  <a href="/mapas/{{ chart_id }}/astrocartografia/transitos">Trânsitos nos Relocados</a>
   <a href="/mapas/{{ chart_id }}">Voltar ao mapa natal</a>
   <a class="header-link" href="/">Atendimentos</a>
 </nav>
@@ -10,6 +11,7 @@
 {% block body %}
 <link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet/leaflet.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='astro_map.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='relocated_transits.css') }}">
 {{ mandala.font_css | safe }}
 
 <div class="studio-head">
@@ -18,6 +20,13 @@
     <p class="lead">{{ appointment.birth_label }} · {{ appointment.location_label }}</p>
   </div>
   <div class="studio-head-actions">
+    <a class="button studio-icon-btn" href="/mapas/{{ chart_id }}/astrocartografia/transitos">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="9"></circle>
+        <path d="M12 7v5l3 2"></path>
+      </svg>
+      Trânsitos nos Relocados
+    </a>
     <button type="button" class="button secondary studio-icon-btn" id="open-astrologer-guide">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
@@ -439,9 +448,16 @@
     </summary>
 
     <div style="margin-top:10px">
-      <p class="hint" style="margin-top:0">
-        Selecione até <strong>{{ max_relocated_cities }} cidades</strong> para entregar ao cliente (no PDF e na Visão do Cliente).
-      </p>
+      <div class="studio-relocated-head-bar">
+        <p class="hint" style="margin:0">
+          Selecione até <strong>{{ max_relocated_cities }} cidades</strong> para entregar ao cliente (no PDF e na Visão do Cliente).
+        </p>
+        {% if relocated_charts %}
+        <a class="rt-btn rt-btn-secondary rt-btn-sm" href="/mapas/{{ chart_id }}/astrocartografia/transitos">
+          Comparar todas em Trânsitos →
+        </a>
+        {% endif %}
+      </div>
 
       {% if relocated_ids | length < max_relocated_cities %}
       <form
@@ -487,6 +503,37 @@
             <button type="submit" class="secondary studio-remove-city-btn">Remover cidade</button>
           </form>
         </div>
+
+        {% set rt_city = relocated_transits_by_id.get(item.location.id) %}
+        {% if rt_city %}
+        <div class="parent-city-timing-hook">
+          <div class="parent-city-timing-meta">
+            <span class="rt-pill rt-pill-{{ rt_city.verdict.status }}">{{ rt_city.verdict.pill_label }}</span>
+            <span>{{ rt_city.date_br }}{% if rt_city.use_custom_date %} (própria){% else %} (global){% endif %}</span>
+            {% if rt_city.houses_available %}
+              {% if rt_city.angle_hits %}
+                {% set top_hit = rt_city.angle_hits[0] %}
+                <span class="rt-pill rt-pill-{{ top_hit.nature }}">
+                  {{ top_hit.planet_glyph }} {{ top_hit.aspect_glyph }} {{ top_hit.angle_short }} ({{ top_hit.orb_br }}°)
+                </span>
+              {% else %}
+                <span class="rt-pill rt-pill-neutral">Sem aspecto nos ângulos</span>
+              {% endif %}
+            {% else %}
+              <span class="rt-pill rt-pill-unavailable">Latitude polar</span>
+            {% endif %}
+            {% if not rt_city.include_in_client %}
+            <span class="rt-pill rt-pill-neutral">Oculto ao cliente</span>
+            {% endif %}
+          </div>
+          <a
+            class="rt-btn rt-btn-secondary rt-btn-sm"
+            href="/mapas/{{ chart_id }}/astrocartografia/transitos?cidade={{ item.location.id }}"
+          >
+            Avaliar trânsitos locais →
+          </a>
+        </div>
+        {% endif %}
 
         <details class="astro-radar-details studio-relocated-details">
           <summary class="astro-radar-summary studio-relocated-summary">
