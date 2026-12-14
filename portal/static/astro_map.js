@@ -998,7 +998,7 @@
       inspectorTitleEl.textContent = placeParts.join(' · ');
       if (isClientMode) {
         metaText = payload.is_curated
-          ? 'Cidade selecionada pelo seu astrólogo (validada nas 4 camadas).'
+          ? 'Cidade selecionada pelo seu astrólogo (validada nas 3 etapas).'
           : 'Pesquisa livre no mapa · primeiro olhar das linhas mais próximas.';
       } else {
         const popText = loc.population

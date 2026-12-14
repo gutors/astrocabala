@@ -1376,3 +1376,51 @@ class AstrocartographyDualInterfaceTests(unittest.TestCase):
         self.assertIn(tokyo['name'], after_remove)
         self.assertIn('Síntese geral preservada.', after_remove)
         self.assertNotIn('Nota fixa de Lisboa.', after_remove)
+
+    def test_parans_exclude_south_node_and_interpret_angles(self):
+        from portal.astrocartography import ALL_BODIES
+        from portal.astrocartography_interpretations import (
+            describe_crossing,
+            describe_crossing_client,
+        )
+
+        exact_chart = calculate_exact(datetime(1990, 7, 15, 10, 30), MACEIO, EPHE)
+        astro_data = calculate_astrocartography(
+            exact_chart,
+            EPHE,
+            bodies=list(ALL_BODIES),
+            method='in_mundo',
+        )
+        crossings = find_line_crossings(astro_data)
+        self.assertTrue(crossings)
+        self.assertFalse(
+            any(
+                item['body_a'] == 'south_node' or item['body_b'] == 'south_node'
+                for item in crossings
+            ),
+            'Nodo Sul nunca deve aparecer em parans.',
+        )
+        self.assertTrue(
+            any(
+                item['body_a'] == 'north_node' or item['body_b'] == 'north_node'
+                for item in crossings
+            ),
+            'Nodo Norte deve continuar participando de parans com outros planetas.',
+        )
+
+        reading_mc_asc = describe_crossing('sun', 'MC', 'venus', 'ASC')
+        self.assertIn('carreira', reading_mc_asc)
+        self.assertIn('imagem pública', reading_mc_asc)
+        self.assertIn('Vênus no Ascendente', reading_mc_asc)
+
+        reading_jup_ic = describe_crossing('jupiter', 'IC', 'mercury', 'ASC')
+        self.assertIn('expansão', reading_jup_ic)
+        self.assertIn('criatividade', reading_jup_ic)
+        self.assertIn('viagens', reading_jup_ic)
+        self.assertIn('estrangeiras', reading_jup_ic)
+        self.assertIn('lar', reading_jup_ic)
+        self.assertIn('raízes', reading_jup_ic)
+        self.assertIn('familiar', reading_jup_ic)
+
+        client_reading = describe_crossing_client('jupiter', 'IC', 'mercury', 'ASC')
+        self.assertEqual(client_reading['human_summary'], reading_jup_ic)

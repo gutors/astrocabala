@@ -875,7 +875,7 @@
 <div class="guide-drawer-backdrop" id="astrologer-guide-drawer" hidden>
   <div class="guide-drawer" role="dialog" aria-modal="true" aria-labelledby="astrologer-guide-title">
     <div class="guide-drawer-head">
-      <h2 id="astrologer-guide-title">Guia do Astrólogo · Protocolo em 4 Camadas</h2>
+      <h2 id="astrologer-guide-title">Guia do Astrólogo · Protocolo em 3 Etapas</h2>
       <button type="button" class="guide-close-btn" id="close-astrologer-guide" aria-label="Fechar guia">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <line x1="18" y1="6" x2="6" y2="18"/>
@@ -884,7 +884,13 @@
       </button>
     </div>
     <div class="guide-drawer-body">
-      <h3 style="margin-top:0">As 4 Linhas do Mapa (Ponto de Partida)</h3>
+      <h3 style="margin-top:0">{{ astrologer_guide.relocation_mechanism.title }}</h3>
+      <div class="guide-language-box">
+        <p>{{ astrologer_guide.relocation_mechanism.summary }}</p>
+        <p>{{ astrologer_guide.relocation_mechanism.detail }}</p>
+      </div>
+
+      <h3>As 4 Linhas do Mapa (Ponto de Partida)</h3>
       <p class="lead" style="margin-top:0">
         Antes de escolher qualquer destino, comece entendendo o papel de cada uma das <strong>4 linhas angulares</strong> — elas indicam qual área da vida o planeta ativa naquela região:
       </p>
@@ -914,12 +920,12 @@
         {% endfor %}
       </div>
 
-      <h3>As 4 Camadas do Protocolo</h3>
+      <h3>As 3 Etapas do Protocolo</h3>
       <div class="guide-layers-list">
         {% for layer in astrologer_guide.layers %}
         <div class="guide-layer-item">
           <div class="guide-layer-title">
-            <strong>Camada {{ layer.number }} — {{ layer.title }}</strong>
+            <strong>Etapa {{ layer.number }} — {{ layer.title }}</strong>
             <span class="muted">{{ layer.when }}</span>
           </div>
           <p>{{ layer.question }}</p>
@@ -944,12 +950,6 @@
         <li><strong>{{ orb_range }}:</strong> {{ orb_desc }}</li>
         {% endfor %}
       </ul>
-
-      <h3>{{ astrologer_guide.relocation_mechanism.title }}</h3>
-      <div class="guide-language-box">
-        <p>{{ astrologer_guide.relocation_mechanism.summary }}</p>
-        <p>{{ astrologer_guide.relocation_mechanism.detail }}</p>
-      </div>
 
       <h3>Diretriz de Linguagem Neutra na Entrega</h3>
       <div class="guide-language-box">

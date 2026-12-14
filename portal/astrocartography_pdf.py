@@ -168,7 +168,7 @@ def _curation_page_html(
         '<header>'
         '<div>'
         '<h2>Curadoria do Astrólogo · Cidades Selecionadas</h2>'
-        '<p class="meta">Seleção validada nas 4 camadas (Intenção, Mapa Natal, Parans e Mapa Relocado)</p>'
+        '<p class="meta">Seleção validada nas 3 etapas (Mapa Natal, Linhas/Parans e Mapa Relocado)</p>'
         '</div>'
         f'<div class="conventions">Astrocartografia de {escape(person_name)}</div>'
         '</header>'

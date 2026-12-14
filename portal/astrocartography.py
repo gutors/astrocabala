@@ -396,14 +396,23 @@ def inspect_point_zeniths(astro_data, latitude, longitude, *, max_distance_km=50
     return matches
 
 
+PARAN_EXCLUDED_BODIES = frozenset({'south_node'})
+
+
 def find_line_crossings(astro_data):
-    """Encontra todos os cruzamentos (parans) entre linhas de astros distintos."""
+    """Encontra todos os cruzamentos (parans) entre linhas de astros distintos.
+
+    O Nodo Sul é ignorado nos parans por ser sempre oposto ao Nodo Norte; apenas o
+    Nodo Norte participa dos cruzamentos com os demais planetas.
+    """
     lines = astro_data.get('lines', [])
     crossings = []
     total = len(lines)
 
     for idx_a in range(total):
         line_a = lines[idx_a]
+        if line_a['body'] in PARAN_EXCLUDED_BODIES:
+            continue
         pts_a = line_a.get('points') or []
         if len(pts_a) < 2:
             continue
@@ -411,6 +420,8 @@ def find_line_crossings(astro_data):
 
         for idx_b in range(idx_a + 1, total):
             line_b = lines[idx_b]
+            if line_b['body'] in PARAN_EXCLUDED_BODIES:
+                continue
             if line_a['body'] == line_b['body']:
                 continue
             pts_b = line_b.get('points') or []

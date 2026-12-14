@@ -1,4 +1,4 @@
-"""Metodologia em 4 camadas, matriz de objetivos, contexto natal e guias de astrocartografia."""
+"""Metodologia em 3 etapas, matriz de objetivos, contexto natal e guias de astrocartografia."""
 
 from portal.astrocartography import (
     ALL_BODIES,
@@ -44,7 +44,7 @@ HORIZONS = {
         'id': 'moradia',
         'label': 'Moradia definitiva',
         'short_label': 'Moradia',
-        'description': 'Longo prazo: pede equilíbrio emocional e prático validado nas 4 camadas.',
+        'description': 'Longo prazo: pede equilíbrio emocional e prático validado nas 3 etapas.',
     },
 }
 
@@ -383,16 +383,19 @@ ANGULAR_LINES_GUIDE = [
 ]
 
 RELOCATION_MECHANISM_GUIDE = {
-    'title': 'O que muda no seu mapa quando você muda de lugar?',
+    'title': 'Você não muda quem é — muda quais áreas da vida ficam em foco',
     'summary': (
-        'Ao viajar ou morar em outro ponto do planeta, seus planetas não mudam: eles continuam nos '
-        'mesmos signos, graus e com os mesmos aspectos do seu Mapa Natal. O que acontece, na prática, '
-        'é que o anel externo das 12 casas gira de acordo com a nova latitude e longitude.'
+        'Quem decide viajar ou mudar de cidade quase sempre busca uma virada: renovar a energia, '
+        'destravar um objetivo ou ver a vida se mover de outro jeito. A astrocartografia parte de '
+        'uma verdade simples e honesta: nenhum lugar muda quem você é. Seus planetas continuam nos '
+        'mesmos signos, graus e com os mesmos aspectos do seu Mapa Natal — você leva a sua essência '
+        'para onde for.'
     ),
     'detail': (
-        'Esse giro reposiciona o Ascendente, o Meio do Céu, o Fundo do Céu e o Descendente — colocando '
-        'determinados planetas em destaque nos ângulos (as linhas do mapa) e redistribuindo em quais '
-        'áreas da vida (casas) cada planeta se expressa com mais força naquele destino.'
+        'O que muda são as circunstâncias externas, o olhar que você lança sobre as coisas e quais '
+        'áreas da sua vida ganham protagonismo. Na prática, o anel externo das 12 casas gira conforme '
+        'a nova latitude e longitude, reposicionando os 4 ângulos (Ascendente, Meio do Céu, Fundo do '
+        'Céu e Descendente) e colocando diferentes potenciais seus em destaque naquele destino.'
     ),
 }
 
@@ -402,31 +405,33 @@ ASTROLOGER_GUIDE = {
     'layers': [
         {
             'number': 1,
-            'title': 'Intenção e Linhas',
-            'question': 'Onde no mundo o objetivo do cliente encontra ressonância?',
-            'tool': 'Filtro por Objetivo + Mapa Interativo + Radar de Cidades',
-            'when': 'Sempre (viagem, temporada ou moradia)',
+            'title': 'Mapa Natal e Intenção',
+            'question': (
+                'Com a pergunta do cliente em mente, quais planetas têm aspectos mais fluentes ou '
+                'desafiadores e em quais eixos (MC, IC, ASC, DSC) vale a pena destacá-los?'
+            ),
+            'tool': 'Mapa Natal (Seita, casas e aspectos principais)',
+            'when': 'Sempre (ponto de partida antes de olhar o mapa)',
         },
         {
             'number': 2,
-            'title': 'Filtro Natal',
-            'question': 'Como esse planeta realmente opera na carta natal desta pessoa?',
-            'tool': 'Cartão de Mapa Natal (Seita + Aspectos)',
-            'when': 'Sempre antes de recomendar uma cidade',
+            'title': 'Mapa Astrocartográfico (Linhas, Parans e Seleção)',
+            'question': (
+                'Onde passam as linhas buscadas (ex.: Lua no MC, Vênus no DSC), há parans ou '
+                'zênites ativos naquela latitude e quais 1 a 4 cidades merecem ir para relocação?'
+            ),
+            'tool': 'Mapa Interativo (Filtro por Objetivo + Inspetor de Linhas/Parans) e Radar de Cidades',
+            'when': 'Sempre (exploração e triagem de cidades candidatas)',
         },
         {
             'number': 3,
-            'title': 'Clima da Latitude',
-            'question': 'Há forças ocultas modulando essa cidade?',
-            'tool': 'Inspetor de Parans e Zênites',
-            'when': 'Temporada e moradia fixa',
-        },
-        {
-            'number': 4,
-            'title': 'Refinamento Estrutural',
-            'question': 'Como os demais planetas e casas se reorganizam nessa cidade?',
-            'tool': 'Mapa Relocado (comparação de até 4 cidades)',
-            'when': 'Complementar (desempate e contexto, sem veto automático)',
+            'title': 'Mapas Relocados (Validação Final)',
+            'question': (
+                'Nas cidades escolhidas, onde caem o Ascendente, as casas e os demais planetas — '
+                'o conjunto do mapa relocado faz sentido para o objetivo do cliente?'
+            ),
+            'tool': 'Curadoria e Mapas Relocados (comparação de até 4 cidades)',
+            'when': 'Validação final antes de fechar a recomendação',
         },
     ],
     'orbs': [
@@ -708,7 +713,7 @@ def _build_natal_highlights(by_body, raw_aspects, favored_bodies):
 
 
 def build_natal_context(chart):
-    """Extrai o Cartão de Contexto Natal (Camada 2): Seita, casas e aspectos principais."""
+    """Extrai o Cartão de Contexto Natal (Etapa 1): Seita, casas e aspectos principais."""
     points = chart.get('points') or {}
     houses = chart.get('houses')
     raw_aspects = chart.get('aspects') or []
