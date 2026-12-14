@@ -54,6 +54,18 @@
   .compact-lists { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; font-size: 8pt; }
   .nearest-list { list-style: none; padding: 0; margin-bottom: 2.5mm; font-size: 8.2pt; }
   .nearest-list li { padding: 0.55mm 0; border-bottom: 1px solid #e7eeea; }
+  .pill-harmonic { background: #ebf6f0; color: #1b6644; border-color: #bfe0cf; }
+  .pill-caution { background: #fdf8eb; color: #774e0d; border-color: #e4cf9b; }
+  .pill-portal { background: #edf4fb; color: #205c96; border-color: #c2d9ee; }
+  .pill-unavailable { background: #f7faf8; color: #506a64; border-color: #c7d5cf; }
+  .rt-pdf-city { padding-top: 3.5mm; margin-top: 3.5mm; border-top: 1px solid #c7d5cf; page-break-inside: avoid; }
+  .rt-pdf-city:first-of-type { padding-top: 0; margin-top: 0; border-top: none; }
+  .rt-pdf-city-head { display: flex; justify-content: space-between; align-items: baseline; gap: 3mm; }
+  .rt-pdf-city-meta { font-size: 8pt; color: #465e58; margin-top: 0.8mm; }
+  .rt-pdf-city-grid { display: grid; grid-template-columns: 52mm 1fr; gap: 4.5mm; align-items: start; margin-top: 2.2mm; }
+  .rt-pdf-wheel { background: #f7faf8; border: 1px solid #dde7e2; border-radius: 1.5mm; padding: 1.8mm; }
+  .rt-pdf-wheel svg { display: block; width: 100%; height: auto; }
+  .rt-pdf-note { margin-top: 2.2mm; padding: 2mm 2.8mm; background: #f7faf8; border: 1px solid #c7d5cf; border-radius: 1.5mm; font-size: 8.2pt; line-height: 1.38; }
 </style>
 
 <section class="page">
@@ -100,4 +112,6 @@
 %%REGIONAL_PAGES%%
 
 %%RELOCATED_PAGES%%
+
+%%RELOCATED_TRANSITS_PAGE%%
 </html>

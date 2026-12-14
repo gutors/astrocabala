@@ -34,6 +34,10 @@ from portal.astrocartography_svg import BODY_COLORS, render_map_svg
 from portal.branding import report_banner_html, report_branding_css, report_colophon_html
 from portal.glyphs import planet_icon
 from portal.pdf import _safe_fetch
+from portal.relocated_transits import (
+    evaluate_relocated_transits,
+    has_client_visible_transits,
+)
 from portal.report import birth_description
 
 
@@ -295,6 +299,118 @@ def _regional_pages_html(
     return ''.join(pages)
 
 
+def _relocated_transits_page_html(
+    chart,
+    appointment,
+    relocated_locations,
+    curated_by_id,
+    transit_state,
+    astro_data,
+    ephemeris_path,
+    relocated_charts_by_id,
+):
+    """Renderiza seção editorial opcional de Trânsitos sobre os Mapas Relocados."""
+    loc_ids = [loc['id'] for loc in (relocated_locations or [])]
+    if not transit_state or not has_client_visible_transits({'relocated_transits': transit_state}, relocated_ids=loc_ids):
+        return ''
+
+    rt_data = evaluate_relocated_transits(
+        chart,
+        relocated_locations,
+        ephemeris_path,
+        curated_by_id=curated_by_id,
+        transit_state=transit_state,
+        astro_data=astro_data,
+        include_svg=True,
+        compact_svg=True,
+        only_client_visible=True,
+        relocated_charts_by_id=relocated_charts_by_id,
+    )
+    active_cities = rt_data.get('cities') or []
+    if not active_cities:
+        return ''
+
+    city_blocks = []
+    for city in active_cities:
+        selected_hits = city.get('included_angle_hits') or []
+        if not city.get('houses_available'):
+            rows_html = (
+                '<tr><td colspan="3" style="color:#465e58">'
+                'Casas Placidus indisponíveis para latitude polar (|lat| &ge; 66,5&deg;).'
+                '</td></tr>'
+            )
+        elif selected_hits:
+            rows = []
+            for hit in selected_hits:
+                retro = ' ℞' if hit.get('retrograde') else ''
+                rows.append(
+                    '<tr>'
+                    f'<td style="white-space:nowrap"><strong>{escape(hit["planet_glyph"])} '
+                    f'{escape(hit["planet_name"])}{retro} {escape(hit["aspect_glyph"])} '
+                    f'{escape(hit["angle_short"])}</strong></td>'
+                    f'<td class="num">{escape(hit["orb_br"])}&deg;</td>'
+                    f'<td>{escape(hit["client_summary"])}</td>'
+                    '</tr>'
+                )
+            rows_html = ''.join(rows)
+        else:
+            rows_html = (
+                '<tr><td colspan="3" style="color:#465e58">'
+                f'Sem aspectos exatos nos ângulos relocados para {escape(city["date_br"])} — '
+                'janela limpa e fiel ao mapa relocado natal.'
+                '</td></tr>'
+            )
+
+        natal_lines_str = ' · '.join(escape(line) for line in (city.get('natal_lines') or []))
+        lines_suffix = f' · {natal_lines_str}' if natal_lines_str else ''
+        wheel_html = (
+            f'<div class="rt-pdf-wheel">{city["biwheel_svg"]}</div>'
+            if city.get('biwheel_svg')
+            else '<div class="rt-pdf-wheel" style="font-size:8pt;color:#465e58;padding:4mm">Bi-Wheel indisponível</div>'
+        )
+        note_text = _text(city.get('timing_note')) or escape(city['verdict']['client_summary'])
+        country_suffix = f' · {escape(city["country"])}' if city.get('country') else ''
+
+        city_blocks.append(
+            '<div class="rt-pdf-city">'
+            '<div class="rt-pdf-city-head">'
+            f'<h3>{escape(city["city_label"])}{country_suffix}</h3>'
+            f'<span class="pill pill-{escape(city["verdict"]["status"])}">'
+            f'{escape(city["verdict"]["pill_label"])} · {escape(city["date_br"])}</span>'
+            '</div>'
+            '<p class="rt-pdf-city-meta">'
+            f'Objetivo: <strong>{escape(city["goal_label"])}</strong> · '
+            f'Horizonte: <strong>{escape(city["horizon_label"])}</strong>{lines_suffix}'
+            '</p>'
+            '<div class="rt-pdf-city-grid">'
+            f'{wheel_html}'
+            '<div>'
+            '<table>'
+            '<thead><tr><th>Trânsito local</th><th class="num">Orbe</th><th>Leitura prática</th></tr></thead>'
+            f'<tbody>{rows_html}</tbody>'
+            '</table>'
+            '<div class="rt-pdf-note">'
+            f'<strong>Orientação de timing ({escape(city["month_year"])}):</strong> {note_text}'
+            '</div>'
+            '</div>'
+            '</div>'
+            '</div>'
+        )
+
+    return (
+        '<section class="page page-break">'
+        '<header>'
+        '<div>'
+        '<h2>Trânsitos sobre os Mapas Relocados</h2>'
+        f'<p class="meta">{escape(appointment["name"])} · Data global base: {escape(rt_data["global_date_br"])}</p>'
+        '</div>'
+        '<div class="conventions">Curadoria temporal · Swiss Ephemeris</div>'
+        '</header>'
+        f'{"".join(city_blocks)}'
+        '</section>'
+    )
+
+
 def render_astrocartography_pdf(
     chart,
     appointment,
@@ -304,6 +420,7 @@ def render_astrocartography_pdf(
     ephemeris_path,
     *,
     client_share_url=None,
+    relocated_transits=None,
 ):
     """Monta a prévia HTML (A4 landscape) e renderiza o documento WeasyPrint offline."""
     if chart.get('uncertainty') or not chart.get('utc'):
@@ -360,6 +477,21 @@ def render_astrocartography_pdf(
         calculate_relocated_chart(chart, loc, ephemeris_path, astro_data)
         for loc in relocated_locations
     ]
+    effective_relocated_transits = (
+        relocated_transits
+        if relocated_transits is not None
+        else draft_data.get('relocated_transits')
+    )
+    relocated_transits_page = _relocated_transits_page_html(
+        chart,
+        appointment,
+        relocated_locations,
+        curated_by_id,
+        effective_relocated_transits,
+        astro_data,
+        ephemeris_path,
+        {item['location']['id']: item for item in relocated_charts},
+    )
 
     method_info = METHOD_DESCRIPTIONS[method]
     template = (Path(__file__).parent / 'templates' / 'astrocartography_pdf.html').read_text(encoding='utf-8')
@@ -383,6 +515,7 @@ def render_astrocartography_pdf(
         'CURATION_PAGE': curation_page,
         'REGIONAL_PAGES': regional_pages,
         'RELOCATED_PAGES': _relocated_pages_html(relocated_charts, appointment['name'], curated_by_id),
+        'RELOCATED_TRANSITS_PAGE': relocated_transits_page,
     }
     html = re.sub(r'%%([A-Z_]+)%%', lambda match: values[match.group(1)], template)
     colophon = report_colophon_html(compact=True)

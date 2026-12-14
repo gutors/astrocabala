@@ -766,5 +766,125 @@ class RelocatedTransitsS3ClientTests(unittest.TestCase):
         )
 
 
+class RelocatedTransitsS4PdfTests(unittest.TestCase):
+    """Testes S4: bloco opcional de Trânsitos sobre os Mapas Relocados no PDF."""
+
+    @unittest.skipUnless(EPHE_DIR.exists() and CATALOG_PATH.exists() and MAPS_DIR.exists(), 'Dados locais indisponíveis')
+    def test_s4_pdf_includes_section_only_when_city_enabled_and_filters_excluded(self):
+        from portal.astrocartography_pdf import render_astrocartography_pdf
+        from portal.locations import get_location, search
+
+        fln = search(CATALOG_PATH, 'Florianópolis', limit=5)
+        lis = search(CATALOG_PATH, 'Lisboa', limit=5)
+        city_a = fln[0]['id']
+        city_b = lis[0]['id']
+        chart = _sample_chart()
+        appointment = {
+            'name': 'Camila Duarte',
+            'birth_label': '19/08/1990, 06h15',
+            'location_label': 'Curitiba, PR, Brasil',
+        }
+
+        base_draft = {
+            'method': 'in_mundo',
+            'region': 'south_america',
+            'regions': [],
+            'bodies': ['sun', 'moon', 'venus', 'jupiter', 'saturn'],
+            'radius_km': 150,
+            'country': '',
+            'relocated_location_ids': [city_a, city_b],
+            'curated_cities': [
+                {'location_id': city_a, 'goal': 'lar', 'horizon': 'moradia', 'note': 'Lar A'},
+                {'location_id': city_b, 'goal': 'carreira', 'horizon': 'temporada', 'note': 'Carreira B'},
+            ],
+            'notes': '',
+        }
+
+        # S4-18: Sem relocated_transits -> HTML sem bloco extra
+        html_none, doc_none = render_astrocartography_pdf(
+            chart,
+            appointment,
+            base_draft,
+            MAPS_DIR,
+            CATALOG_PATH,
+            EPHE_DIR,
+        )
+        self.assertNotIn('Trânsitos sobre os Mapas Relocados', html_none)
+
+        # S4-18: Com relocated_transits mas todas include_in_client=False -> sem bloco extra
+        draft_all_hidden = {
+            **base_draft,
+            'relocated_transits': {
+                'global_date': '2026-06-15',
+                'include_fast': True,
+                'cities': {
+                    city_a: {'include_in_client': False, 'timing_note': 'Oculto A'},
+                    city_b: {'include_in_client': False, 'timing_note': 'Oculto B'},
+                },
+            },
+        }
+        html_hidden, doc_hidden = render_astrocartography_pdf(
+            chart,
+            appointment,
+            draft_all_hidden,
+            MAPS_DIR,
+            CATALOG_PATH,
+            EPHE_DIR,
+        )
+        self.assertNotIn('Trânsitos sobre os Mapas Relocados', html_hidden)
+        self.assertEqual(len(doc_hidden.pages), len(doc_none.pages))
+
+        # S4-17: Com city_a habilitada e um trânsito excluído
+        loc_a = get_location(CATALOG_PATH, city_a)
+        probe = evaluate_city_relocated_transits(
+            chart,
+            loc_a,
+            '2026-06-15',
+            EPHE_DIR,
+            include_fast=True,
+            curated_city={'goal': 'lar', 'horizon': 'moradia'},
+        )
+        excluded_hit = probe['angle_hits'][0] if probe['angle_hits'] else None
+
+        draft_enabled = {
+            **base_draft,
+            'relocated_transits': {
+                'global_date': '2026-06-15',
+                'include_fast': True,
+                'cities': {
+                    city_a: {
+                        'use_custom_date': False,
+                        'custom_date': '2026-06-15',
+                        'include_in_client': True,
+                        'excluded_transit_ids': [excluded_hit['id']] if excluded_hit else [],
+                        'timing_note': 'Nota PDF exclusiva de Florianópolis.',
+                    },
+                    city_b: {
+                        'use_custom_date': False,
+                        'custom_date': '2026-06-15',
+                        'include_in_client': False,
+                        'excluded_transit_ids': [],
+                        'timing_note': 'Nota PDF oculta de Lisboa.',
+                    },
+                },
+            },
+        }
+        html_on, doc_on = render_astrocartography_pdf(
+            chart,
+            appointment,
+            draft_enabled,
+            MAPS_DIR,
+            CATALOG_PATH,
+            EPHE_DIR,
+        )
+        self.assertIn('Trânsitos sobre os Mapas Relocados', html_on)
+        self.assertIn('class="biwheel-svg"', html_on)
+        self.assertIn('Nota PDF exclusiva de Florianópolis.', html_on)
+        self.assertNotIn('Nota PDF oculta de Lisboa.', html_on)
+        self.assertGreater(len(doc_on.pages), len(doc_none.pages))
+        if excluded_hit:
+            self.assertNotIn(excluded_hit['client_summary'], html_on)
+
+
 if __name__ == '__main__':
     unittest.main()
