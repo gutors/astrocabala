@@ -92,7 +92,9 @@ from portal.pdf import (
     render_revision,
 )
 from portal.relocated_transits import (
+    evaluate_city_relocated_transits,
     evaluate_relocated_transits,
+    format_month_year,
     has_client_visible_transits,
     normalize_relocated_transits,
     parse_transit_date,
@@ -2386,6 +2388,28 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             bodies=list(ALL_BODIES),
         )
         curated_cards = _build_curated_cards(curated_entries, relocated_locations, astro_data)
+        curated_by_id = {entry['location_id']: entry for entry in curated_entries}
+        client_transits_by_id = {}
+        has_client_transits = has_client_visible_transits(
+            draft_data,
+            relocated_ids=[loc['id'] for loc in relocated_locations],
+        )
+        if has_client_transits and relocated_locations:
+            rt_client = evaluate_relocated_transits(
+                chart,
+                relocated_locations,
+                root / 'ephe',
+                curated_by_id=curated_by_id,
+                transit_state=draft_data.get('relocated_transits'),
+                astro_data=astro_data,
+                include_svg=False,
+                only_client_visible=True,
+            )
+            client_transits_by_id = {
+                city['location_id']: city
+                for city in rt_client['cities']
+            }
+            has_client_transits = bool(client_transits_by_id)
         birth_loc = chart.get('birth', {}).get('location')
         interactive_map_data = _build_interactive_map_data(
             astro_data,
@@ -2406,6 +2430,8 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             birth_label=appointment['birth_label'],
             location_label=appointment['location_label'],
             curated_cards=curated_cards,
+            client_transits_by_id=client_transits_by_id,
+            has_client_transits=has_client_transits,
             general_notes=draft_data.get('notes', ''),
             goals=GOALS,
             horizons=HORIZONS,
@@ -2417,6 +2443,119 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             regions=REGIONS,
             interactive_map_data=interactive_map_data,
         )
+
+    @app.get('/cliente/astrocartografia/<token>/transitos')
+    def client_astrocartography_transits(token):
+        _, draft, chart, appointment = _load_client_share(token)
+        draft_data = draft['data']
+        relocated_ids = list(dict.fromkeys(draft_data.get('relocated_location_ids') or []))
+        if not has_client_visible_transits(draft_data, relocated_ids=relocated_ids):
+            abort(404)
+
+        method = draft_data.get('method', 'in_mundo')
+        curated_entries = normalize_curated_cities(
+            draft_data.get('curated_cities'),
+            relocated_ids=relocated_ids,
+        )
+        curated_by_id = {entry['location_id']: entry for entry in curated_entries}
+        relocated_locations = resolve_relocated_locations(
+            root / 'catalog.sqlite',
+            [entry['location_id'] for entry in curated_entries],
+        )
+        astro_data = calculate_astrocartography(
+            chart,
+            root / 'ephe',
+            method=method,
+            bodies=list(ALL_BODIES),
+        )
+        rt_client = evaluate_relocated_transits(
+            chart,
+            relocated_locations,
+            root / 'ephe',
+            curated_by_id=curated_by_id,
+            transit_state=draft_data.get('relocated_transits'),
+            astro_data=astro_data,
+            include_svg=False,
+            only_client_visible=True,
+        )
+        visible_cities = rt_client['cities']
+        if not visible_cities:
+            abort(404)
+
+        for city in visible_cities:
+            base_dt = parse_transit_date(city['iso_date'], default_today=False)
+            presets = []
+            for days_offset in (90, 180, 365):
+                iso_p = (base_dt + timedelta(days=days_offset)).isoformat()
+                presets.append({'iso': iso_p, 'label': format_month_year(iso_p)})
+            city['sim_presets'] = presets
+
+        client_bootstrap = {
+            'api_url': f'/api/cliente/astrocartografia/{token}/transitos',
+            'cities': visible_cities,
+        }
+        return render_template(
+            'astrocartography_client_transits.html',
+            client_name=appointment['name'],
+            client_token=token,
+            birth_label=appointment['birth_label'],
+            location_label=appointment['location_label'],
+            cities=visible_cities,
+            client_bootstrap=client_bootstrap,
+        )
+
+    @app.get('/api/cliente/astrocartografia/<token>/transitos')
+    def api_client_astrocartography_transits(token):
+        _, draft, chart, _ = _load_client_share(token)
+        draft_data = draft['data']
+        relocated_ids = list(dict.fromkeys(draft_data.get('relocated_location_ids') or []))
+        location_id = request.args.get('location_id', '').strip()
+        raw_date = request.args.get('date', '').strip()
+
+        if not location_id or location_id not in relocated_ids:
+            return jsonify({'error': 'Cidade não disponível neste compartilhamento.'}), 404
+
+        normalized = normalize_relocated_transits(
+            draft_data.get('relocated_transits'),
+            relocated_ids=relocated_ids,
+        )
+        city_cfg = normalized['cities'].get(location_id)
+        if not city_cfg or not city_cfg.get('include_in_client'):
+            return jsonify({'error': 'Trânsitos não habilitados para esta cidade.'}), 404
+
+        try:
+            sim_date = parse_transit_date(raw_date, default_today=False).isoformat()
+        except ValueError as exc:
+            return jsonify({'error': str(exc)}), 400
+
+        try:
+            method = draft_data.get('method', 'in_mundo')
+            curated_entries = normalize_curated_cities(
+                draft_data.get('curated_cities'),
+                relocated_ids=relocated_ids,
+            )
+            curated_by_id = {entry['location_id']: entry for entry in curated_entries}
+            loc = get_location(root / 'catalog.sqlite', location_id)
+            astro_data = calculate_astrocartography(
+                chart,
+                root / 'ephe',
+                method=method,
+                bodies=list(ALL_BODIES),
+            )
+            evaluated = evaluate_city_relocated_transits(
+                chart,
+                loc,
+                sim_date,
+                root / 'ephe',
+                include_fast=normalized['include_fast'],
+                curated_city=curated_by_id.get(location_id),
+                transit_curation=city_cfg,
+                astro_data=astro_data,
+                include_svg=False,
+            )
+            return jsonify(evaluated)
+        except (ValueError, KeyError, EphemerisError, FileNotFoundError) as exc:
+            return jsonify({'error': str(exc)}), 400
 
     @app.get('/cliente/astrocartografia/<token>/manifest.webmanifest')
     def client_astrocartography_manifest(token):

@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet/leaflet.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='astro_map.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='astro_client.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='relocated_transits.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='pwa_install.css') }}">
 </head>
 <body>
@@ -35,6 +36,11 @@
       </div>
     </div>
     <div class="client-header-actions">
+      {% if has_client_transits %}
+      <a class="client-header-btn" href="/cliente/astrocartografia/{{ client_token }}/transitos">
+        Momento do céu
+      </a>
+      {% endif %}
       <button
         type="button"
         class="client-header-btn is-install"
@@ -95,7 +101,14 @@
             {% endfor %}
           </ul>
           {% endif %}
-          <div class="client-city-footer">
+          {% set rt_city = client_transits_by_id.get(card.location_id) %}
+          {% if rt_city %}
+          <div class="client-compact-timing">
+            <span class="client-compact-timing-date">Céu em {{ rt_city.month_year }}</span>
+            <span class="rt-pill rt-pill-{{ rt_city.verdict.status }}">{{ rt_city.verdict.pill_label }}</span>
+          </div>
+          {% endif %}
+          <div class="client-city-footer" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
             <button
               type="button"
               class="client-focus-btn"
@@ -110,6 +123,15 @@
               </svg>
               Ver no mapa
             </button>
+            {% if rt_city %}
+            <a
+              class="rt-btn rt-btn-primary rt-btn-sm"
+              href="/cliente/astrocartografia/{{ client_token }}/transitos#{{ card.location_id }}"
+              style="flex:1 1 auto"
+            >
+              Ver momento do céu →
+            </a>
+            {% endif %}
           </div>
         </article>
         {% endfor %}

@@ -597,5 +597,174 @@ class RelocatedTransitsS2PersistenceTests(unittest.TestCase):
         self.assertEqual(forbidden_resp.status_code, 404)
 
 
+class RelocatedTransitsS3ClientTests(unittest.TestCase):
+    """Testes S3: visão do cliente, filtragem, subpágina de timing e simulação somente leitura."""
+
+    def setUp(self):
+        self.tmpdir = Path(tempfile.mkdtemp(prefix='relocated_transits_s3_'))
+        if EPHE_DIR.exists():
+            os.symlink(EPHE_DIR, self.tmpdir / 'ephe')
+        if CATALOG_PATH.exists():
+            os.symlink(CATALOG_PATH, self.tmpdir / 'catalog.sqlite')
+        if MAPS_DIR.exists():
+            os.symlink(MAPS_DIR, self.tmpdir / 'maps')
+
+        self.app = create_app(data_dir=self.tmpdir)
+        self.app.config['TESTING'] = True
+        self.store = Storage(self.tmpdir / 'atendimentos.sqlite')
+        self.user_id = self.store.ensure_admin('local@localhost')
+        self.appt_id = self.store.create_appointment(
+            {
+                'name': 'Camila Duarte',
+                'birth_label': '19/08/1990, 06h15',
+                'location_label': 'Curitiba, PR, Brasil',
+            },
+            owner_user_id=self.user_id,
+        )
+        self.chart_id = self.store.save_chart(self.appt_id, _sample_chart())
+
+        from portal.locations import search
+        fln = search(CATALOG_PATH, 'Florianópolis', limit=5) if CATALOG_PATH.exists() else []
+        lis = search(CATALOG_PATH, 'Lisboa', limit=5) if CATALOG_PATH.exists() else []
+        self.city_a = fln[0]['id'] if fln else None
+        self.city_b = lis[0]['id'] if lis else None
+
+    def tearDown(self):
+        shutil.rmtree(self.tmpdir, ignore_errors=True)
+
+    @unittest.skipUnless(EPHE_DIR.exists() and CATALOG_PATH.exists(), 'Dados locais indisponíveis')
+    def test_s3_hidden_when_no_city_enabled_and_404_on_subpage(self):
+        draft_id = self.store.save_astrocartography_draft(
+            self.chart_id,
+            {
+                'method': 'in_mundo',
+                'region': 'south_america',
+                'regions': ['south_america'],
+                'bodies': ['sun', 'moon', 'venus', 'jupiter', 'saturn'],
+                'radius_km': 150,
+                'country': '',
+                'relocated_location_ids': [self.city_a, self.city_b],
+                'curated_cities': [
+                    {'location_id': self.city_a, 'goal': 'lar', 'horizon': 'moradia', 'note': 'Lar A'},
+                    {'location_id': self.city_b, 'goal': 'carreira', 'horizon': 'temporada', 'note': 'Carreira B'},
+                ],
+                'notes': '',
+            },
+        )
+        share = self.store.upsert_astrocartography_share(self.chart_id, draft_id)
+        client = self.app.test_client()
+
+        main_resp = client.get(f'/cliente/astrocartografia/{share["token"]}')
+        self.assertEqual(main_resp.status_code, 200)
+        main_html = main_resp.get_data(as_text=True)
+        self.assertNotIn('Momento do céu', main_html)
+        self.assertNotIn('Ver momento do céu', main_html)
+
+        sub_resp = client.get(f'/cliente/astrocartografia/{share["token"]}/transitos')
+        self.assertEqual(sub_resp.status_code, 404)
+
+    @unittest.skipUnless(EPHE_DIR.exists() and CATALOG_PATH.exists(), 'Dados locais indisponíveis')
+    def test_s3_enabled_city_hook_subpage_filtering_and_readonly_simulation(self):
+        # Descobre um hit real de city_a em 2026-06-15 para testar exclusão
+        from portal.locations import get_location
+        loc_a = get_location(CATALOG_PATH, self.city_a)
+        probe_eval = evaluate_city_relocated_transits(
+            _sample_chart(),
+            loc_a,
+            '2026-06-15',
+            EPHE_DIR,
+            include_fast=True,
+            curated_city={'goal': 'lar', 'horizon': 'moradia'},
+        )
+        excluded_hit = probe_eval['angle_hits'][0] if probe_eval['angle_hits'] else None
+
+        draft_id = self.store.save_astrocartography_draft(
+            self.chart_id,
+            {
+                'method': 'in_mundo',
+                'region': 'south_america',
+                'regions': ['south_america'],
+                'bodies': ['sun', 'moon', 'venus', 'jupiter', 'saturn'],
+                'radius_km': 150,
+                'country': '',
+                'relocated_location_ids': [self.city_a, self.city_b],
+                'curated_cities': [
+                    {'location_id': self.city_a, 'goal': 'lar', 'horizon': 'moradia', 'note': 'Lar A'},
+                    {'location_id': self.city_b, 'goal': 'carreira', 'horizon': 'temporada', 'note': 'Carreira B'},
+                ],
+                'notes': '',
+                'relocated_transits': {
+                    'global_date': '2026-06-15',
+                    'include_fast': True,
+                    'cities': {
+                        self.city_a: {
+                            'use_custom_date': False,
+                            'custom_date': '2026-06-15',
+                            'include_in_client': True,
+                            'excluded_transit_ids': [excluded_hit['id']] if excluded_hit else [],
+                            'timing_note': 'Orientação curada exclusiva de Florianópolis.',
+                        },
+                        self.city_b: {
+                            'use_custom_date': False,
+                            'custom_date': '2026-06-15',
+                            'include_in_client': False,
+                            'excluded_transit_ids': [],
+                            'timing_note': 'Nota oculta de Lisboa.',
+                        },
+                    },
+                },
+            },
+        )
+        share = self.store.upsert_astrocartography_share(self.chart_id, draft_id)
+        token = share['token']
+        client = self.app.test_client()
+
+        # S3-12: Página principal do cliente exibe botão e faixa apenas para city_a
+        main_resp = client.get(f'/cliente/astrocartografia/{token}')
+        self.assertEqual(main_resp.status_code, 200)
+        main_html = main_resp.get_data(as_text=True)
+        self.assertIn('Momento do céu', main_html)
+        self.assertIn(f'/cliente/astrocartografia/{token}/transitos#{self.city_a}', main_html)
+        self.assertNotIn(f'/cliente/astrocartografia/{token}/transitos#{self.city_b}', main_html)
+
+        # S3-14: Subpágina do cliente exibe apenas city_a, nota curada e controles de simulação
+        sub_resp = client.get(f'/cliente/astrocartografia/{token}/transitos')
+        self.assertEqual(sub_resp.status_code, 200)
+        sub_html = sub_resp.get_data(as_text=True)
+        self.assertIn('Orientação curada exclusiva de Florianópolis.', sub_html)
+        self.assertNotIn('Nota oculta de Lisboa.', sub_html)
+        self.assertIn('Simular outra época neste destino', sub_html)
+        self.assertIn('Voltar à data da consulta', sub_html)
+        if excluded_hit:
+            # Verifica que o hit excluído não entrou na lista renderizada
+            self.assertNotIn(excluded_hit['client_summary'], sub_html)
+
+        # S3-15: Simulação somente leitura não altera astrocartography_drafts
+        before_draft = self.store.latest_astrocartography_draft(self.chart_id)
+        sim_resp = client.get(
+            f'/api/cliente/astrocartografia/{token}/transitos?location_id={self.city_a}&date=2027-06-15'
+        )
+        self.assertEqual(sim_resp.status_code, 200)
+        sim_json = sim_resp.get_json()
+        self.assertEqual(sim_json['iso_date'], '2027-06-15')
+        after_draft = self.store.latest_astrocartography_draft(self.chart_id)
+        self.assertEqual(after_draft['id'], before_draft['id'])
+        self.assertEqual(after_draft['data'], before_draft['data'])
+
+        # S3-16: Erros esperados (token inválido -> 404, cidade não habilitada -> 404, data inválida -> 400)
+        self.assertEqual(
+            client.get(f'/api/cliente/astrocartografia/token-invalido/transitos?location_id={self.city_a}&date=2027-06-15').status_code,
+            404,
+        )
+        self.assertEqual(
+            client.get(f'/api/cliente/astrocartografia/{token}/transitos?location_id={self.city_b}&date=2027-06-15').status_code,
+            404,
+        )
+        self.assertEqual(
+            client.get(f'/api/cliente/astrocartografia/{token}/transitos?location_id={self.city_a}&date=invalid').status_code,
+            400,
+        )
+
+
 if __name__ == '__main__':
     unittest.main()
