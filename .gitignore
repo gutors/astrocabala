@@ -4,3 +4,12 @@ __pycache__/
 .DS_Store
 data/
 .env
+
+# Impeccable local state & engine binary
+.impeccable/hook.cache.json
+.impeccable/config.local.json
+.impeccable/live/
+.agent/skills/impeccable/scripts/bin/
+.agents/skills/impeccable/scripts/bin/
+.cursor/skills/impeccable/scripts/bin/
+.gemini/skills/impeccable/scripts/bin/

@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "design-system-font",
+        "value": "astroglyphs 2k",
+        "createdAt": "2026-12-11T15:54:58.091Z",
+        "reason": "embedded astrological glyph font from ephemvis.wheel.font_face_css() already used in edit.html and PDF wheel"
+      }
+    ]
+  }
+}

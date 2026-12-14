@@ -1,0 +1,39 @@
+{
+  "version": 2,
+  "skills": {
+    "tlc-spec-driven": {
+      "name": "tlc-spec-driven",
+      "source": "local",
+      "contentHash": "69bd7c97cb6d39b3f55cfb2e3a3ef92c3c3f4ab07dace11addbf81af0553d53c",
+      "installedAt": "2026-12-12T17:06:46.595Z",
+      "updatedAt": "2026-12-12T17:06:46.660Z",
+      "agents": [
+        "cursor",
+        "github-copilot",
+        "cline",
+        "gemini",
+        "codex",
+        "antigravity"
+      ],
+      "method": "copy",
+      "global": false
+    },
+    "tlc-spec-lean": {
+      "name": "tlc-spec-lean",
+      "source": "local",
+      "contentHash": "af3fac3f1741d891dcd0f68f490d9610ff683024ce879a49598c983ba0b17b07",
+      "installedAt": "2026-12-12T17:06:46.601Z",
+      "updatedAt": "2026-12-12T17:06:46.664Z",
+      "agents": [
+        "cursor",
+        "github-copilot",
+        "cline",
+        "gemini",
+        "codex",
+        "antigravity"
+      ],
+      "method": "copy",
+      "global": false
+    }
+  }
+}

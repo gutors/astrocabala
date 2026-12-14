@@ -1,0 +1,220 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-09T18:05:00-03:00",
+  "title": "Design System: AstroCabala",
+  "extensions": {
+    "colorMeta": {
+      "gabinete-green": {
+        "role": "primary",
+        "displayName": "Verde Gabinete",
+        "canonical": "#183e33",
+        "tonalRamp": ["#0c1f1a", "#122e26", "#183e33", "#245c4a", "#5f8f7e", "#a8cbbd", "#dde7e2", "#f4f7f5"]
+      },
+      "sage-deep": {
+        "role": "primary",
+        "displayName": "Verde Sálvia Profundo",
+        "canonical": "#245c4a",
+        "tonalRamp": ["#122e25", "#1d4c3d", "#245c4a", "#3d7764", "#5f8f7e", "#b8d5c7", "#e6f0ec", "#f6faf8"]
+      },
+      "seal-gold": {
+        "role": "secondary",
+        "displayName": "Ouro Selo",
+        "canonical": "#c69a45",
+        "tonalRamp": ["#4d3709", "#774e0d", "#b5842a", "#c69a45", "#e0ba68", "#e8cf90", "#fbf4e4", "#fff6df"]
+      },
+      "seal-gold-light": {
+        "role": "secondary",
+        "displayName": "Ouro Selo Claro",
+        "canonical": "#e0ba68"
+      },
+      "focus-amber": {
+        "role": "tertiary",
+        "displayName": "Âmbar Foco",
+        "canonical": "#b77b18",
+        "tonalRamp": ["#3d2905", "#5c430d", "#7d510a", "#b77b18", "#d4a644", "#e5cc97", "#fff6d9", "#fffbef"]
+      },
+      "ink": { "role": "neutral", "displayName": "Tinta", "canonical": "#172e2b" },
+      "muted": { "role": "neutral", "displayName": "Musgo Apagado", "canonical": "#506a64" },
+      "muted-print": { "role": "neutral", "displayName": "Musgo de Impressão", "canonical": "#465e58" },
+      "line": { "role": "neutral", "displayName": "Filete", "canonical": "#c7d5cf" },
+      "line-subtle": { "role": "neutral", "displayName": "Filete Sutil", "canonical": "#dde7e2" },
+      "field-stroke": { "role": "neutral", "displayName": "Contorno de Campo", "canonical": "#9bafa6" },
+      "paper": { "role": "neutral", "displayName": "Papel", "canonical": "#ffffff" },
+      "mist": {
+        "role": "neutral",
+        "displayName": "Névoa",
+        "canonical": "#edf3ef",
+        "tonalRamp": ["#172e2b", "#465e58", "#506a64", "#9bafa6", "#c7d5cf", "#e4ece7", "#edf3ef", "#f7faf8"]
+      },
+      "tinted-paper": { "role": "neutral", "displayName": "Papel Tingido", "canonical": "#f7faf8" },
+      "sage-wash": { "role": "neutral", "displayName": "Sálvia Lavada", "canonical": "#e4ece7" },
+      "hover-wash": { "role": "neutral", "displayName": "Lavado de Hover", "canonical": "#e6f0ec" },
+      "on-dark": { "role": "neutral", "displayName": "Sobre Escuro", "canonical": "#f4f7f5" },
+      "error": { "role": "semantic", "displayName": "Erro", "canonical": "#a42f28" },
+      "error-wash": { "role": "semantic", "displayName": "Erro Lavado", "canonical": "#fdf1ef" },
+      "warning-wash": { "role": "semantic", "displayName": "Aviso Lavado", "canonical": "#fdf8eb" },
+      "success": { "role": "semantic", "displayName": "Sucesso", "canonical": "#1b6644" },
+      "success-wash": { "role": "semantic", "displayName": "Sucesso Lavado", "canonical": "#ebf6f0" },
+      "element-fire": {
+        "role": "tertiary",
+        "displayName": "Fogo",
+        "canonical": "#ae352d",
+        "tonalRamp": ["#5a1a16", "#8f251e", "#ae352d", "#c95a50", "#e38c83", "#f2b0a8", "#fbe4e1", "#fdf1ef"]
+      },
+      "element-earth": {
+        "role": "tertiary",
+        "displayName": "Terra",
+        "canonical": "#1b6644",
+        "tonalRamp": ["#0b2f1f", "#164f35", "#1b6644", "#3a8461", "#79b394", "#c2e3cc", "#e3f1ea", "#ebf6f0"]
+      },
+      "element-air": {
+        "role": "tertiary",
+        "displayName": "Ar",
+        "canonical": "#725204",
+        "tonalRamp": ["#382802", "#574003", "#725204", "#977010", "#c9a43a", "#f9de80", "#fcefc4", "#fef8e3"]
+      },
+      "element-water": {
+        "role": "tertiary",
+        "displayName": "Água",
+        "canonical": "#205c96",
+        "tonalRamp": ["#0e2b47", "#174674", "#205c96", "#3f7cb5", "#7aa9d4", "#c2ddf4", "#e3effa", "#edf4fb"]
+      }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "H1 de página; 2rem abaixo de 700px." },
+      "headline": { "displayName": "Headline", "purpose": "H2 de seções e painéis." },
+      "title": { "displayName": "Title", "purpose": "H3 de inspetores e cards de ferramenta." },
+      "brand": { "displayName": "Brand", "purpose": "Wordmark AstroCabala no cabeçalho e drawer." },
+      "body": { "displayName": "Body", "purpose": "Texto corrido; parágrafos até 72ch." },
+      "label": { "displayName": "Label", "purpose": "Rótulos de campo, chips e botões compactos." },
+      "overline": { "displayName": "Overline", "purpose": "Cabeçalhos de tabela e rótulos de ficha mobile, em maiúsculas." }
+    },
+    "shadows": [
+      { "name": "hairline-lift", "value": "0 1px 3px rgba(23, 46, 43, 0.14)", "purpose": "Segmento selecionado; botão de login em repouso." },
+      { "name": "dropdown", "value": "0 10px 26px rgba(23, 46, 43, 0.14)", "purpose": "Resultados de busca e autocomplete." },
+      { "name": "drawer", "value": "-12px 0 36px rgba(10, 24, 19, 0.35)", "purpose": "Drawer mobile lateral." },
+      { "name": "modal", "value": "0 24px 64px rgba(10, 28, 22, 0.32)", "purpose": "Diálogos e modal da Mandala." },
+      { "name": "sheet", "value": "0 -14px 40px rgba(10, 26, 22, 0.28)", "purpose": "Bottom sheet de instalação PWA." }
+    ],
+    "motion": [
+      { "name": "state-fast", "value": "140ms ease", "purpose": "Background/cor de segmentados, micro-pills e chips." },
+      { "name": "state-standard", "value": "180ms ease-out", "purpose": "Hover de botões e provedores de login." },
+      { "name": "sheet-in", "value": "220ms cubic-bezier(0.22, 1, 0.36, 1)", "purpose": "Entrada de sheets e painéis deslizantes; desligado com prefers-reduced-motion." }
+    ],
+    "breakpoints": [
+      { "name": "xs", "value": "360px" },
+      { "name": "sm", "value": "700px" },
+      { "name": "md", "value": "820px" },
+      { "name": "lg", "value": "960px" },
+      { "name": "container", "value": "1100px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Ação principal em sálvia profundo; hover escurece para verde gabinete.",
+      "html": "<button class=\"ds-btn-primary\">Gerar relatório</button>",
+      "css": ".ds-btn-primary { display: inline-block; background: var(--accent, #245c4a); color: #ffffff; border: 0; border-radius: 5px; padding: 11px 18px; font: 600 16px/1.2 system-ui, sans-serif; cursor: pointer; transition: background-color .18s ease-out; } .ds-btn-primary:hover { background: #183e33; } .ds-btn-primary:focus-visible { outline: 3px solid #b77b18; outline-offset: 2px; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Ação secundária em sálvia lavada.",
+      "html": "<button class=\"ds-btn-secondary\">Cancelar</button>",
+      "css": ".ds-btn-secondary { display: inline-block; background: #e4ece7; color: var(--ink, #172e2b); border: 0; border-radius: 5px; padding: 11px 18px; font: 600 16px/1.2 system-ui, sans-serif; cursor: pointer; transition: background-color .18s ease-out; } .ds-btn-secondary:hover { background: #dde7e2; } .ds-btn-secondary:focus-visible { outline: 3px solid #b77b18; outline-offset: 2px; }"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Campo com rótulo 600 13.5px, contorno de campo e anel âmbar no foco.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-field-label\">Nome completo</span><input class=\"ds-input\" type=\"text\" placeholder=\"Ex.: Maria da Silva\"></label>",
+      "css": ".ds-field { display: flex; flex-direction: column; gap: 5px; font-family: system-ui, sans-serif; } .ds-field-label { font-size: 13.5px; font-weight: 600; color: var(--ink, #172e2b); } .ds-input { font: 15px/1.4 system-ui, sans-serif; min-height: 44px; padding: 9px 11px; border: 1px solid #9bafa6; border-radius: 6px; background: #ffffff; color: var(--ink, #172e2b); } .ds-input:focus-visible { outline: 3px solid #b77b18; outline-offset: 2px; }"
+    },
+    {
+      "name": "Segmented Control",
+      "kind": "custom",
+      "description": "Escolha binária (ex.: gênero) com trilho tingido e opção ativa em sálvia.",
+      "html": "<div class=\"ds-segmented\" role=\"radiogroup\"><button class=\"ds-seg is-active\" role=\"radio\" aria-checked=\"true\">Feminino</button><button class=\"ds-seg\" role=\"radio\" aria-checked=\"false\">Masculino</button></div>",
+      "css": ".ds-segmented { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; padding: 3px; border: 1px solid #9bafa6; border-radius: 8px; background: #f6faf8; min-width: 240px; } .ds-seg { border: 0; background: transparent; min-height: 34px; padding: 0 12px; border-radius: 6px; font: 600 14px/1.2 system-ui, sans-serif; color: var(--muted, #506a64); cursor: pointer; transition: background 140ms ease, color 140ms ease; } .ds-seg:hover { color: var(--ink, #172e2b); } .ds-seg.is-active { background: var(--accent, #245c4a); color: #ffffff; box-shadow: 0 1px 3px rgba(23, 46, 43, 0.18); } .ds-seg:focus-visible { outline: 3px solid #b77b18; outline-offset: 1px; }"
+    },
+    {
+      "name": "Filter Chips",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Chips de filtro/camada; ativo preenche em sálvia profundo.",
+      "html": "<div class=\"ds-chips\"><button class=\"ds-chip is-active\">Todos</button><button class=\"ds-chip\"><span class=\"ds-chip-dot\" style=\"background:#ae352d\"></span>Marte</button><button class=\"ds-chip\"><span class=\"ds-chip-dot\" style=\"background:#205c96\"></span>Netuno</button></div>",
+      "css": ".ds-chips { display: flex; flex-wrap: wrap; gap: 7px; } .ds-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; border: 1px solid #b5c6be; background: #f8fbf9; color: var(--ink, #172e2b); font: 500 13.5px/1.2 system-ui, sans-serif; cursor: pointer; } .ds-chip:hover { border-color: var(--accent, #245c4a); background: #eef6f1; } .ds-chip.is-active { background: var(--accent, #245c4a); border-color: var(--accent, #245c4a); color: #ffffff; font-weight: 600; } .ds-chip:focus-visible { outline: 3px solid #b77b18; outline-offset: 2px; } .ds-chip-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }"
+    },
+    {
+      "name": "Aspect Pills",
+      "kind": "chip",
+      "refersTo": "tag",
+      "description": "Pills semânticos de trânsito: tenso, harmônico, portal, natal.",
+      "html": "<div class=\"ds-pills\"><span class=\"ds-pill ds-pill-tense\">Quadratura</span><span class=\"ds-pill ds-pill-harmonic\">Trígono</span><span class=\"ds-pill ds-pill-portal\">Portal</span><span class=\"ds-pill ds-pill-natal\">Natal</span></div>",
+      "css": ".ds-pills { display: flex; flex-wrap: wrap; gap: 6px; } .ds-pill { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; font: 600 12px/1.25 system-ui, sans-serif; white-space: nowrap; } .ds-pill-tense { background: #fdf1ef; color: #a8322a; border: 1px solid #ebc8c3; } .ds-pill-harmonic { background: #ebf6f0; color: #1b6644; border: 1px solid #bfe0cf; } .ds-pill-portal { background: #edf4fb; color: #205c96; border: 1px solid #c2d9ee; } .ds-pill-natal { background: #fbf4e4; color: #7d510a; border: 1px solid #e5cc97; }"
+    },
+    {
+      "name": "Panel",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "Painel de página: papel sobre névoa, filete de 1px, sem sombra.",
+      "html": "<section class=\"ds-panel\"><h2 class=\"ds-panel-title\">Dados de nascimento</h2><p class=\"ds-panel-lead\">Confira local, data e hora antes de gerar o mapa.</p></section>",
+      "css": ".ds-panel { background: #ffffff; border: 1px solid var(--line, #c7d5cf); border-radius: 10px; padding: 24px; max-width: 420px; } .ds-panel-title { font: 400 1.55rem/1.14 Georgia, serif; color: var(--ink, #172e2b); margin: 0 0 8px; } .ds-panel-lead { font: 16px/1.5 system-ui, sans-serif; color: var(--muted, #506a64); margin: 0; }"
+    },
+    {
+      "name": "Site Header",
+      "kind": "nav",
+      "refersTo": "site-header",
+      "description": "Cabeçalho verde gabinete com filete dourado, wordmark Georgia e ações on-dark.",
+      "html": "<header class=\"ds-header\"><a class=\"ds-header-brand\" href=\"#\"><svg width=\"28\" height=\"28\" viewBox=\"0 0 64 64\" aria-hidden=\"true\"><path d=\"M 7.5 49 L 21 14 L 34.5 49\" fill=\"none\" stroke=\"#f4f7f5\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><line x1=\"12.5\" y1=\"36.5\" x2=\"29.5\" y2=\"36.5\" stroke=\"#f4f7f5\" stroke-width=\"1.6\"/><circle cx=\"21\" cy=\"14\" r=\"2.4\" fill=\"#e0ba68\"/><path d=\"M 56.5 18 A 19 19 0 1 0 56.5 46 A 14.8 14.8 0 1 1 56.5 18 Z\" fill=\"#f4f7f5\" fill-opacity=\"0.16\" stroke=\"#f4f7f5\" stroke-width=\"2\"/><polygon points=\"50,23.5 56.8,35.8 43.2,35.8\" fill=\"none\" stroke=\"#e0ba68\" stroke-width=\"1.45\"/><polygon points=\"50,40.5 56.8,28.2 43.2,28.2\" fill=\"none\" stroke=\"#e0ba68\" stroke-width=\"1.45\"/></svg><span>AstroCabala</span></a><nav class=\"ds-header-actions\"><a class=\"ds-header-link\" href=\"#\">Mandala</a><a class=\"ds-header-action\" href=\"#\">Astrocartografia</a></nav></header>",
+      "css": ".ds-header { background: #183e33; color: #ffffff; border-bottom: 2px solid #c69a45; padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; gap: 16px; } .ds-header-brand { color: #ffffff; text-decoration: none; font: 22px/1 Georgia, serif; letter-spacing: 0.06em; display: inline-flex; align-items: center; gap: 11px; } .ds-header-actions { display: flex; gap: 12px; align-items: center; } .ds-header-action, .ds-header-link { color: #ffffff; text-decoration: none; font: 600 14px/1.2 system-ui, sans-serif; padding: 8px 14px; border-radius: 5px; border: 1px solid rgba(255, 255, 255, 0.28); background: rgba(255, 255, 255, 0.08); } .ds-header-link { border-color: transparent; background: transparent; padding: 8px 10px; } .ds-header-action:hover { background: rgba(255, 255, 255, 0.18); } .ds-header-link:hover { background: rgba(255, 255, 255, 0.12); } .ds-header-brand:focus-visible, .ds-header-action:focus-visible, .ds-header-link:focus-visible { outline: 3px solid #b77b18; outline-offset: 2px; }"
+    },
+    {
+      "name": "Admin Nav",
+      "kind": "nav",
+      "description": "Navegação administrativa em pills retangulares; página atual em sálvia profundo.",
+      "html": "<nav class=\"ds-admin-nav\"><a href=\"#\" aria-current=\"page\">Atendimentos</a><a href=\"#\">Usuários</a></nav>",
+      "css": ".ds-admin-nav { display: flex; flex-wrap: wrap; gap: 8px; } .ds-admin-nav a { padding: 8px 14px; border-radius: 5px; text-decoration: none; color: var(--ink, #172e2b); background: #e4ece7; font: 600 15px/1.2 system-ui, sans-serif; } .ds-admin-nav a:hover { background: #dde7e2; } .ds-admin-nav a[aria-current=\"page\"] { background: var(--accent, #245c4a); color: #ffffff; } .ds-admin-nav a:focus-visible { outline: 3px solid #b77b18; outline-offset: 2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "O Gabinete do Astrólogo",
+    "overview": "O AstroCabala é a mesa de trabalho de um astrólogo cabalístico: papel claro, instrumentos precisos e um único selo dourado que assina o trabalho. A interface não encena misticismo; ela organiza dados de nascimento, mapas, trânsitos e relatórios com a sobriedade de um gabinete bem cuidado. O mistério fica no conteúdo — glifos, rodas zodiacais, linhas planetárias — e o chrome ao redor recua.\n\nO humor é sóbrio, confiável, contemplativo e artesanal. A densidade é de ferramenta (Operate): formulários compactos, tabelas legíveis, painéis com bordas finas sobre um fundo verde-névoa. A personalidade aparece em detalhes precisos: o cabeçalho verde-gabinete com filete dourado, títulos em Georgia, o anel de foco âmbar, os glifos coloridos pelos quatro elementos.\n\nA mesma identidade atravessa a web e os PDFs (WeasyPrint): faixa institucional verde-profunda com filete ouro no topo, cabeçalhos de página em versalete Georgia e um colofão autoral ao final. Um relatório impresso e a tela do portal devem parecer saídos do mesmo gabinete.",
+    "keyCharacteristics": [
+      "Fundo verde-névoa (`mist`) com painéis brancos de borda fina; profundidade por tom e filete, não por sombra.",
+      "Serifa Georgia para títulos e marca; system-ui para tudo que é operacional.",
+      "Um único verde de ação (`sage-deep`) e um ouro reservado para assinatura e foco.",
+      "Cor semântica forte só onde carrega significado astrológico (elementos, aspectos tensos/harmônicos).",
+      "Mobile-first de verdade: tabelas viram fichas, ações do cabeçalho viram drawer."
+    ],
+    "rules": [
+      { "name": "The One Seal Rule", "body": "O ouro é filete e assinatura, nunca preenchimento. Se o ouro ocupa mais que uma linha de 2px ou um contorno, está errado.", "section": "colors" },
+      { "name": "The Elements Belong to the Sky Rule", "body": "Vermelho, verde-terra, ocre e azul elementares só aparecem para significar algo astrológico. Estados de interface usam seus próprios washes (erro, aviso, sucesso), mesmo quando o matiz coincide.", "section": "colors" },
+      { "name": "The Serif Speaks, Sans Works Rule", "body": "Georgia só para títulos, marca e nomes autorais. Qualquer coisa clicável, editável ou tabular é system-ui.", "section": "typography" },
+      { "name": "The Tabular Numbers Rule", "body": "Datas, horas, coordenadas, graus e UTC usam `font-variant-numeric: tabular-nums`.", "section": "typography" },
+      { "name": "The Table-to-Card Rule", "body": "Abaixo de 700px, `table.data` vira lista de fichas: `thead` some, cada `td` mostra seu `data-label` em overline. Nunca scroll horizontal em tabela no celular.", "section": "layout" },
+      { "name": "The Flat-At-Rest Rule", "body": "Painéis, cards e tabelas não têm sombra. Se algo não flutua sobre outro conteúdo, sua separação é borda e tom.", "section": "elevation" }
+    ],
+    "dos": [
+      "**Do** usar `gabinete-green` apenas para superfícies de marca grandes (cabeçalho, drawer, faixa do PDF) e `sage-deep` para toda ação.",
+      "**Do** acompanhar toda superfície verde gabinete com o filete dourado de 2px.",
+      "**Do** usar o anel âmbar (`3px solid`, offset 2px) em todo elemento focável.",
+      "**Do** manter números de data/hora/grau em `tabular-nums`.",
+      "**Do** converter tabelas em fichas e o menu em drawer abaixo de 700px; testar em 390×844.",
+      "**Do** tingir sombras de verde e reservá-las a dropdowns, drawers e modais.",
+      "**Do** honrar `prefers-reduced-motion` em animações de entrada (sheets, diálogos)."
+    ],
+    "donts": [
+      "**Don't** preencher áreas com ouro nem usar ouro como cor de botão.",
+      "**Don't** usar as cores elementares para estados de interface ou decoração.",
+      "**Don't** colocar sombra em painéis, cards ou tabelas em repouso.",
+      "**Don't** usar Georgia em botões, campos, tabelas ou rótulos.",
+      "**Don't** usar preto puro (`#000`) para texto ou sombras.",
+      "**Don't** introduzir um segundo verde de ação ou uma segunda cor de foco."
+    ]
+  }
+}
