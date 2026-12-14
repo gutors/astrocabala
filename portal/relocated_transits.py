@@ -170,7 +170,7 @@ ASPECTS = (
         'nature': 'portal',
         'orb_outer': 3.5,
         'orb_fast': 2.5,
-        'priority': 40,
+        'priority': 50,
     },
     {
         'id': 'sextile',

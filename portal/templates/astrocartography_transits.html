@@ -3,11 +3,16 @@
 {% block header_actions %}
 <nav class="header-actions" aria-label="Navegação da subpágina de trânsitos">
   <a href="/mapas/{{ chart_id }}/astrocartografia">← Voltar à Astrocartografia</a>
-  {% if draft_id %}
-  <a class="header-link" href="/astrocartografia/{{ draft_id }}/previa" target="_blank" rel="noopener">
+  <a
+    class="header-link"
+    id="studio-pdf-preview-link"
+    href="{% if draft_id %}/astrocartografia/{{ draft_id }}/previa{% else %}#{% endif %}"
+    target="_blank"
+    rel="noopener"
+    {% if not draft_id %}hidden{% endif %}
+  >
     Prévia do PDF
   </a>
-  {% endif %}
 </nav>
 {% endblock %}
 

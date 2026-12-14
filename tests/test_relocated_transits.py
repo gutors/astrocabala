@@ -140,6 +140,27 @@ class RelocatedTransitsEngineTests(unittest.TestCase):
         self.assertEqual(len(saturn_horizon), 1)
         self.assertEqual(saturn_horizon[0]['aspect_id'], 'conjunction')
         self.assertEqual(saturn_horizon[0]['angle_key'], 'DSC')
+
+        # Mesmo quando goal_angle == 'ASC' (vitalidade), conjunção ao DSC deve vencer oposição ao ASC
+        result_goal_asc = evaluate_city_relocated_transits(
+            chart,
+            loc,
+            '2026-06-15',
+            EPHE_DIR,
+            include_fast=False,
+            curated_city={'goal': 'vitalidade', 'horizon': 'moradia'},
+            sky={
+                **fake_sky,
+                'saturn': {'key': 'saturn', 'name': 'Saturno', 'glyph': '♄', 'longitude': 0.0, 'retrograde': False, 'is_outer': True},
+            },
+            relocated_chart=fake_relocated,
+        )
+        saturn_horizon_asc = [
+            h for h in result_goal_asc['angle_hits']
+            if h['planet_key'] == 'saturn' and h['angle_key'] in ('ASC', 'DSC')
+        ]
+        self.assertEqual(len(saturn_horizon_asc), 1)
+        self.assertEqual(saturn_horizon_asc[0]['id'], 'saturn_conjunction_DSC')
         # Júpiter fora de orbe não entra em angle_hits
         jupiter_hits = [h for h in result['angle_hits'] if h['planet_key'] == 'jupiter']
         self.assertEqual(jupiter_hits, [])
@@ -595,6 +616,67 @@ class RelocatedTransitsS2PersistenceTests(unittest.TestCase):
             headers={'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json'},
         )
         self.assertEqual(forbidden_resp.status_code, 404)
+
+    @unittest.skipUnless(EPHE_DIR.exists() and CATALOG_PATH.exists() and MAPS_DIR.exists(), 'Dados locais indisponíveis')
+    def test_s2_fresh_session_subpage_bootstrap_csrf_and_pdf_preview_draft(self):
+        self.store.save_astrocartography_draft(
+            self.chart_id,
+            {
+                'method': 'in_mundo',
+                'region': 'south_america',
+                'regions': [],
+                'bodies': ['sun', 'moon', 'venus', 'jupiter', 'saturn'],
+                'radius_km': 150,
+                'country': '',
+                'relocated_location_ids': [self.city_a],
+                'curated_cities': [{'location_id': self.city_a, 'goal': 'lar', 'horizon': 'moradia', 'note': 'Lar A'}],
+                'notes': '',
+            },
+        )
+        # Sessão completamente nova abre direto a subpágina de trânsitos
+        fresh_client = self.app.test_client()
+        sub_resp = fresh_client.get(f'/mapas/{self.chart_id}/astrocartografia/transitos')
+        self.assertEqual(sub_resp.status_code, 200)
+        html = sub_resp.get_data(as_text=True)
+        self.assertIn('id="studio-pdf-preview-link"', html)
+
+        match = re.search(
+            r'<script id="relocated-transits-bootstrap" type="application/json">\s*(.*?)\s*</script>',
+            html,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(match)
+        boot = json.loads(match.group(1))
+        self.assertTrue(boot['csrf'])
+
+        save_resp = fresh_client.post(
+            f'/mapas/{self.chart_id}/astrocartografia/transitos/salvar',
+            data={
+                'csrf': boot['csrf'],
+                'payload': json.dumps({
+                    'global_date': '2026-06-15',
+                    'include_fast': True,
+                    'cities': {
+                        self.city_a: {
+                            'use_custom_date': False,
+                            'custom_date': '2026-06-15',
+                            'include_in_client': True,
+                            'excluded_transit_ids': [],
+                            'timing_note': 'Nota via sessão nova.',
+                        },
+                    },
+                }),
+            },
+            headers={'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json'},
+        )
+        self.assertEqual(save_resp.status_code, 200)
+        new_draft_id = save_resp.get_json()['draft_id']
+
+        prev_resp = fresh_client.get(f'/astrocartografia/{new_draft_id}/previa')
+        self.assertEqual(prev_resp.status_code, 200)
+        prev_html = prev_resp.get_data(as_text=True)
+        self.assertIn('Trânsitos sobre os Mapas Relocados', prev_html)
+        self.assertIn('Nota via sessão nova.', prev_html)
 
 
 class RelocatedTransitsS3ClientTests(unittest.TestCase):

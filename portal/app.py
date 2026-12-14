@@ -1605,9 +1605,10 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
         valid_city_ids = [loc['id'] for loc in relocated_locations]
         selected_city_id = requested_city if requested_city in valid_city_ids else valid_city_ids[0]
 
+        csrf_token = session.setdefault('csrf', secrets.token_urlsafe(24))
         bootstrap_payload = {
             'chart_id': chart_id,
-            'csrf': session.get('csrf', ''),
+            'csrf': csrf_token,
             'api_url': url_for('api_astrocartography_transits', chart_id=chart_id),
             'save_url': f'/mapas/{chart_id}/astrocartografia/transitos/salvar',
             'client_share_url': client_share_url or '',

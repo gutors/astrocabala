@@ -2,8 +2,8 @@
 
 **Approved**: 2026-12-14 - user: "aprovo o plano. implemente."
 **Settled mid-build:** none
-**Review:** pending
-**Fix pass:** pending
+**Review:** sent at 326a8ed
+**Fix pass:** done - fixed fresh-session CSRF bootstrap, conjunction vs opposition axis tie-break, dynamic PDF preview link update on save, and removed link underlines on client header buttons and city chips
 **Break the plan:** round 1 - critical: 0, high: 4 - (1) `POST /transitos/salvar` agora usa `FormData`/form com `csrf` + campo `payload` JSON compatível com `access_guard()` sem mexer no middleware; (2) cidades no círculo polar (`|lat| >= 66.5°`, onde Placidus retorna `houses=None`) têm estado degradado explícito sem crash; (3) status HTTP alinhados ao contrato real de `portal/app.py` (`404` anti-enumeração para outro dono, `401` em `/api/*` sem login, `403` sem CSRF); (4) `POST /transitos/salvar` e leitores do cliente/PDF intersectam `cities` com `relocated_location_ids` do rascunho mais recente para impedir vazamento de cidade removida em outra aba.
 
 ## Problem

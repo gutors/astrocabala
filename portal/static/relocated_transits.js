@@ -647,6 +647,13 @@
         showToast(result.error || 'Erro ao salvar a curadoria temporal.');
         return;
       }
+      if (result.draft_id) {
+        const pdfLink = document.getElementById('studio-pdf-preview-link');
+        if (pdfLink) {
+          pdfLink.setAttribute('href', `/astrocartografia/${result.draft_id}/previa`);
+          pdfLink.hidden = false;
+        }
+      }
       showToast('Curadoria temporal salva com sucesso.');
     } catch (err) {
       showToast('Erro de rede ao salvar a curadoria temporal.');
