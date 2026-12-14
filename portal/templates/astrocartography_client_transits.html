@@ -186,18 +186,21 @@
       </div>
     </section>
 
-    <footer class="client-footer" style="margin-top:32px;padding-top:20px;border-top:1px solid var(--line);display:flex;align-items:center;gap:14px">
-      <img
-        src="{{ url_for('static', filename='logo-astrocabala-dark.svg') }}"
-        width="34"
-        height="34"
-        alt="AstroCabala"
-      >
-      <div>
-        <p style="font-family:var(--font-display);font-size:17px;color:var(--deep);margin:0 0 2px">AstroCabala</p>
-        <p style="font-size:13px;color:var(--muted);margin:0">
-          <strong>Gustavo Schmid de Jesus</strong> · Astrólogo Cabalístico · gustavoastrocabala@gmail.com
-        </p>
+    <footer class="client-footer">
+      <div class="client-footer-inner">
+        <img
+          src="{{ url_for('static', filename='logo-astrocabala.svg') }}"
+          width="38"
+          height="38"
+          alt="AstroCabala"
+        >
+        <div class="client-footer-body">
+          <p class="client-footer-brand">AstroCabala</p>
+          <p class="client-footer-author">
+            <strong>Gustavo Schmid de Jesus</strong> · Astrólogo Cabalístico ·
+            <a href="mailto:gustavoastrocabala@gmail.com">gustavoastrocabala@gmail.com</a>
+          </p>
+        </div>
       </div>
     </footer>
   </main>

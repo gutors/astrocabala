@@ -54,6 +54,10 @@
     color var(--dur-fast) var(--ease-standard);
 }
 
+.rt-btn[hidden] {
+  display: none;
+}
+
 .rt-btn-primary {
   background: var(--accent);
   color: var(--paper);
@@ -1109,6 +1113,10 @@
   border: 1px solid var(--info-border);
   font-size: 13px;
   color: var(--ink);
+}
+
+.client-simulation-banner[hidden] {
+  display: none;
 }
 
 .client-curated-guidance {
