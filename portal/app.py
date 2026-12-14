@@ -1702,6 +1702,73 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
         except (ValueError, EphemerisError, FileNotFoundError) as exc:
             return jsonify({'error': str(exc)}), 400
 
+    @app.post('/mapas/<int:chart_id>/astrocartografia/transitos/salvar')
+    def save_astrocartography_transits(chart_id):
+        try:
+            saved = store.get_chart(chart_id)
+        except KeyError:
+            abort(404)
+        chart = saved['data']
+        is_ajax = (
+            request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+            or 'application/json' in (request.headers.get('Accept') or '')
+        )
+        if chart.get('uncertainty'):
+            msg = 'A astrocartografia e os trânsitos relocados exigem horário exato de nascimento.'
+            return (jsonify({'error': msg}), 400) if is_ajax else (msg, 400)
+
+        raw_payload = request.form.get('payload', '').strip()
+        if not raw_payload:
+            msg = 'Payload JSON de trânsitos relocados é obrigatório.'
+            return (jsonify({'error': msg}), 400) if is_ajax else (msg, 400)
+
+        try:
+            parsed_payload = json.loads(raw_payload)
+        except ValueError:
+            msg = 'Payload JSON inválido.'
+            return (jsonify({'error': msg}), 400) if is_ajax else (msg, 400)
+
+        latest_draft = store.latest_astrocartography_draft(chart_id)
+        base = dict(latest_draft['data']) if latest_draft else {
+            'method': 'in_mundo',
+            'region': DEFAULT_REGION,
+            'regions': [],
+            'bodies': list(DEFAULT_BODIES),
+            'radius_km': DEFAULT_RADIUS_KM,
+            'country': '',
+            'relocated_location_ids': [],
+            'curated_cities': [],
+            'notes': '',
+        }
+        relocated_ids = list(dict.fromkeys(base.get('relocated_location_ids') or []))
+
+        try:
+            validated = validate_relocated_transits_payload(
+                parsed_payload,
+                relocated_ids=relocated_ids,
+            )
+            draft_payload = {
+                **base,
+                'relocated_transits': validated,
+            }
+            draft_id = store.save_astrocartography_draft(chart_id, draft_payload)
+            if store.get_astrocartography_share_for_chart(chart_id):
+                store.upsert_astrocartography_share(chart_id, draft_id)
+        except ValueError as exc:
+            msg = str(exc)
+            return (jsonify({'error': msg}), 400) if is_ajax else (msg, 400)
+
+        active_client_count = sum(
+            1 for cfg in validated['cities'].values() if cfg.get('include_in_client')
+        )
+        if is_ajax:
+            return jsonify({
+                'ok': True,
+                'draft_id': draft_id,
+                'active_client_count': active_client_count,
+            })
+        return redirect(url_for('astrocartography_transits', chart_id=chart_id))
+
     @app.post('/mapas/<int:chart_id>/astrocartografia/rascunho')
     def save_astrocartography_draft(chart_id):
         try:
@@ -1735,6 +1802,11 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             relocated_locations = resolve_relocated_locations(root / 'catalog.sqlite', relocated_ids)
             resolved_ids = [loc['id'] for loc in relocated_locations]
             curated_cities = _parse_curated_cities_from_form(request.form, resolved_ids)
+            latest_draft = store.latest_astrocartography_draft(chart_id)
+            preserved_transits = preserve_relocated_transits(
+                latest_draft['data'] if latest_draft else None,
+                resolved_ids,
+            )
             draft_payload = {
                 'method': method,
                 'region': region,
@@ -1746,6 +1818,8 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
                 'curated_cities': curated_cities,
                 'notes': notes,
             }
+            if preserved_transits is not None:
+                draft_payload['relocated_transits'] = preserved_transits
             draft_id = store.save_astrocartography_draft(chart_id, draft_payload)
             if generate_share or store.get_astrocartography_share_for_chart(chart_id):
                 store.upsert_astrocartography_share(chart_id, draft_id)
@@ -1814,6 +1888,7 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
                 base.get('curated_cities'),
                 relocated_ids=resolved_ids,
             )
+            preserved_transits = preserve_relocated_transits(base, resolved_ids)
             draft_payload = {
                 'method': method,
                 'region': region,
@@ -1825,6 +1900,8 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
                 'curated_cities': curated_cities,
                 'notes': notes,
             }
+            if preserved_transits is not None:
+                draft_payload['relocated_transits'] = preserved_transits
             draft_id = store.save_astrocartography_draft(chart_id, draft_payload)
             if store.get_astrocartography_share_for_chart(chart_id):
                 store.upsert_astrocartography_share(chart_id, draft_id)

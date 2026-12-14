@@ -354,5 +354,248 @@ class RelocatedTransitsS1RoutesTests(unittest.TestCase):
         )
 
 
+class RelocatedTransitsS2PersistenceTests(unittest.TestCase):
+    """Testes S2: persistência, interseção de cidades, preservação entre rascunhos e rejeições."""
+
+    def setUp(self):
+        self.tmpdir = Path(tempfile.mkdtemp(prefix='relocated_transits_s2_'))
+        if EPHE_DIR.exists():
+            os.symlink(EPHE_DIR, self.tmpdir / 'ephe')
+        if CATALOG_PATH.exists():
+            os.symlink(CATALOG_PATH, self.tmpdir / 'catalog.sqlite')
+        if MAPS_DIR.exists():
+            os.symlink(MAPS_DIR, self.tmpdir / 'maps')
+
+        self.app = create_app(data_dir=self.tmpdir)
+        self.app.config['TESTING'] = True
+        self.store = Storage(self.tmpdir / 'atendimentos.sqlite')
+        self.user_id = self.store.ensure_admin('local@localhost')
+        self.appt_id = self.store.create_appointment(
+            {
+                'name': 'Camila Duarte',
+                'birth_label': '19/08/1990, 06h15',
+                'location_label': 'Curitiba, PR, Brasil',
+            },
+            owner_user_id=self.user_id,
+        )
+        self.chart_id = self.store.save_chart(self.appt_id, _sample_chart())
+
+        from portal.locations import search
+        fln = search(CATALOG_PATH, 'Florianópolis', limit=5) if CATALOG_PATH.exists() else []
+        lis = search(CATALOG_PATH, 'Lisboa', limit=5) if CATALOG_PATH.exists() else []
+        self.city_a = fln[0]['id'] if fln else None
+        self.city_b = lis[0]['id'] if lis else None
+
+    def tearDown(self):
+        shutil.rmtree(self.tmpdir, ignore_errors=True)
+
+    def _get_csrf(self, client):
+        resp = client.get(f'/mapas/{self.chart_id}/astrocartografia')
+        self.assertEqual(resp.status_code, 200)
+        match = re.search(r'name="csrf" value="([^"]+)"', resp.get_data(as_text=True))
+        self.assertIsNotNone(match)
+        return match.group(1)
+
+    @unittest.skipUnless(EPHE_DIR.exists() and CATALOG_PATH.exists(), 'Dados locais indisponíveis')
+    def test_s2_save_intersect_restore_and_preserve_across_draft_and_cities(self):
+        self.assertIsNotNone(self.city_a)
+        self.assertIsNotNone(self.city_b)
+
+        initial_draft_id = self.store.save_astrocartography_draft(
+            self.chart_id,
+            {
+                'method': 'in_mundo',
+                'region': 'south_america',
+                'regions': ['south_america'],
+                'bodies': ['sun', 'moon', 'mercury', 'venus', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto'],
+                'radius_km': 150,
+                'country': '',
+                'relocated_location_ids': [self.city_a],
+                'curated_cities': [{'location_id': self.city_a, 'goal': 'lar', 'horizon': 'moradia', 'note': 'Nota natal A'}],
+                'notes': 'Nota geral preservada',
+            },
+        )
+        share_before = self.store.upsert_astrocartography_share(self.chart_id, initial_draft_id)
+
+        client = self.app.test_client()
+        csrf = self._get_csrf(client)
+
+        # S2-7: Salvar com cidade extra (removida em outra aba) deve descartá-la pela interseção
+        payload = {
+            'global_date': '2026-06-15',
+            'include_fast': False,
+            'cities': {
+                self.city_a: {
+                    'use_custom_date': True,
+                    'custom_date': '2026-12-15',
+                    'include_in_client': True,
+                    'excluded_transit_ids': ['saturn_square_IC'],
+                    'timing_note': 'Aguarde 2027 para fechar contrato.',
+                },
+                'stale_removed_city': {
+                    'use_custom_date': False,
+                    'custom_date': '2026-06-15',
+                    'include_in_client': True,
+                    'excluded_transit_ids': [],
+                    'timing_note': 'Não pode vazar.',
+                },
+            },
+        }
+        save_resp = client.post(
+            f'/mapas/{self.chart_id}/astrocartografia/transitos/salvar',
+            data={'csrf': csrf, 'payload': json.dumps(payload)},
+            headers={'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json'},
+        )
+        self.assertEqual(save_resp.status_code, 200)
+        save_json = save_resp.get_json()
+        self.assertTrue(save_json['ok'])
+        self.assertEqual(save_json['active_client_count'], 1)
+
+        saved_draft = self.store.latest_astrocartography_draft(self.chart_id)
+        self.assertEqual(saved_draft['id'], save_json['draft_id'])
+        self.assertEqual(saved_draft['data']['notes'], 'Nota geral preservada')
+        rt_saved = saved_draft['data']['relocated_transits']
+        self.assertIn(self.city_a, rt_saved['cities'])
+        self.assertNotIn('stale_removed_city', rt_saved['cities'])
+        self.assertEqual(rt_saved['cities'][self.city_a]['timing_note'], 'Aguarde 2027 para fechar contrato.')
+
+        share_after = self.store.get_astrocartography_share_for_chart(self.chart_id)
+        self.assertEqual(share_after['token'], share_before['token'])
+        self.assertEqual(share_after['draft_id'], save_json['draft_id'])
+
+        # S2-8: Reabrir subpágina restaura exatamente o salvo
+        reopen = client.get(f'/mapas/{self.chart_id}/astrocartografia/transitos')
+        self.assertEqual(reopen.status_code, 200)
+        reopen_html = reopen.get_data(as_text=True)
+        self.assertIn('2026-06-15', reopen_html)
+        self.assertIn('2026-12-15', reopen_html)
+        self.assertIn('Aguarde 2027 para fechar contrato.', reopen_html)
+        self.assertIn('saturn_square_IC', reopen_html)
+
+        # S2-9: Salvar rascunho principal preserva relocated_transits
+        draft_resp = client.post(
+            f'/mapas/{self.chart_id}/astrocartografia/rascunho',
+            data={
+                'csrf': csrf,
+                'method': 'in_mundo',
+                'regions_submitted': '1',
+                'regions': ['south_america'],
+                'bodies': ['sun', 'moon', 'venus', 'jupiter', 'saturn'],
+                'radius_km': '150',
+                'country': '',
+                'relocated_location_ids': [self.city_a],
+                'notes': 'Nota geral atualizada',
+                f'curated_goal_{self.city_a}': 'lar',
+                f'curated_horizon_{self.city_a}': 'moradia',
+                f'curated_note_{self.city_a}': 'Nota natal A editada',
+            },
+        )
+        self.assertEqual(draft_resp.status_code, 302)
+        after_main_save = self.store.latest_astrocartography_draft(self.chart_id)
+        self.assertIn('relocated_transits', after_main_save['data'])
+        self.assertEqual(
+            after_main_save['data']['relocated_transits']['cities'][self.city_a]['timing_note'],
+            'Aguarde 2027 para fechar contrato.',
+        )
+
+        # S2-10: Adicionar cidade B e remover cidade A preserva o restante e descarta a removida
+        add_resp = client.post(
+            f'/mapas/{self.chart_id}/astrocartografia/cidades',
+            data={
+                'csrf': csrf,
+                'action': 'add',
+                'location_id': self.city_b,
+            },
+        )
+        self.assertEqual(add_resp.status_code, 302)
+        after_add = self.store.latest_astrocartography_draft(self.chart_id)
+        rt_after_add = after_add['data']['relocated_transits']
+        self.assertIn(self.city_a, rt_after_add['cities'])
+        self.assertIn(self.city_b, rt_after_add['cities'])
+        self.assertEqual(
+            rt_after_add['cities'][self.city_a]['timing_note'],
+            'Aguarde 2027 para fechar contrato.',
+        )
+
+        rem_resp = client.post(
+            f'/mapas/{self.chart_id}/astrocartografia/cidades',
+            data={
+                'csrf': csrf,
+                'action': 'remove',
+                'location_id': self.city_a,
+            },
+        )
+        self.assertEqual(rem_resp.status_code, 302)
+        after_rem = self.store.latest_astrocartography_draft(self.chart_id)
+        rt_after_rem = after_rem['data']['relocated_transits']
+        self.assertNotIn(self.city_a, rt_after_rem['cities'])
+        self.assertIn(self.city_b, rt_after_rem['cities'])
+
+    @unittest.skipUnless(EPHE_DIR.exists() and CATALOG_PATH.exists(), 'Dados locais indisponíveis')
+    def test_s2_rejects_bad_csrf_invalid_payload_uncertainty_and_other_owner(self):
+        client = self.app.test_client()
+        csrf = self._get_csrf(client)
+        before = self.store.latest_astrocartography_draft(self.chart_id)
+
+        # Sem CSRF -> 403
+        no_csrf = client.post(
+            f'/mapas/{self.chart_id}/astrocartografia/transitos/salvar',
+            data={'payload': json.dumps({'global_date': '2026-06-15', 'include_fast': True, 'cities': {}})},
+        )
+        self.assertEqual(no_csrf.status_code, 403)
+
+        # Data inválida -> 400
+        bad_date = client.post(
+            f'/mapas/{self.chart_id}/astrocartografia/transitos/salvar',
+            data={'csrf': csrf, 'payload': json.dumps({'global_date': '1800-01-01', 'include_fast': True, 'cities': {}})},
+            headers={'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json'},
+        )
+        self.assertEqual(bad_date.status_code, 400)
+
+        # JSON malformado -> 400
+        bad_json = client.post(
+            f'/mapas/{self.chart_id}/astrocartografia/transitos/salvar',
+            data={'csrf': csrf, 'payload': '{broken'},
+            headers={'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json'},
+        )
+        self.assertEqual(bad_json.status_code, 400)
+        self.assertEqual(self.store.latest_astrocartography_draft(self.chart_id), before)
+
+        # Horário incerto -> 400
+        uncertain_chart_id = self.store.save_chart(self.appt_id, _sample_chart(uncertainty='unknown'))
+        unc_resp = client.post(
+            f'/mapas/{uncertain_chart_id}/astrocartografia/transitos/salvar',
+            data={'csrf': csrf, 'payload': json.dumps({'global_date': '2026-06-15', 'include_fast': True, 'cities': {}})},
+            headers={'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json'},
+        )
+        self.assertEqual(unc_resp.status_code, 400)
+
+        # Outro dono -> 404
+        auth_cfg = AuthConfig(
+            admin_emails=('admin@example.com',),
+            google_client_id='test-id',
+            google_client_secret='test-secret',
+        )
+        auth_app = create_app(data_dir=self.tmpdir, auth_config=auth_cfg)
+        auth_app.config['TESTING'] = True
+        owner_id = self.store.create_user('dono2@example.com', 'Dono 2', 'astrologer')
+        other_id = self.store.create_user('outro2@example.com', 'Outro 2', 'astrologer')
+        private_appt = self.store.create_appointment(
+            {'name': 'Privado', 'birth_label': '19/08/1990', 'location_label': 'Curitiba'},
+            owner_user_id=owner_id,
+        )
+        private_chart = self.store.save_chart(private_appt, _sample_chart())
+        other_client = auth_app.test_client()
+        with other_client.session_transaction() as sess:
+            sess['user_id'] = other_id
+            sess['csrf'] = 'tok-other'
+        forbidden_resp = other_client.post(
+            f'/mapas/{private_chart}/astrocartografia/transitos/salvar',
+            data={'csrf': 'tok-other', 'payload': json.dumps({'global_date': '2026-06-15', 'include_fast': True, 'cities': {}})},
+            headers={'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json'},
+        )
+        self.assertEqual(forbidden_resp.status_code, 404)
+
+
 if __name__ == '__main__':
     unittest.main()
