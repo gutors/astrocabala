@@ -47,6 +47,7 @@ from portal.astrocartography import (
 )
 from portal.astrocartography_interpretations import (
     describe_crossing,
+    describe_crossing_client,
     describe_line,
     describe_zenith,
     intensity_label,
@@ -2215,9 +2216,22 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
                 }
                 for item in inspect_point_zeniths(astro_data, lat, lon, max_distance_km=500.0)
             ]
+            paran_orb_raw = request.args.get('paran_orb', '2').strip()
+            try:
+                paran_orb = float(paran_orb_raw)
+            except ValueError:
+                paran_orb = 2.0
+            if paran_orb not in (1.0, 2.0):
+                paran_orb = 2.0
             crossings = [
                 {
                     **item,
+                    **describe_crossing_client(
+                        item['body_a'],
+                        item['angle_a'],
+                        item['body_b'],
+                        item['angle_b'],
+                    ),
                     'interpretation': describe_crossing(
                         item['body_a'],
                         item['angle_a'],
@@ -2225,7 +2239,12 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
                         item['angle_b'],
                     ),
                 }
-                for item in inspect_latitude_crossings(astro_data, lat, max_lat_diff=1.0, limit=8)
+                for item in inspect_latitude_crossings(
+                    astro_data,
+                    lat,
+                    max_lat_diff=paran_orb,
+                    limit=16,
+                )
             ]
             return jsonify({
                 'latitude': round(lat, 5),
@@ -2234,6 +2253,7 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
                 'lines': enriched_lines,
                 'zeniths': nearby_zeniths,
                 'crossings': crossings,
+                'paran_orb': paran_orb,
             })
         except (ValueError, TypeError, EphemerisError) as exc:
             return jsonify({'error': str(exc)}), 400
@@ -2662,9 +2682,16 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
                 }
                 for item in inspect_point_zeniths(astro_data, lat, lon, max_distance_km=500.0)
             ]
+            client_paran_orb = 2.0
             crossings = [
                 {
                     **item,
+                    **describe_crossing_client(
+                        item['body_a'],
+                        item['angle_a'],
+                        item['body_b'],
+                        item['angle_b'],
+                    ),
                     'interpretation': describe_crossing(
                         item['body_a'],
                         item['angle_a'],
@@ -2672,7 +2699,12 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
                         item['angle_b'],
                     ),
                 }
-                for item in inspect_latitude_crossings(astro_data, lat, max_lat_diff=1.0, limit=4)
+                for item in inspect_latitude_crossings(
+                    astro_data,
+                    lat,
+                    max_lat_diff=client_paran_orb,
+                    limit=16,
+                )
             ]
             return jsonify({
                 'latitude': round(lat, 5),
@@ -2683,6 +2715,7 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
                 'lines': enriched_lines,
                 'zeniths': nearby_zeniths,
                 'crossings': crossings,
+                'paran_orb': client_paran_orb,
             })
         except (ValueError, TypeError, EphemerisError) as exc:
             return jsonify({'error': str(exc)}), 400

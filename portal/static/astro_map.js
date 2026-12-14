@@ -65,6 +65,8 @@
       country: mapData.country || '',
     },
     lastInspect: null,
+    paranOrb: 2,
+    selectedParanKey: null,
     relocatedIds: new Set((mapData.relocated_points || []).map((item) => item.id)),
   };
 
@@ -100,7 +102,9 @@
 
   const offlineVectorGroup = window.L.layerGroup();
   const linesGroup = window.L.layerGroup().addTo(map);
+  const paranBandGroup = window.L.layerGroup().addTo(map);
   const zenithsGroup = window.L.layerGroup().addTo(map);
+  const paransGroup = window.L.layerGroup().addTo(map);
   const lineLabelsGroup = window.L.layerGroup().addTo(map);
   const citiesGroup = window.L.layerGroup().addTo(map);
   const specialMarkersGroup = window.L.layerGroup().addTo(map);
@@ -462,6 +466,400 @@
     }
   }
 
+  function formatLatPt(lat, digits) {
+    const d = digits === undefined ? 1 : digits;
+    return Number(Math.abs(lat)).toFixed(d).replace('.', ',') + '°\u00A0' + (lat >= 0 ? 'N' : 'S');
+  }
+
+  function formatLonPt(lon, digits) {
+    const d = digits === undefined ? 1 : digits;
+    return Number(Math.abs(lon)).toFixed(d).replace('.', ',') + '°\u00A0' + (lon >= 0 ? 'L' : 'O');
+  }
+
+  function paranKey(item) {
+    return [
+      item.body_a,
+      item.angle_a,
+      item.body_b,
+      item.angle_b,
+      Number(item.latitude).toFixed(3),
+      Number(item.longitude).toFixed(3),
+    ].join('|');
+  }
+
+  function bodyColorFor(body) {
+    return (mapData.body_colors && mapData.body_colors[body]) || '#245c4a';
+  }
+
+  function paranDiamondHtml(item, extraClass) {
+    const style =
+      'background:linear-gradient(135deg,' +
+      bodyColorFor(item.body_a) +
+      ' 50%,' +
+      bodyColorFor(item.body_b) +
+      ' 50%)';
+    return (
+      '<span class="astro-paran-diamond' +
+      (extraClass ? ' ' + extraClass : '') +
+      '" style="' +
+      escapeHtml(style) +
+      '"></span>'
+    );
+  }
+
+  function getActiveCrossings(payload) {
+    if (!payload) {
+      return [];
+    }
+    const raw = payload.crossings || [];
+    if (isClientMode) {
+      if (!state.activeGoalId) {
+        return raw.slice();
+      }
+      const matched = raw.filter(
+        (item) =>
+          isLineVisible(item.body_a, item.angle_a) || isLineVisible(item.body_b, item.angle_b)
+      );
+      matched.sort((a, b) => {
+        const bothA =
+          isLineVisible(a.body_a, a.angle_a) && isLineVisible(a.body_b, a.angle_b) ? 0 : 1;
+        const bothB =
+          isLineVisible(b.body_a, b.angle_a) && isLineVisible(b.body_b, b.angle_b) ? 0 : 1;
+        if (bothA !== bothB) {
+          return bothA - bothB;
+        }
+        return Number(a.lat_diff_deg) - Number(b.lat_diff_deg);
+      });
+      return matched;
+    }
+    return raw.filter(
+      (item) =>
+        Number(item.lat_diff_deg) <= state.paranOrb + 1e-6 &&
+        isLineVisible(item.body_a, item.angle_a) &&
+        isLineVisible(item.body_b, item.angle_b)
+    );
+  }
+
+  function clearParansOnMap() {
+    paranBandGroup.clearLayers();
+    paransGroup.clearLayers();
+  }
+
+  function renderParansOnMap(payload, activeCrossings, placeLabel) {
+    clearParansOnMap();
+    if (!payload || !activeCrossings || activeCrossings.length === 0) {
+      return;
+    }
+
+    const lat = Number(payload.latitude);
+    const orb = isClientMode ? Number(payload.paran_orb || 2) : state.paranOrb;
+    const southEdge = Math.max(-85, lat - orb);
+    const northEdge = Math.min(85, lat + orb);
+
+    window.L.rectangle(
+      [
+        [southEdge, -1080],
+        [northEdge, 1080],
+      ],
+      {
+        stroke: false,
+        fillColor: '#183e33',
+        fillOpacity: 0.08,
+        interactive: false,
+      }
+    ).addTo(paranBandGroup);
+
+    for (const edge of [southEdge, northEdge]) {
+      window.L.polyline(
+        [
+          [edge, -1080],
+          [edge, 1080],
+        ],
+        {
+          color: '#183e33',
+          weight: 0.8,
+          opacity: 0.32,
+          interactive: false,
+        }
+      ).addTo(paranBandGroup);
+    }
+
+    window.L.polyline(
+      [
+        [lat, -1080],
+        [lat, 1080],
+      ],
+      {
+        color: '#172e2b',
+        weight: 1.5,
+        dashArray: '6,5',
+        opacity: 0.82,
+        interactive: false,
+      }
+    ).addTo(paranBandGroup);
+
+    const bounds = map.getBounds();
+    const west = bounds.getWest();
+    const east = bounds.getEast();
+    const labelLon = west + (east - west) * 0.02;
+    const bandLabelText = isClientMode
+      ? (placeLabel || formatLatPt(lat)) + ' · faixa de influência'
+      : formatLatPt(lat) + ' · ±' + orb + '°';
+    const bandLabelIcon = window.L.divIcon({
+      className: '',
+      html: '<span class="astro-paran-band-label">' + escapeHtml(bandLabelText) + '</span>',
+      iconSize: null,
+      iconAnchor: [0, 22],
+    });
+    window.L.marker([lat, labelLon], {
+      icon: bandLabelIcon,
+      interactive: false,
+      zIndexOffset: 650,
+    }).addTo(paranBandGroup);
+
+    const itemsToDraw = isClientMode ? activeCrossings.slice(0, 5) : activeCrossings.slice(0, 8);
+    for (const item of itemsToDraw) {
+      const key = paranKey(item);
+      const isSelected = state.selectedParanKey === key;
+      const tooltipHtml = isClientMode
+        ? '<strong>' +
+          escapeHtml(item.human_label || item.label) +
+          '</strong><br>Influência de fundo em ' +
+          formatLatPt(item.latitude)
+        : '<strong>' +
+          escapeHtml(item.label) +
+          '</strong> · ' +
+          formatLatPt(item.latitude, 2) +
+          ' (Δ ' +
+          Number(item.lat_diff_km).toFixed(0) +
+          ' km)';
+
+      for (const offset of WORLD_OFFSETS) {
+        const icon = window.L.divIcon({
+          className: '',
+          html:
+            '<span class="astro-paran-pin-wrap">' +
+            paranDiamondHtml(item, isSelected ? 'is-active' : '') +
+            '</span>',
+          iconSize: [22, 22],
+          iconAnchor: [11, 11],
+        });
+        const marker = window.L.marker([item.latitude, item.longitude + offset], {
+          icon: icon,
+          zIndexOffset: isSelected ? 800 : 320,
+        });
+        marker.bindTooltip(tooltipHtml, { direction: 'top', offset: [0, -8] });
+        marker.on('click', (ev) => {
+          window.L.DomEvent.stopPropagation(ev);
+          state.selectedParanKey = state.selectedParanKey === key ? null : key;
+          renderCrossingsSection(payload, placeLabel);
+        });
+        marker.addTo(paransGroup);
+      }
+    }
+  }
+
+  function renderCrossingsSection(payload, placeLabel) {
+    const activeCrossings = getActiveCrossings(payload);
+    if (
+      state.selectedParanKey &&
+      !activeCrossings.some((item) => paranKey(item) === state.selectedParanKey)
+    ) {
+      state.selectedParanKey = null;
+    }
+
+    renderParansOnMap(payload, activeCrossings, placeLabel);
+
+    if (!inspectorCrossingsEl) {
+      return;
+    }
+
+    if (isClientMode) {
+      const shown = activeCrossings.slice(0, 5);
+      const orb = Number(payload.paran_orb || 2);
+      const lat = Number(payload.latitude);
+      let clientParansHtml = '';
+
+      if (shown.length > 0) {
+        clientParansHtml =
+          '<div class="astro-crossings-box is-client">' +
+          '<div class="astro-crossings-header">' +
+          '<h4>Influências de fundo nesta faixa</h4>' +
+          '</div>' +
+          '<p class="astro-crossings-hint">' +
+          'Além das linhas, encontros entre astros criam um clima contínuo que acompanha toda a faixa entre ' +
+          formatLatPt(Math.max(-85, lat - orb)) +
+          ' e ' +
+          formatLatPt(Math.min(85, lat + orb)) +
+          '.' +
+          '</p>' +
+          shown
+            .map((item) => {
+              const key = paranKey(item);
+              const isSelected = state.selectedParanKey === key;
+              const diffKm = Math.round(Number(item.lat_diff_km || 0));
+              const direction = Number(item.latitude) >= lat ? 'norte' : 'sul';
+              const whereText =
+                diffKm < 40
+                  ? 'Passa praticamente sobre este lugar'
+                  : 'A cerca de ' + diffKm + ' km ao ' + direction;
+              return (
+                '<button type="button" class="astro-crossing-item' +
+                (isSelected ? ' is-active' : '') +
+                '" data-paran-key="' +
+                escapeHtml(key) +
+                '">' +
+                '<div class="astro-crossing-head">' +
+                '<span class="astro-crossing-title">' +
+                paranDiamondHtml(item, '') +
+                '<span>' +
+                escapeHtml(item.human_label || item.label) +
+                '</span>' +
+                '</span>' +
+                '</div>' +
+                '<p>' +
+                escapeHtml(item.human_summary || item.interpretation || '') +
+                '</p>' +
+                '<span class="astro-crossing-where">' +
+                escapeHtml(whereText) +
+                '</span>' +
+                '</button>'
+              );
+            })
+            .join('') +
+          (activeCrossings.length > 5
+            ? '<p class="astro-crossings-hint">Mais ' +
+              (activeCrossings.length - 5) +
+              ' com efeito mais sutil nesta faixa.</p>'
+            : '') +
+          '</div>';
+      }
+
+      const techLines = (payload.lines || [])
+        .slice(0, 6)
+        .map(
+          (item) =>
+            '<li>' +
+            escapeHtml(item.line_label) +
+            ' — ' +
+            Number(item.distance_km).toFixed(1) +
+            ' km</li>'
+        )
+        .join('');
+      const crossingsCount = activeCrossings.length;
+      inspectorCrossingsEl.innerHTML =
+        clientParansHtml +
+        '<details class="client-tech-details">' +
+        '<summary>Ver detalhes técnicos</summary>' +
+        '<p class="astro-crossings-hint">' +
+        'Coordenadas: ' +
+        payload.latitude.toFixed(3) +
+        '°, ' +
+        payload.longitude.toFixed(3) +
+        '°' +
+        (crossingsCount > 0 ? ' · ' + crossingsCount + ' cruzamento(s) na latitude' : '') +
+        '</p>' +
+        '<ul class="client-tech-list">' +
+        techLines +
+        '</ul>' +
+        '</details>';
+    } else {
+      const orbButtonsHtml =
+        '<div class="astro-paran-orb-group" role="group" aria-label="Orbe de latitude dos parans">' +
+        [1, 2]
+          .map(
+            (val) =>
+              '<button type="button" class="astro-paran-orb-btn' +
+              (state.paranOrb === val ? ' is-active' : '') +
+              '" data-paran-orb="' +
+              val +
+              '">±' +
+              val +
+              '°</button>'
+          )
+          .join('') +
+        '</div>';
+
+      const shown = activeCrossings.slice(0, 8);
+      const listHtml =
+        shown.length === 0
+          ? '<p class="astro-crossings-hint">Nenhum paran ativo dentro de ±' +
+            state.paranOrb +
+            '° desta latitude.</p>'
+          : '<p class="astro-crossings-hint">' +
+            'Os cruzamentos abaixo ocorrem na faixa de ' +
+            formatLatPt(payload.latitude) +
+            ' (±' +
+            state.paranOrb +
+            '°) e exercem influência contínua neste local:' +
+            '</p>' +
+            shown
+              .map((item) => {
+                const key = paranKey(item);
+                const isSelected = state.selectedParanKey === key;
+                return (
+                  '<button type="button" class="astro-crossing-item' +
+                  (isSelected ? ' is-active' : '') +
+                  '" data-paran-key="' +
+                  escapeHtml(key) +
+                  '">' +
+                  '<div class="astro-crossing-head">' +
+                  '<span class="astro-crossing-title">' +
+                  paranDiamondHtml(item, '') +
+                  '<span>' +
+                  escapeHtml(item.label) +
+                  '</span>' +
+                  '</span>' +
+                  '<span class="astro-crossing-meta">' +
+                  formatLatPt(item.latitude) +
+                  ' · Δ ' +
+                  Number(item.lat_diff_km).toFixed(0) +
+                  ' km</span>' +
+                  '</div>' +
+                  '<p>' +
+                  escapeHtml(item.interpretation || '') +
+                  '</p>' +
+                  (isSelected
+                    ? '<span class="astro-crossing-where">Cruzamento em ' +
+                      formatLatPt(item.latitude, 2) +
+                      ', ' +
+                      formatLonPt(item.longitude, 2) +
+                      '</span>'
+                    : '') +
+                  '</button>'
+                );
+              })
+              .join('');
+
+      inspectorCrossingsEl.innerHTML =
+        '<div class="astro-crossings-box">' +
+        '<div class="astro-crossings-header">' +
+        '<h4>Cruzamentos na mesma latitude (Parans)</h4>' +
+        orbButtonsHtml +
+        '</div>' +
+        listHtml +
+        '</div>';
+
+      inspectorCrossingsEl.querySelectorAll('[data-paran-orb]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const nextOrb = Number(btn.getAttribute('data-paran-orb'));
+          if (nextOrb === 1 || nextOrb === 2) {
+            state.paranOrb = nextOrb;
+            renderCrossingsSection(payload, placeLabel);
+          }
+        });
+      });
+    }
+
+    inspectorCrossingsEl.querySelectorAll('[data-paran-key]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.getAttribute('data-paran-key');
+        state.selectedParanKey = state.selectedParanKey === key ? null : key;
+        renderCrossingsSection(payload, placeLabel);
+      });
+    });
+  }
+
   function showClickPin(lat, lon) {
     clickPinGroup.clearLayers();
     const offsets = WORLD_OFFSETS;
@@ -700,77 +1098,12 @@
       });
     }
 
-    if (inspectorCrossingsEl) {
-      if (isClientMode) {
-        const techLines = (payload.lines || [])
-          .slice(0, 6)
-          .map(
-            (item) =>
-              '<li>' +
-              escapeHtml(item.line_label) +
-              ' — ' +
-              Number(item.distance_km).toFixed(1) +
-              ' km</li>'
-          )
-          .join('');
-        const crossingsCount = (payload.crossings || []).length;
-        inspectorCrossingsEl.innerHTML =
-          '<details class="client-tech-details">' +
-          '<summary>Ver detalhes técnicos</summary>' +
-          '<p class="astro-crossings-hint">' +
-          'Coordenadas: ' +
-          payload.latitude.toFixed(3) +
-          '°, ' +
-          payload.longitude.toFixed(3) +
-          '°' +
-          (crossingsCount > 0 ? ' · ' + crossingsCount + ' cruzamento(s) na latitude' : '') +
-          '</p>' +
-          '<ul class="client-tech-list">' +
-          techLines +
-          '</ul>' +
-          '</details>';
-      } else {
-        const activeCrossings = (payload.crossings || []).filter(
-          (item) =>
-            isLineVisible(item.body_a, item.angle_a) && isLineVisible(item.body_b, item.angle_b)
-        );
-        if (activeCrossings.length === 0) {
-          inspectorCrossingsEl.innerHTML = '';
-        } else {
-          inspectorCrossingsEl.innerHTML =
-            '<div class="astro-crossings-box">' +
-            '<h4>Cruzamentos na mesma latitude (Parans)</h4>' +
-            '<p class="astro-crossings-hint">' +
-            'Os cruzamentos abaixo ocorrem na mesma faixa de latitude (' +
-            payload.latitude.toFixed(1) +
-            '°) e exercem influência contínua neste local:' +
-            '</p>' +
-            activeCrossings
-              .slice(0, 5)
-              .map((item) => {
-                return (
-                  '<div class="astro-crossing-item">' +
-                  '<div class="astro-crossing-head">' +
-                  '<span>' +
-                  escapeHtml(item.label) +
-                  '</span>' +
-                  '<span class="astro-crossing-meta">' +
-                  Number(item.latitude).toFixed(1) +
-                  '° (Δ ' +
-                  Number(item.lat_diff_km).toFixed(0) +
-                  ' km)</span>' +
-                  '</div>' +
-                  '<p>' +
-                  escapeHtml(item.interpretation || '') +
-                  '</p>' +
-                  '</div>'
-                );
-              })
-              .join('') +
-            '</div>';
-        }
-      }
-    }
+    const placeLabel = loc
+      ? loc.name
+      : fallbackTitle && fallbackTitle !== 'Ponto clicado no mapa'
+        ? fallbackTitle
+        : '';
+    renderCrossingsSection(payload, placeLabel);
 
     inspectorActionsEl.innerHTML = '';
     if (isClientMode) {
@@ -969,6 +1302,8 @@
     const serial = ++state.inspectSerial;
     const safeLat = Math.max(-85, Math.min(85, Number(lat)));
     const normLon = normalizeLon(Number(lon));
+    state.selectedParanKey = null;
+    clearParansOnMap();
     showClickPin(safeLat, normLon);
 
     if (inspectorMetaEl) {
@@ -984,6 +1319,7 @@
     if (!isClientMode) {
       params.set('method', mapData.method);
       params.set('filter_applied', '1');
+      params.set('paran_orb', '2');
       for (const body of mapData.bodies || []) {
         params.append('bodies', body);
       }
@@ -1149,6 +1485,17 @@
     viewportTimer = setTimeout(() => {
       renderLineLabels();
       refreshCities();
+      if (state.lastInspect && paranBandGroup.getLayers().length > 0) {
+        const lastPayload = state.lastInspect.payload;
+        const lastLoc = lastPayload.location;
+        const lastLabel = lastLoc
+          ? lastLoc.name
+          : state.lastInspect.fallbackTitle &&
+              state.lastInspect.fallbackTitle !== 'Ponto clicado no mapa'
+            ? state.lastInspect.fallbackTitle
+            : '';
+        renderParansOnMap(lastPayload, getActiveCrossings(lastPayload), lastLabel);
+      }
     }, 180);
   }
 

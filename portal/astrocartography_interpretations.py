@@ -289,3 +289,24 @@ def describe_crossing(body_a, angle_a, body_b, angle_b):
         f'Cruzamento na mesma latitude combinando {label_a} ({angle_a}) e {label_b} ({angle_b}): '
         f'entrelaça {theme_a} com {theme_b}, atuando como um pano de fundo contínuo nesta faixa do globo.'
     )
+
+
+def describe_crossing_client(body_a, angle_a, body_b, angle_b):
+    """Retorna rótulo e leitura em linguagem humana para um paran (visão do cliente)."""
+    label_a = BODY_LABELS.get(body_a, body_a)
+    label_b = BODY_LABELS.get(body_b, body_b)
+    scenario_a = ANGLE_CLIENT_SHORT.get(angle_a, ANGLE_LABELS.get(angle_a, angle_a))
+    scenario_b = ANGLE_CLIENT_SHORT.get(angle_b, ANGLE_LABELS.get(angle_b, angle_b))
+    theme_a = BODY_THEMES.get(body_a, label_a)
+    theme_b = BODY_THEMES.get(body_b, label_b)
+    return {
+        'body_a_label': label_a,
+        'body_b_label': label_b,
+        'scenario_a': scenario_a,
+        'scenario_b': scenario_b,
+        'human_label': f'{label_a} ({scenario_a}) + {label_b} ({scenario_b})',
+        'human_summary': (
+            f'Um tom de fundo que mistura {theme_a} com {theme_b}. '
+            'Não é uma linha que você cruza: é um clima que acompanha toda essa altura do globo.'
+        ),
+    }

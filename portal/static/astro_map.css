@@ -319,50 +319,182 @@ body {
   border-top: 1px solid var(--line);
 }
 
+.astro-crossings-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
 .astro-crossings-box h4 {
-  margin: 0 0 4px;
+  margin: 0;
   font: 700 13px/1.25 system-ui, sans-serif;
   color: var(--ink);
+}
+
+.astro-paran-orb-group {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--paper);
+  flex-shrink: 0;
+}
+
+.astro-paran-orb-btn {
+  padding: 2px 8px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--muted);
+  font: 600 11.5px/1.3 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.astro-paran-orb-btn:hover {
+  color: var(--ink);
+}
+
+.astro-paran-orb-btn.is-active {
+  background: var(--accent);
+  color: var(--paper);
 }
 
 .astro-crossings-hint {
   margin: 0 0 8px;
   font-size: 12px;
   color: var(--muted);
-  line-height: 1.35;
+  line-height: 1.4;
 }
 
 .astro-crossing-item {
+  display: block;
+  width: 100%;
+  text-align: left;
   border: 1px solid var(--line-subtle);
   border-radius: var(--radius-sm);
   background: var(--paper);
   padding: 8px 9px;
   margin-bottom: 7px;
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease-standard),
+    background var(--dur-fast) var(--ease-standard);
+}
+
+.astro-crossing-item:hover {
+  border-color: var(--line-accent);
+  background: var(--surface-tinted);
+}
+
+.astro-crossing-item.is-active {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+}
+
+.astro-crossing-item:focus-visible,
+.astro-paran-orb-btn:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
 }
 
 .astro-crossing-head {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
-  gap: 6px;
+  align-items: flex-start;
+  gap: 8px;
   font-size: 12.5px;
   font-weight: 700;
   color: var(--ink);
-  margin-bottom: 3px;
+  margin-bottom: 4px;
+}
+
+.astro-crossing-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
 }
 
 .astro-crossing-meta {
   font-size: 11px;
   font-weight: 500;
+  font-variant-numeric: tabular-nums;
   color: var(--muted);
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .astro-crossing-item p {
   margin: 0;
   font-size: 12.2px;
-  line-height: 1.38;
+  line-height: 1.42;
   color: var(--muted);
+}
+
+.astro-crossing-item.is-active p {
+  color: var(--ink);
+}
+
+.astro-crossing-where {
+  display: block;
+  margin-top: 5px;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+/* Marcadores e faixa de Parans no mapa */
+
+.astro-paran-diamond {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  flex-shrink: 0;
+  transform: rotate(45deg);
+  border: 1.5px solid var(--paper);
+  border-radius: 2px;
+  box-shadow: 0 1px 3px rgba(23, 46, 43, 0.35);
+  transition: transform var(--dur-fast) var(--ease-standard);
+}
+
+.astro-crossing-title .astro-paran-diamond {
+  width: 9px;
+  height: 9px;
+  box-shadow: none;
+  border-width: 1px;
+  border-color: rgba(23, 46, 43, 0.22);
+}
+
+.astro-paran-pin-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  cursor: pointer;
+}
+
+.astro-paran-diamond.is-active {
+  transform: rotate(45deg) scale(1.55);
+  box-shadow:
+    0 0 0 2px var(--paper),
+    0 0 0 3.5px var(--ink),
+    0 2px 6px rgba(23, 46, 43, 0.32);
+}
+
+.astro-paran-band-label {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--ink);
+  color: var(--paper);
+  font: 700 11px/1.3 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  box-shadow: var(--shadow-hairline);
+  pointer-events: none;
 }
 
 .astro-zenith-pin {

@@ -379,7 +379,7 @@ class AstrocartographyS2Tests(unittest.TestCase):
         default_radar = client.get(f'{url}/astrocartografia')
         self.assertEqual(default_radar.status_code, 200)
         default_radar_html = default_radar.get_data(as_text=True)
-        self.assertIn('Brasil', default_radar_html.split('Radar de cidades', 1)[1].split('Mapas relocados', 1)[0])
+        self.assertIn('Brasil', default_radar_html.split('Radar de Cidades', 1)[1].split('Mapas relocados', 1)[0])
         self.assertEqual(client.get(f'{url}/astrocartografia?radius_km=0').status_code, 400)
         self.assertEqual(client.get(f'{url}/astrocartografia?radius_km=1500').status_code, 400)
 
@@ -1037,8 +1037,18 @@ class AstrocartographyInteractiveMapTests(unittest.TestCase):
         )
         self.assertEqual(inspect_c.status_code, 200)
         c_json = inspect_c.get_json()
+        self.assertEqual(c_json['paran_orb'], 2.0)
         self.assertTrue(c_json['crossings'])
         self.assertTrue(c_json['crossings'][0]['interpretation'])
+        self.assertTrue(c_json['crossings'][0]['human_label'])
+        self.assertTrue(c_json['crossings'][0]['human_summary'])
+
+        inspect_c_orb1 = client.get(
+            f'/api/mapas/{chart_id}/astrocartografia/inspecionar'
+            f'?lat={sample_cross["latitude"]}&lon=0.0&paran_orb=1'
+        )
+        self.assertEqual(inspect_c_orb1.status_code, 200)
+        self.assertEqual(inspect_c_orb1.get_json()['paran_orb'], 1.0)
 
     def test_multiple_regions_selection_and_pdf_pages(self):
         client, token = self.app_client()
