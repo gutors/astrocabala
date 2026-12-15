@@ -2,6 +2,7 @@
   box-sizing: border-box;
 }
 
+html,
 body {
   margin: 0;
   background: var(--bg);
@@ -625,6 +626,16 @@ summary:focus-visible {
   .client-steps-grid,
   .client-scenarios-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 1140px) {
+  #explorar-mapa {
+    width: calc(100% + 48px);
+    left: auto;
+    transform: none;
+    margin-left: -24px;
+    margin-right: -24px;
   }
 }
 
