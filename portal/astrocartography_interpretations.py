@@ -4,8 +4,48 @@ from portal.astrocartography import ANGLE_LABELS, BODY_LABELS
 from portal.astrocartography_methodology import (
     ANGLE_CLIENT_LABELS,
     ANGLE_CLIENT_SHORT,
+    HORIZONS,
     profile_for_line,
 )
+
+HORIZON_PROFILE_GUIDANCE = {
+    ('fluxo', 'viagem'): (
+        'Para viagem curta: excelente sintonia — aproveite a fluidez, o descanso, o prazer e os '
+        'encontros leves desta energia.'
+    ),
+    ('fluxo', 'temporada'): (
+        'Para temporada: ritmo favorável para renovar o ânimo, criar conexões e viver uma fase '
+        'mais aberta e inspiradora.'
+    ),
+    ('fluxo', 'moradia'): (
+        'Para moradia: traz bem-estar e receptividade no dia a dia; vale equilibrar o conforto '
+        'com objetivos práticos de longo prazo.'
+    ),
+    ('construcao', 'viagem'): (
+        'Para viagem curta: energia produtiva e focada — ótima para viagens de negócios, estudos '
+        'ou metas específicas, menos voltada ao descanso puro.'
+    ),
+    ('construcao', 'temporada'): (
+        'Para temporada: excelente escolha para estruturar projetos, estudar, empreender ou '
+        'consolidar resultados em meses a 2 anos.'
+    ),
+    ('construcao', 'moradia'): (
+        'Para moradia: sustenta constância, carreira e crescimento concreto; pede organização '
+        'para não transformar a rotina em cobrança excessiva.'
+    ),
+    ('transformacao', 'viagem'): (
+        'Para viagem curta: experiência marcante e reveladora — boa para viradas de perspectiva, '
+        'autoconhecimento ou retiros, em doses curtas.'
+    ),
+    ('transformacao', 'temporada'): (
+        'Para temporada: potente para ciclos de reinvenção pessoal ou profissional com começo, '
+        'meio e fim bem definidos.'
+    ),
+    ('transformacao', 'moradia'): (
+        'Para moradia: energia profunda e intensa no longo prazo — pede clareza emocional e '
+        'validação completa no Mapa Natal e no Mapa Relocado.'
+    ),
+}
 
 BODY_THEMES = {
     'sun': 'identidade, vitalidade, brilho pessoal e protagonismo',
@@ -238,7 +278,7 @@ def intensity_label(distance_km):
     return 'Fora da faixa de influência (> 1000 km)'
 
 
-def describe_line(body, angle, distance_km, *, goal_id=None):
+def describe_line(body, angle, distance_km, *, goal_id=None, horizon=None):
     """Retorna título, intensidade, perfil neutro e leitura astrológica para uma linha planetária."""
     body_label = BODY_LABELS.get(body, body)
     angle_label = ANGLE_LABELS.get(angle, angle)
@@ -249,6 +289,13 @@ def describe_line(body, angle, distance_km, *, goal_id=None):
         (body, angle),
         f'Ativa temas ligados a {BODY_THEMES.get(body, body_label)} {ANGLE_THEMES.get(angle, angle_label)}.',
     )
+    horizon_guidance = ''
+    if horizon:
+        resolved_horizon = horizon if horizon in HORIZONS else 'moradia'
+        horizon_guidance = HORIZON_PROFILE_GUIDANCE.get(
+            (profile['id'], resolved_horizon),
+            '',
+        )
     return {
         'title': f'{body_label} · {angle} ({angle_label})',
         'human_title': f'{body_label} · {scenario_short}',
@@ -257,6 +304,7 @@ def describe_line(body, angle, distance_km, *, goal_id=None):
         'profile_label': profile['label'],
         'intensity': intensity_label(distance_km),
         'summary': summary,
+        'horizon_guidance': horizon_guidance,
     }
 
 

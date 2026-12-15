@@ -52,6 +52,7 @@
     activeAngles: new Set(['MC', 'IC', 'ASC', 'DSC']),
     activeBodies: new Set(mapData.bodies || []),
     activeGoalId: null,
+    activeHorizon: 'moradia',
     allowedLineKeys: isClientMode ? new Set() : null,
     offlineGeometryLoaded: false,
     offlineGeometryLoading: false,
@@ -65,6 +66,7 @@
       country: mapData.country || '',
     },
     lastInspect: null,
+    lastInspectTarget: null,
     paranOrb: 2,
     selectedParanKey: null,
     relocatedIds: new Set((mapData.relocated_points || []).map((item) => item.id)),
@@ -680,6 +682,11 @@
       const lat = Number(payload.latitude);
       let clientParansHtml = '';
 
+      const chevronSvg =
+        '<svg class="astro-crossing-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+        '<polyline points="6 9 12 15 18 9"></polyline>' +
+        '</svg>';
+
       if (shown.length > 0) {
         clientParansHtml =
           '<div class="astro-crossings-box is-client">' +
@@ -687,11 +694,7 @@
           '<h4>Influências de fundo nesta faixa</h4>' +
           '</div>' +
           '<p class="astro-crossings-hint">' +
-          'Além das linhas, encontros entre astros criam um clima contínuo que acompanha toda a faixa entre ' +
-          formatLatPt(Math.max(-85, lat - orb)) +
-          ' e ' +
-          formatLatPt(Math.min(85, lat + orb)) +
-          '.' +
+          'Toque em um item abaixo para ler a interpretação.' +
           '</p>' +
           shown
             .map((item) => {
@@ -708,6 +711,8 @@
                 (isSelected ? ' is-active' : '') +
                 '" data-paran-key="' +
                 escapeHtml(key) +
+                '" aria-expanded="' +
+                (isSelected ? 'true' : 'false') +
                 '">' +
                 '<div class="astro-crossing-head">' +
                 '<span class="astro-crossing-title">' +
@@ -716,13 +721,18 @@
                 escapeHtml(item.human_label || item.label) +
                 '</span>' +
                 '</span>' +
+                chevronSvg +
                 '</div>' +
-                '<p>' +
-                escapeHtml(item.human_summary || item.interpretation || '') +
-                '</p>' +
-                '<span class="astro-crossing-where">' +
-                escapeHtml(whereText) +
-                '</span>' +
+                (isSelected
+                  ? '<div class="astro-crossing-body">' +
+                    '<p>' +
+                    escapeHtml(item.human_summary || item.interpretation || '') +
+                    '</p>' +
+                    '<span class="astro-crossing-where">' +
+                    escapeHtml(whereText) +
+                    '</span>' +
+                    '</div>'
+                  : '') +
                 '</button>'
               );
             })
@@ -735,35 +745,12 @@
           '</div>';
       }
 
-      const techLines = (payload.lines || [])
-        .slice(0, 6)
-        .map(
-          (item) =>
-            '<li>' +
-            escapeHtml(item.line_label) +
-            ' — ' +
-            Number(item.distance_km).toFixed(1) +
-            ' km</li>'
-        )
-        .join('');
-      const crossingsCount = activeCrossings.length;
-      inspectorCrossingsEl.innerHTML =
-        clientParansHtml +
-        '<details class="client-tech-details">' +
-        '<summary>Ver detalhes técnicos</summary>' +
-        '<p class="astro-crossings-hint">' +
-        'Coordenadas: ' +
-        payload.latitude.toFixed(3) +
-        '°, ' +
-        payload.longitude.toFixed(3) +
-        '°' +
-        (crossingsCount > 0 ? ' · ' + crossingsCount + ' cruzamento(s) na latitude' : '') +
-        '</p>' +
-        '<ul class="client-tech-list">' +
-        techLines +
-        '</ul>' +
-        '</details>';
+      inspectorCrossingsEl.innerHTML = clientParansHtml;
     } else {
+      const chevronSvg =
+        '<svg class="astro-crossing-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+        '<polyline points="6 9 12 15 18 9"></polyline>' +
+        '</svg>';
       const orbButtonsHtml =
         '<div class="astro-paran-orb-group" role="group" aria-label="Orbe de latitude dos parans">' +
         [1, 2]
@@ -787,11 +774,11 @@
             state.paranOrb +
             '° desta latitude.</p>'
           : '<p class="astro-crossings-hint">' +
-            'Os cruzamentos abaixo ocorrem na faixa de ' +
+            'Faixa de ' +
             formatLatPt(payload.latitude) +
             ' (±' +
             state.paranOrb +
-            '°) e exercem influência contínua neste local:' +
+            '°) · clique em um paran para expandir a leitura:' +
             '</p>' +
             shown
               .map((item) => {
@@ -802,6 +789,8 @@
                   (isSelected ? ' is-active' : '') +
                   '" data-paran-key="' +
                   escapeHtml(key) +
+                  '" aria-expanded="' +
+                  (isSelected ? 'true' : 'false') +
                   '">' +
                   '<div class="astro-crossing-head">' +
                   '<span class="astro-crossing-title">' +
@@ -810,21 +799,26 @@
                   escapeHtml(item.label) +
                   '</span>' +
                   '</span>' +
+                  '<span class="astro-crossing-right">' +
                   '<span class="astro-crossing-meta">' +
                   formatLatPt(item.latitude) +
                   ' · Δ ' +
                   Number(item.lat_diff_km).toFixed(0) +
                   ' km</span>' +
+                  chevronSvg +
+                  '</span>' +
                   '</div>' +
-                  '<p>' +
-                  escapeHtml(item.interpretation || '') +
-                  '</p>' +
                   (isSelected
-                    ? '<span class="astro-crossing-where">Cruzamento em ' +
+                    ? '<div class="astro-crossing-body">' +
+                      '<p>' +
+                      escapeHtml(item.interpretation || '') +
+                      '</p>' +
+                      '<span class="astro-crossing-where">Cruzamento em ' +
                       formatLatPt(item.latitude, 2) +
                       ', ' +
                       formatLonPt(item.longitude, 2) +
-                      '</span>'
+                      '</span>' +
+                      '</div>'
                     : '') +
                   '</button>'
                 );
@@ -937,7 +931,10 @@
       const profileId = interp.profile || 'fluxo';
       const profileLabel = interp.profile_label || 'Lazer';
       const cardTitleHtml = isClientMode
-        ? escapeHtml(interp.human_title || selectedLine.line_label)
+        ? (glyphHtml ? glyphHtml + ' ' : '') +
+          '<span>' +
+          escapeHtml(interp.human_title || selectedLine.line_label) +
+          '</span>'
         : (glyphHtml ? glyphHtml + ' ' : '') +
           '<span>' +
           escapeHtml(
@@ -946,6 +943,14 @@
               Number(selectedLine.distance_km).toFixed(1) +
               ' km'
           ) +
+          '</span>';
+
+      const profilePillHtml = isClientMode
+        ? ''
+        : '<span class="profile-pill is-' +
+          escapeHtml(profileId) +
+          '">' +
+          escapeHtml(profileLabel) +
           '</span>';
 
       let natalHtml = '';
@@ -959,17 +964,22 @@
           '</div>';
       }
 
+      let horizonHtml = '';
+      if (isClientMode && interp.horizon_guidance) {
+        horizonHtml =
+          '<div class="client-horizon-callout">' +
+          '<strong>Neste horizonte:</strong> ' +
+          escapeHtml(interp.horizon_guidance) +
+          '</div>';
+      }
+
       cards.push(
         '<div class="astro-reading-card">' +
           '<div class="astro-reading-head">' +
           '<h4>' +
           cardTitleHtml +
           '</h4>' +
-          '<span class="profile-pill is-' +
-          escapeHtml(profileId) +
-          '">' +
-          escapeHtml(profileLabel) +
-          '</span>' +
+          profilePillHtml +
           '</div>' +
           '<span class="astro-reading-intensity">' +
           escapeHtml(interp.intensity || '') +
@@ -977,6 +987,7 @@
           '<p>' +
           escapeHtml(interp.summary || '') +
           '</p>' +
+          horizonHtml +
           natalHtml +
           '</div>'
       );
@@ -999,7 +1010,7 @@
       if (isClientMode) {
         metaText = payload.is_curated
           ? 'Cidade selecionada pelo seu astrólogo (validada nas 3 etapas).'
-          : 'Pesquisa livre no mapa · primeiro olhar das linhas mais próximas.';
+          : '';
       } else {
         const popText = loc.population
           ? ' · pop. ' + Number(loc.population).toLocaleString('pt-BR')
@@ -1010,7 +1021,7 @@
     } else {
       inspectorTitleEl.textContent = fallbackTitle || 'Ponto clicado no mapa';
       metaText = isClientMode
-        ? 'Ponto explorado no mapa · linhas mais próximas desta região.'
+        ? ''
         : payload.latitude.toFixed(4) + '°, ' + payload.longitude.toFixed(4) + '° · coordenada livre';
     }
     inspectorMetaEl.textContent = metaText;
@@ -1021,7 +1032,7 @@
       inspectorInfoBtnEl.setAttribute('aria-expanded', 'false');
       inspectorMetaEl.hidden = true;
     } else {
-      inspectorMetaEl.hidden = false;
+      inspectorMetaEl.hidden = !metaText;
     }
 
     let filteredLines = (payload.lines || []).filter(
@@ -1054,7 +1065,10 @@
           const interp = item.interpretation || {};
           const selectedClass = idx === 0 ? ' class="is-selected"' : '';
           const lineNameHtml = isClientMode
-            ? escapeHtml(interp.human_title || item.line_label)
+            ? (glyphHtml ? glyphHtml + ' ' : '') +
+              '<span>' +
+              escapeHtml(interp.human_title || item.line_label) +
+              '</span>'
             : (glyphHtml ? glyphHtml + ' ' : '') +
               '<span>' +
               escapeHtml(item.line_label) +
@@ -1114,11 +1128,6 @@
           '<p>' +
           escapeHtml(payload.curated_note) +
           '</p>' +
-          '</div>';
-      } else if (!payload.is_curated) {
-        inspectorActionsEl.innerHTML =
-          '<div class="client-gentle-note">' +
-          'Esta é uma exploração livre das linhas próximas. Para decisões grandes, como morar fora ou projetos longos, vale validar com seu astrólogo o Mapa Natal e o Mapa Relocado deste destino.' +
           '</div>';
       }
     } else if (loc && loc.id) {
@@ -1302,6 +1311,13 @@
     const serial = ++state.inspectSerial;
     const safeLat = Math.max(-85, Math.min(85, Number(lat)));
     const normLon = normalizeLon(Number(lon));
+    state.lastInspectTarget = {
+      lat: safeLat,
+      lon: normLon,
+      locationId: locationId || null,
+      fallbackTitle: fallbackTitle || '',
+      options: opts,
+    };
     state.selectedParanKey = null;
     clearParansOnMap();
     showClickPin(safeLat, normLon);
@@ -1326,6 +1342,9 @@
     }
     if (state.activeGoalId) {
       params.set('goal', state.activeGoalId);
+    }
+    if (isClientMode && state.activeHorizon) {
+      params.set('horizon', state.activeHorizon);
     }
     if (locationId) {
       params.set('location_id', locationId);
@@ -1568,6 +1587,10 @@
       state.activeGoalId = null;
       state.allowedLineKeys = isClientMode ? new Set() : null;
       syncGoalButtons('');
+    } else if (goalId === '__all__') {
+      state.activeGoalId = null;
+      state.allowedLineKeys = null;
+      syncGoalButtons('__all__');
     } else {
       const goal = goalsById[goalId];
       if (!goal) {
@@ -1681,16 +1704,34 @@
 
   document.querySelectorAll('#astro-pdf-form textarea').forEach(attachTextareaCornerResizer);
 
-  // Horizon selector guidance (Astrologer Studio)
+  // Horizon selector guidance (Astrologer Studio & Client View)
   const horizonTipEl = document.getElementById('studio-horizon-tip');
+  function selectHorizon(horizonKey, options) {
+    const opts = options || {};
+    const resolvedKey = horizonKey || 'moradia';
+    state.activeHorizon = resolvedKey;
+    document.querySelectorAll('[data-astro-horizon]').forEach((el) => {
+      const isMatch = (el.getAttribute('data-astro-horizon') || '') === resolvedKey;
+      el.classList.toggle('is-active', isMatch);
+      if (isMatch && horizonTipEl) {
+        horizonTipEl.textContent = el.getAttribute('data-horizon-tip') || '';
+      }
+    });
+    if (isClientMode && !opts.skipReinspect && state.lastInspectTarget) {
+      const target = state.lastInspectTarget;
+      inspectPoint(
+        target.lat,
+        target.lon,
+        target.locationId,
+        target.fallbackTitle,
+        target.options
+      );
+    }
+  }
+
   document.querySelectorAll('[data-astro-horizon]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      document.querySelectorAll('[data-astro-horizon]').forEach((el) => {
-        el.classList.toggle('is-active', el === btn);
-      });
-      if (horizonTipEl) {
-        horizonTipEl.textContent = btn.getAttribute('data-horizon-tip') || '';
-      }
+      selectHorizon(btn.getAttribute('data-astro-horizon') || 'moradia');
     });
   });
 

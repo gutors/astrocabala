@@ -25,7 +25,7 @@ from portal.astrocartography import (
     normalize_longitude,
     resolve_relocated_locations,
 )
-from portal.astrocartography_interpretations import intensity_label
+from portal.astrocartography_interpretations import describe_line, intensity_label
 from portal.astrocartography_pdf import render_astrocartography_pdf
 from portal.astrocartography_svg import render_map_svg
 from portal.locations import get_location, list_cities_in_bbox, search
@@ -1236,7 +1236,10 @@ class AstrocartographyDualInterfaceTests(unittest.TestCase):
         client_html = client_resp.get_data(as_text=True)
         self.assertIn('Cidades Selecionadas para Você', client_html)
         self.assertIn('Excelente equilíbrio para construir raízes com leveza.', client_html)
-        self.assertIn('O que você quer explorar?', client_html)
+        self.assertIn('Explore seu mapa', client_html)
+        self.assertIn('client-goal-select', client_html)
+        self.assertNotIn('O que você quer explorar?', client_html)
+        self.assertNotIn('Explore seu Mapa por Intenção', client_html)
         self.assertIn('Nodo Norte', client_html)
         self.assertIn('Nodo Sul', client_html)
         self.assertNotIn(f'/mapas/{chart_id}', client_html)
@@ -1424,3 +1427,70 @@ class AstrocartographyDualInterfaceTests(unittest.TestCase):
 
         client_reading = describe_crossing_client('jupiter', 'IC', 'mercury', 'ASC')
         self.assertEqual(client_reading['human_summary'], reading_jup_ic)
+
+    def test_client_horizon_guidance_and_all_lines_option(self):
+        # Criterion 4: describe_line with horizon returns contextual guidance and stays backwards-compatible
+        legacy = describe_line('venus', 'MC', 120.0, goal_id='carreira')
+        self.assertEqual(legacy['horizon_guidance'], '')
+
+        viagem = describe_line('venus', 'MC', 120.0, goal_id='carreira', horizon='viagem')
+        self.assertIn('viagem curta', viagem['horizon_guidance'].lower())
+
+        moradia_pluto = describe_line('pluto', 'MC', 120.0, goal_id='carreira', horizon='moradia')
+        self.assertIn('moradia', moradia_pluto['horizon_guidance'].lower())
+        self.assertIn('profunda', moradia_pluto['horizon_guidance'].lower())
+
+        fallback = describe_line('venus', 'MC', 120.0, horizon='invalido')
+        self.assertIn('moradia', fallback['horizon_guidance'].lower())
+
+        # Criteria 1, 2, 4, 5: client page and inspect API
+        client, token, path = self.app_client()
+        chart_id = self.create_case(client, token)
+        lisbon = search(DATA / 'catalog.sqlite', 'Lisbon')[0]
+
+        share_resp = client.post(
+            f'/mapas/{chart_id}/astrocartografia/compartilhar',
+            data={'csrf': token},
+            follow_redirects=False,
+        )
+        self.assertEqual(share_resp.status_code, 302)
+        store = Storage(path / 'atendimentos.sqlite')
+        share = store.get_astrocartography_share_for_chart(chart_id)
+        share_token = share['token']
+
+        page_resp = client.get(
+            f'/cliente/astrocartografia/{share_token}',
+            headers={'Host': 'portal.externo.example'},
+        )
+        self.assertEqual(page_resp.status_code, 200)
+        html = page_resp.get_data(as_text=True)
+
+        idx_clean = html.index('Mapa limpo (escolha um objetivo)')
+        idx_all = html.index('<option value="__all__">Todas as linhas</option>')
+        idx_first_goal = html.index('<option value="carreira">')
+        self.assertLess(idx_clean, idx_all)
+        self.assertLess(idx_all, idx_first_goal)
+
+        self.assertIn('data-astro-horizon="viagem"', html)
+        self.assertIn('data-astro-horizon="temporada"', html)
+        self.assertIn('data-astro-horizon="moradia"', html)
+        self.assertIn('id="studio-horizon-tip"', html)
+
+        inspect_viagem = client.get(
+            f'/api/cliente/astrocartografia/{share_token}/inspecionar'
+            f'?location_id={lisbon["id"]}&goal=__all__&horizon=viagem',
+            headers={'Host': 'portal.externo.example'},
+        )
+        self.assertEqual(inspect_viagem.status_code, 200)
+        payload = inspect_viagem.get_json()
+        self.assertEqual(payload['horizon'], 'viagem')
+        self.assertTrue(payload['lines'])
+        self.assertIn('viagem curta', payload['lines'][0]['interpretation']['horizon_guidance'].lower())
+
+        inspect_invalid = client.get(
+            f'/api/cliente/astrocartografia/{share_token}/inspecionar'
+            f'?location_id={lisbon["id"]}&horizon=desconhecido',
+            headers={'Host': 'portal.externo.example'},
+        )
+        self.assertEqual(inspect_invalid.status_code, 200)
+        self.assertEqual(inspect_invalid.get_json()['horizon'], 'moradia')

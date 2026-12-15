@@ -1,14 +1,3 @@
-:root {
-  color-scheme: light;
-  --ink: #172e2b;
-  --muted: #4b655f;
-  --line: #c7d5cf;
-  --accent: #245c4a;
-  --paper: #ffffff;
-  --bg: #edf3ef;
-  --gold: #b77b18;
-}
-
 * {
   box-sizing: border-box;
 }
@@ -44,9 +33,9 @@ summary:focus-visible {
 }
 
 .client-header {
-  background: #183e33;
-  color: #ffffff;
-  border-bottom: 2px solid #c69a45;
+  background: var(--deep);
+  color: var(--paper);
+  border-bottom: 2px solid var(--seal-gold);
   padding: 24px max(24px, calc((100vw - 1140px) / 2));
   display: flex;
   justify-content: space-between;
@@ -71,13 +60,13 @@ summary:focus-visible {
 .client-header-brand h1 {
   margin: 0 0 6px;
   font-size: clamp(2.1rem, 3.2vw, 2.75rem);
-  color: #ffffff;
+  color: var(--paper);
 }
 
 .client-header-meta {
   margin: 0;
   font-size: 14.5px;
-  color: #cbe0d6;
+  color: var(--on-dark-muted);
 }
 
 .client-header-actions {
@@ -92,9 +81,9 @@ summary:focus-visible {
   align-items: center;
   gap: 8px;
   background: rgba(255, 255, 255, 0.12);
-  color: #ffffff;
+  color: var(--paper);
   border: 1px solid rgba(255, 255, 255, 0.34);
-  border-radius: 7px;
+  border-radius: var(--radius-md);
   padding: 10px 16px;
   font: 600 14.5px/1.2 system-ui, sans-serif;
   cursor: pointer;
@@ -107,7 +96,7 @@ summary:focus-visible {
 .client-header-btn.is-install {
   border-color: rgba(224, 186, 104, 0.6);
   background: rgba(224, 186, 104, 0.16);
-  color: #fff6df;
+  color: var(--on-dark-gold);
 }
 
 .client-header-btn.is-install:hover {
@@ -135,7 +124,7 @@ summary:focus-visible {
 .client-section-head h2 {
   margin: 0 0 6px;
   font-size: 1.75rem;
-  color: #183e33;
+  color: var(--deep);
 }
 
 .client-section-head p {
@@ -153,12 +142,12 @@ summary:focus-visible {
 .client-city-card {
   background: var(--paper);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   padding: 20px 22px;
   display: flex;
   flex-direction: column;
   gap: 12px;
-  box-shadow: 0 2px 10px rgba(23, 46, 43, 0.05);
+  box-shadow: var(--shadow-hairline);
 }
 
 .client-city-head {
@@ -171,7 +160,7 @@ summary:focus-visible {
 .client-city-head h3 {
   margin: 0;
   font-size: 1.32rem;
-  color: #183e33;
+  color: var(--deep);
 }
 
 .client-city-badges {
@@ -184,11 +173,11 @@ summary:focus-visible {
   display: inline-flex;
   align-items: center;
   padding: 3px 9px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   font: 600 12px/1.2 system-ui, sans-serif;
-  background: #edf3ef;
-  color: #214a3c;
-  border: 1px solid #cadad2;
+  background: var(--bg);
+  color: var(--accent-hover);
+  border: 1px solid var(--line);
 }
 
 .client-city-note {
@@ -203,9 +192,9 @@ summary:focus-visible {
   margin: 0;
   padding: 10px 12px;
   list-style: none;
-  background: #f7faf8;
-  border: 1px solid #dce7e1;
-  border-radius: 7px;
+  background: var(--surface-tinted);
+  border: 1px solid var(--line-subtle);
+  border-radius: var(--radius-md);
   display: flex;
   flex-direction: column;
   gap: 5px;
@@ -223,30 +212,30 @@ summary:focus-visible {
   align-items: center;
   gap: 7px;
   background: var(--accent);
-  color: #ffffff;
+  color: var(--paper);
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   padding: 10px 16px;
   font: 600 14.5px/1.2 system-ui, sans-serif;
   cursor: pointer;
 }
 
 .client-focus-btn:hover {
-  background: #1d4c3d;
+  background: var(--accent-hover);
 }
 
 .client-general-note {
   margin-top: 18px;
   padding: 16px 20px;
-  background: #f7faf8;
+  background: var(--surface-tinted);
   border: 1px solid var(--line);
-  border-radius: 9px;
+  border-radius: var(--radius-md);
 }
 
 .client-general-note h3 {
   margin: 0 0 6px;
   font-size: 1.15rem;
-  color: #183e33;
+  color: var(--deep);
 }
 
 .client-general-note p {
@@ -257,7 +246,7 @@ summary:focus-visible {
 .client-empty-curated {
   background: var(--paper);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   padding: 20px 22px;
   color: var(--muted);
 }
@@ -266,14 +255,42 @@ summary:focus-visible {
 .client-map-panel {
   background: var(--paper);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   padding: 22px;
+}
+
+#explorar-mapa {
+  width: 100vw;
+  max-width: none;
+  position: relative;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 0;
+  border-left: 0;
+  border-right: 0;
+  padding-left: 20px;
+  padding-right: 20px;
+}
+
+.client-horizon-callout {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-tinted);
+  border: 1px solid var(--line);
+  font-size: 12.8px;
+  line-height: 1.44;
+  color: var(--ink);
+}
+
+.client-horizon-callout strong {
+  color: var(--deep);
 }
 
 .client-intent-bar {
   border: 1px solid var(--line);
-  border-radius: 8px;
-  background: #f7faf8;
+  border-radius: var(--radius-md);
+  background: var(--surface-tinted);
   padding: 14px 16px;
   margin-bottom: 14px;
   display: flex;
@@ -297,12 +314,12 @@ summary:focus-visible {
 /* Client inspector extras */
 .client-curated-note-box {
   padding: 11px 12px;
-  border-radius: 7px;
-  background: #fdf8eb;
-  border: 1px solid #e4cf9b;
+  border-radius: var(--radius-md);
+  background: var(--warning-wash);
+  border: 1px solid var(--warning-border);
   font-size: 13.5px;
   line-height: 1.45;
-  color: #4f360a;
+  color: var(--warning-ink);
 }
 
 .client-curated-note-box strong {
@@ -316,12 +333,12 @@ summary:focus-visible {
 
 .client-gentle-note {
   padding: 10px 12px;
-  border-radius: 7px;
-  background: #f2f7f4;
-  border: 1px solid #cce0d5;
+  border-radius: var(--radius-md);
+  background: var(--on-dark);
+  border: 1px solid var(--line);
   font-size: 12.8px;
   line-height: 1.42;
-  color: #2c4c42;
+  color: var(--accent-hover);
 }
 
 .client-tech-details {
@@ -348,33 +365,35 @@ summary:focus-visible {
 .client-guide-panel {
   background: var(--paper);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   padding: 26px;
 }
 
 .client-steps-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-  margin: 18px 0 26px;
+  grid-template-columns: 1fr;
+  gap: 10px;
+  margin: 10px 0 0;
 }
 
 .client-step-box {
   border: 1px solid var(--line);
-  border-radius: 8px;
-  background: #fafcfb;
-  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: var(--surface-tinted);
+  padding: 12px 14px;
 }
 
-.client-step-box h3 {
-  margin: 0 0 6px;
-  font-size: 1.12rem;
-  color: #183e33;
+.client-step-box h4 {
+  margin: 0 0 5px;
+  font-family: Georgia, serif;
+  font-weight: 400;
+  font-size: 1.05rem;
+  color: var(--deep);
 }
 
 .client-step-box p {
   margin: 0;
-  font-size: 14px;
+  font-size: 13.8px;
   color: var(--muted);
 }
 
@@ -387,15 +406,15 @@ summary:focus-visible {
 
 .client-scenario-box {
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   padding: 12px 14px;
-  background: #fafcfb;
+  background: var(--surface-tinted);
 }
 
 .client-scenario-box strong {
   display: block;
   margin-bottom: 4px;
-  color: #183e33;
+  color: var(--deep);
 }
 
 .client-scenario-box p {
@@ -413,7 +432,7 @@ summary:focus-visible {
   font-family: Georgia, serif;
   font-weight: 400;
   font-size: 1.12rem;
-  color: #183e33;
+  color: var(--deep);
 }
 
 .client-glossary-grid {
@@ -424,17 +443,47 @@ summary:focus-visible {
 
 .client-glossary-item {
   border: 1px solid var(--line);
-  border-radius: 7px;
+  border-radius: var(--radius-md);
   padding: 10px 12px;
-  background: #fafcfb;
+  background: var(--surface-tinted);
+}
+
+.client-guide-intro {
+  margin: 0 0 12px;
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--muted);
+  max-width: 74ch;
 }
 
 .client-glossary-item-top {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 8px;
+  gap: 6px 8px;
   margin-bottom: 5px;
+}
+
+.client-glossary-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ink);
+}
+
+.client-glossary-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.client-glossary-glyph svg {
+  width: 16px;
+  height: 16px;
+  display: block;
 }
 
 .client-glossary-item p {
@@ -446,7 +495,7 @@ summary:focus-visible {
 
 .client-footer {
   border-top: 1px solid var(--line);
-  background: #f5f9f6;
+  background: var(--surface-tinted);
   padding: 24px max(24px, calc((100vw - 1140px) / 2));
 }
 
@@ -469,7 +518,7 @@ summary:focus-visible {
   font: 700 13px/1.2 Georgia, serif;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #183e33;
+  color: var(--deep);
 }
 
 .client-footer-author {
@@ -493,5 +542,11 @@ summary:focus-visible {
   .client-steps-grid,
   .client-scenarios-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 720px) {
+  #explorar-mapa {
+    padding: 18px 12px;
   }
 }

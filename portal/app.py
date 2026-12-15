@@ -1532,10 +1532,11 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
     def _build_relocated_date_presets():
         base = parse_transit_date(today_iso(), default_today=True)
         return [
-            {'iso': base.isoformat(), 'label': 'Hoje'},
-            {'iso': (base + timedelta(days=90)).isoformat(), 'label': '+3 meses'},
-            {'iso': (base + timedelta(days=180)).isoformat(), 'label': '+6 meses'},
-            {'iso': (base + timedelta(days=365)).isoformat(), 'label': '+1 ano'},
+            {'iso': (base - timedelta(days=180)).isoformat(), 'offset': -180, 'label': '-6 meses'},
+            {'iso': base.isoformat(), 'offset': 0, 'label': 'Hoje'},
+            {'iso': (base + timedelta(days=180)).isoformat(), 'offset': 180, 'label': '+6 meses'},
+            {'iso': (base + timedelta(days=365)).isoformat(), 'offset': 365, 'label': '+1 ano'},
+            {'iso': (base + timedelta(days=730)).isoformat(), 'offset': 730, 'label': '+2 anos'},
         ]
 
     @app.get('/mapas/<int:chart_id>/astrocartografia/transitos')
@@ -1599,6 +1600,9 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
                 astro_data=astro_data,
                 include_svg=True,
             )
+            ephemeris_track = build_ephemeris_track(
+                ephemeris_path=root / 'ephe',
+            )
         except (ValueError, EphemerisError, FileNotFoundError) as exc:
             return str(exc), 400
 
@@ -1614,6 +1618,7 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             'save_url': f'/mapas/{chart_id}/astrocartografia/transitos/salvar',
             'client_share_url': client_share_url or '',
             'selected_city_id': selected_city_id,
+            'ephemeris_track': ephemeris_track,
             'data': initial_data,
         }
 
@@ -2607,7 +2612,10 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
         _, draft, chart, _ = _load_client_share(token)
         draft_data = draft['data']
         method = draft_data.get('method', 'in_mundo')
-        goal_id = request.args.get('goal', '').strip() or None
+        raw_goal = request.args.get('goal', '').strip()
+        goal_id = raw_goal if raw_goal in GOALS_BY_ID else None
+        raw_horizon = request.args.get('horizon', '').strip()
+        horizon = raw_horizon if raw_horizon in HORIZONS else 'moradia'
         location_id = request.args.get('location_id', '').strip() or None
 
         try:
@@ -2671,6 +2679,7 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
                         item['angle'],
                         item['distance_km'],
                         goal_id=goal_id,
+                        horizon=horizon,
                     ),
                 }
                 for item in matches
@@ -2712,6 +2721,7 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
                 'location': location_payload,
                 'is_curated': curated_match is not None,
                 'curated_note': curated_match['note'] if curated_match else '',
+                'horizon': horizon,
                 'lines': enriched_lines,
                 'zeniths': nearby_zeniths,
                 'crossings': crossings,

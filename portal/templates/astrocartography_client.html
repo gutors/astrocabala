@@ -152,34 +152,53 @@
 
     <section class="client-section client-map-panel" id="explorar-mapa">
       <div class="client-section-head">
-        <h2>Explore seu Mapa por Intenção</h2>
-        <p>
-          O mapa abre limpo para facilitar a leitura. Escolha abaixo o que você deseja explorar ou pesquise qualquer cidade do mundo.
-        </p>
+        <h2>Explore seu mapa</h2>
       </div>
 
-      <div class="client-intent-bar">
-        <div class="client-intent-head">
-          <strong>O que você quer explorar?</strong>
+      <div class="studio-layer1-bar">
+        <div class="studio-layer1-row">
+          <label class="studio-bar-label" for="client-goal-select">Objetivo:</label>
+          <select
+            id="client-goal-select"
+            class="studio-goal-select"
+            data-astro-goal-select
+            aria-label="Escolher objetivo para destacar no mapa"
+          >
+            <option value="" selected>Mapa limpo (escolha um objetivo)</option>
+            <option value="__all__">Todas as linhas</option>
+            {% for goal in goals %}
+            <option value="{{ goal.id }}">{{ goal.label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="studio-layer1-row">
+          <span class="studio-bar-label">Horizonte:</span>
+          <div class="astro-map-group" role="group" aria-label="Contexto de horizonte temporal">
+            {% for h_key, h_info in horizons.items() %}
+            <button
+              type="button"
+              class="astro-chip{% if h_key == 'moradia' %} is-active{% endif %}"
+              data-astro-horizon="{{ h_key }}"
+              data-horizon-tip="{{ h_info.description }}"
+            >{{ h_info.short_label }}</button>
+            {% endfor %}
+          </div>
+          <span class="studio-horizon-tip" id="studio-horizon-tip">{{ horizons.moradia.description }}</span>
+        </div>
+
+        <div class="studio-layer1-row">
+          <label class="studio-bar-label" for="astro-map-city-search">Cidade:</label>
           <div class="astro-map-search">
             <input
               type="search"
               id="astro-map-city-search"
               autocomplete="off"
-              placeholder="Pesquisar qualquer cidade do mundo..."
-              aria-label="Pesquisar qualquer cidade do mundo"
+              placeholder="Ir para uma cidade no mapa..."
+              aria-label="Ir para uma cidade no mapa"
             >
             <div id="astro-map-city-results" class="astro-map-search-results"></div>
           </div>
-        </div>
-
-        <div class="astro-map-group" role="group" aria-label="Escolher intenção para destacar no mapa">
-          <button type="button" class="astro-chip is-active" data-astro-goal="">Mapa limpo</button>
-          {% for goal in goals %}
-          <button type="button" class="astro-chip" data-astro-goal="{{ goal.id }}">
-            {{ goal.short_label }}
-          </button>
-          {% endfor %}
         </div>
 
         <div id="studio-goal-profiles" class="studio-goal-profiles" hidden></div>
@@ -210,76 +229,6 @@
             <div id="astro-inspector-crossings"></div>
           </aside>
         </div>
-      </div>
-    </section>
-
-    <section class="client-section client-guide-panel" id="guia-cliente">
-      <div class="client-section-head">
-        <h2>Guia Rápido de Leitura</h2>
-        <p>
-          O primeiro passo para escolher uma linha no mapa é entender o que cada uma das <strong>4 linhas angulares</strong> ativa na sua vida.
-        </p>
-      </div>
-
-      <h3>As 4 Linhas do Mapa (Ponto de Partida)</h3>
-      <div class="client-scenarios-grid">
-        {% for line in angular_lines_guide %}
-        <div class="client-scenario-box">
-          <strong>{{ line.name }} · {{ line.house }}</strong>
-          <p><strong>{{ line.headline }}.</strong> {{ line.summary }}</p>
-        </div>
-        {% endfor %}
-      </div>
-
-      <div class="client-steps-grid" style="margin-top:20px">
-        <div class="client-step-box">
-          <h3>1. Comece pelas suas cidades</h3>
-          <p>As cidades no topo já passaram pela análise completa do seu Mapa Natal e do Mapa Relocado de cada destino.</p>
-        </div>
-        <div class="client-step-box">
-          <h3>2. Escolha uma intenção</h3>
-          <p>Para explorar outros lugares, escolha primeiro o tema que deseja viver — evitando olhar dezenas de linhas de uma vez.</p>
-        </div>
-        <div class="client-step-box">
-          <h3>3. Considere o tempo da estadia</h3>
-          <p>Um destino pode ser incrível para férias curtas e intenso para morar (ou ótimo para um projeto de 1 a 2 anos).</p>
-        </div>
-      </div>
-
-      <h3>Os 3 Ritmos de Energia</h3>
-      <div class="guide-profiles-row">
-        {% for p_key, p_info in energy_profiles.items() %}
-        <div class="guide-profile-box is-{{ p_key }}">
-          <span class="profile-pill is-{{ p_key }}">{{ p_info.label }}</span>
-          <p>{{ p_info.description }}</p>
-        </div>
-        {% endfor %}
-      </div>
-
-      <h3 style="margin-top:26px">O Significado dos Astros e dos Nodos Lunares</h3>
-      {% for group in client_glossary %}
-      <div class="client-glossary-group">
-        <h4>{{ group.group }}</h4>
-        <div class="client-glossary-grid">
-          {% for item in group['items'] %}
-          <div class="client-glossary-item">
-            <div class="client-glossary-item-top">
-              <strong>{{ item.label }}</strong>
-              <span class="profile-pill is-{{ item.profile }}">
-                {{ energy_profiles[item.profile].label }}
-              </span>
-            </div>
-            <p>{{ item.text }}</p>
-          </div>
-          {% endfor %}
-        </div>
-      </div>
-      {% endfor %}
-
-      <div class="client-general-note" style="margin-top:24px">
-        <h3>{{ relocation_mechanism_guide.title }}</h3>
-        <p>{{ relocation_mechanism_guide.summary }}</p>
-        <p style="margin-top:8px">{{ relocation_mechanism_guide.detail }}</p>
       </div>
     </section>
   </main>
@@ -314,7 +263,29 @@
         </button>
       </div>
       <div class="guide-drawer-body">
-        <h3 style="margin-top:0">As 4 Linhas do Mapa (Por onde começar)</h3>
+        <h3 style="margin-top:0">{{ relocation_mechanism_guide.title }}</h3>
+        <div class="guide-language-box">
+          <p>{{ relocation_mechanism_guide.summary }}</p>
+          <p>{{ relocation_mechanism_guide.detail }}</p>
+        </div>
+
+        <h3>Como explorar seu mapa em 3 passos</h3>
+        <div class="client-steps-grid">
+          <div class="client-step-box">
+            <h4>1. Comece pelas suas cidades</h4>
+            <p>As cidades no topo já passaram pela análise completa do seu Mapa Natal e do Mapa Relocado de cada destino.</p>
+          </div>
+          <div class="client-step-box">
+            <h4>2. Escolha uma intenção</h4>
+            <p>Para explorar outros lugares, escolha primeiro o tema que deseja viver — evitando olhar dezenas de linhas de uma vez.</p>
+          </div>
+          <div class="client-step-box">
+            <h4>3. Considere o tempo da estadia</h4>
+            <p>Um destino pode ser incrível para férias curtas e intenso para morar (ou ótimo para um projeto de 1 a 2 anos).</p>
+          </div>
+        </div>
+
+        <h3>As 4 Linhas do Mapa (Por onde começar)</h3>
         <p style="margin-top:0">
           O ponto inicial para escolher um lugar no mapa é entender qual área da vida cada uma das <strong>4 linhas angulares</strong> coloca em destaque:
         </p>
@@ -330,6 +301,31 @@
           </div>
           {% endfor %}
         </div>
+
+        <h3>O Significado dos Astros</h3>
+        {% for group in client_glossary %}
+        <div class="client-glossary-group">
+          <h4>{{ group.group }}</h4>
+          <div class="client-glossary-grid">
+            {% for item in group['items'] %}
+            <div class="client-glossary-item">
+              <div class="client-glossary-item-top">
+                <strong class="client-glossary-name">
+                  {% if interactive_map_data.body_glyph_svgs.get(item.body) %}
+                  <span class="client-glossary-glyph" aria-hidden="true">{{ interactive_map_data.body_glyph_svgs[item.body] | safe }}</span>
+                  {% endif %}
+                  <span>{{ item.label }}</span>
+                </strong>
+                <span class="profile-pill is-{{ item.profile }}">
+                  {{ energy_profiles[item.profile].label }}
+                </span>
+              </div>
+              <p>{{ item.text }}</p>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+        {% endfor %}
 
         <h3>Os 3 Ritmos de Energia</h3>
         <p style="margin-top:0">
@@ -351,27 +347,6 @@
           <li><strong>500 a 750 km (~6°):</strong> influência fraca — suave, como pano de fundo.</li>
           <li><strong>750 a 1000 km (~8°):</strong> influência muito fraca — limite da faixa de atuação.</li>
         </ul>
-
-        <h3>Os Nodos Lunares</h3>
-        <div class="guide-nodes-list">
-          {% for item in client_glossary[-1]['items'] %}
-          <div class="guide-node-item">
-            <strong>{{ item.label }}</strong>
-            <p>{{ item.text }}</p>
-          </div>
-          {% endfor %}
-        </div>
-
-        <h3>{{ relocation_mechanism_guide.title }}</h3>
-        <div class="guide-language-box">
-          <p>{{ relocation_mechanism_guide.summary }}</p>
-          <p>{{ relocation_mechanism_guide.detail }}</p>
-        </div>
-
-        <h3>Pesquisa Livre</h3>
-        <p>
-          A busca livre mostra o primeiro olhar das linhas que passam perto de qualquer cidade. Se você encontrar um novo destino para <strong>moradia definitiva ou projeto de longo prazo</strong>, vale validar com seu astrólogo o Mapa Natal e o Mapa Relocado daquele lugar.
-        </p>
       </div>
     </div>
   </div>
