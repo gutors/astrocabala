@@ -2,8 +2,8 @@
 
 **Approved**: 2026-12-15 - user: "sim"
 **Settled mid-build:** none
-**Review:** pending
-**Fix pass:** pending
+**Review:** sent at 1931df3
+**Fix pass:** done - no changes needed
 **Break the plan:** round 1 - critical: 0, high: 2 - (1) adicionado `BEGIN IMMEDIATE` em `Storage.add_client_saved_place` + bloqueio in-flight do botão na UI para impedir corrida no limite de 30 e na deduplicação de pontos livres; (2) explicitado que `"__all__"` é modo de exibição (normalizado para `goal_id=""` ao inspecionar e salvar, e `applyGoal` trata `"__all__"` sem depender de `GOALS_BY_ID`)
 
 ## Problem
