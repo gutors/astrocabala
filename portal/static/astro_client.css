@@ -287,6 +287,89 @@ summary:focus-visible {
   color: var(--deep);
 }
 
+.client-save-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.client-save-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  font: 400 13.5px/1.3 system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--field-stroke);
+  border-radius: var(--radius-sm);
+}
+
+.client-save-input::placeholder {
+  color: var(--muted);
+}
+
+.client-save-btn {
+  width: 100%;
+  justify-content: center;
+  font-size: 13.5px;
+  padding: 9px 14px;
+}
+
+.client-save-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.client-saved-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-tinted);
+  border: 1px solid var(--line);
+  font: 600 13px/1.3 system-ui, sans-serif;
+  color: var(--accent-hover);
+}
+
+.client-save-feedback {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--danger, #9b2c2c);
+}
+
+.client-saved-footer {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.client-remove-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--muted);
+  font: 600 14px/1.2 system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.client-remove-btn:hover {
+  border-color: var(--danger, #9b2c2c);
+  color: var(--danger, #9b2c2c);
+  background: rgba(155, 44, 44, 0.06);
+}
+
+.client-remove-btn:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
 .client-intent-bar {
   border: 1px solid var(--line);
   border-radius: var(--radius-md);

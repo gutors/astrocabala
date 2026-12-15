@@ -105,7 +105,14 @@ from portal.relocated_transits import (
 )
 from portal.report import LEVEL_LABELS, POINT_LABELS
 from portal.service import calculate_exact, calculate_range
-from portal.storage import USER_ROLES, RevisionConflict, Storage
+from portal.storage import (
+    MAX_CLIENT_SAVED_PLACES,
+    USER_ROLES,
+    RevisionConflict,
+    SavedPlaceDuplicateError,
+    SavedPlaceLimitError,
+    Storage,
+)
 from portal.natal import EphemerisError
 from portal.transits import (
     build_ephemeris_track,
@@ -595,11 +602,13 @@ def _build_interactive_map_data(
     }
     if mode == 'client' and client_token:
         payload['client_token'] = client_token
+        payload['max_saved_places'] = MAX_CLIENT_SAVED_PLACES
         payload['api_urls'] = {
             'inspect': f'/api/cliente/astrocartografia/{client_token}/inspecionar',
             'cities': f'/api/cliente/astrocartografia/{client_token}/cidades',
             'search': f'/api/cliente/astrocartografia/{client_token}/buscar',
             'geometry': f'/api/cliente/astrocartografia/{client_token}/geometria',
+            'saved_places': f'/api/cliente/astrocartografia/{client_token}/locais-salvos',
         }
     else:
         payload['chart_id'] = chart_id
@@ -650,6 +659,22 @@ def _is_local_or_lan_host(host):
 
 
 LOCAL_DEV_USER_EMAIL = 'local@localhost'
+
+CLIENT_SAVED_PLACES_POST_RE = re.compile(
+    r'^/api/cliente/astrocartografia/[^/]+/locais-salvos$'
+)
+CLIENT_SAVED_PLACES_DELETE_RE = re.compile(
+    r'^/api/cliente/astrocartografia/[^/]+/locais-salvos/\d+$'
+)
+
+
+def _is_client_saved_places_write(path, method):
+    if method == 'POST' and CLIENT_SAVED_PLACES_POST_RE.match(path):
+        return True
+    if method == 'DELETE' and CLIENT_SAVED_PLACES_DELETE_RE.match(path):
+        return True
+    return False
+
 
 PUBLIC_GET_PREFIXES = (
     '/cliente/astrocartografia/',
@@ -793,9 +818,13 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             return None
 
         request_host = request.host.split(':')[0].lower()
-        is_public_route = request.method == 'GET' and (
-            request.path in PUBLIC_GET_PATHS
-            or request.path.startswith(PUBLIC_GET_PREFIXES)
+        is_client_saved_write = _is_client_saved_places_write(request.path, request.method)
+        is_public_route = is_client_saved_write or (
+            request.method == 'GET'
+            and (
+                request.path in PUBLIC_GET_PATHS
+                or request.path.startswith(PUBLIC_GET_PREFIXES)
+            )
         )
 
         if allowed_hosts:
@@ -808,7 +837,11 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             elif request.remote_addr not in ('127.0.0.1', '::1') or request_host not in ('127.0.0.1', 'localhost', '[::1]'):
                 abort(403)
 
-        if request.method == 'POST' and (not session.get('csrf') or request.form.get('csrf') != session['csrf']):
+        if (
+            request.method == 'POST'
+            and not is_client_saved_write
+            and (not session.get('csrf') or request.form.get('csrf') != session['csrf'])
+        ):
             abort(403)
 
         if is_public_route:
@@ -2389,9 +2422,64 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             abort(404)
         return share, draft, chart, appointment
 
+    def _serialize_client_saved_place(row, astro_data):
+        goal_id = row.get('goal_id') or ''
+        goal_info = GOALS_BY_ID.get(goal_id)
+        horizon_id = row.get('horizon') or 'moradia'
+        horizon_info = HORIZONS.get(horizon_id, HORIZONS['moradia'])
+        loc_id = row.get('location_id')
+        matches = None
+        if loc_id:
+            try:
+                loc = get_location(root / 'catalog.sqlite', loc_id)
+                matches = inspect_city_lines(
+                    astro_data,
+                    loc,
+                    limit=2,
+                    max_distance_km=MAX_INFLUENCE_DISTANCE_KM,
+                )
+            except KeyError:
+                matches = None
+        if matches is None:
+            matches = inspect_point_lines(
+                astro_data,
+                float(row['latitude']),
+                float(row['longitude']),
+                limit=2,
+                max_distance_km=MAX_INFLUENCE_DISTANCE_KM,
+            )
+        nearest_lines = []
+        for item in matches[:2]:
+            desc = describe_line(
+                item['body'],
+                item['angle'],
+                item['distance_km'],
+                goal_id=goal_id or None,
+                horizon=horizon_info['id'],
+            )
+            nearest_lines.append({
+                'key': f"{item['body']}:{item['angle']}",
+                'human_label': desc['human_title'],
+                'profile': desc['profile'],
+                'profile_label': desc['profile_label'],
+            })
+        return {
+            'id': row['id'],
+            'name': row['name'],
+            'location_id': loc_id,
+            'latitude': float(row['latitude']),
+            'longitude': float(row['longitude']),
+            'goal_id': goal_info['id'] if goal_info else '',
+            'goal_short_label': goal_info['short_label'] if goal_info else '',
+            'horizon': horizon_info['id'],
+            'horizon_short_label': horizon_info['short_label'],
+            'nearest_lines': nearest_lines,
+            'created_at': row['created_at'],
+        }
+
     @app.get('/cliente/astrocartografia/<token>')
     def client_astrocartography(token):
-        _, draft, chart, appointment = _load_client_share(token)
+        share, draft, chart, appointment = _load_client_share(token)
         draft_data = draft['data']
         method = draft_data.get('method', 'in_mundo')
         region = draft_data.get('region', DEFAULT_REGION)
@@ -2436,6 +2524,10 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
                 for city in rt_client['cities']
             }
             has_client_transits = bool(client_transits_by_id)
+        saved_places = [
+            _serialize_client_saved_place(row, astro_data)
+            for row in store.list_client_saved_places(share['id'])
+        ]
         birth_loc = chart.get('birth', {}).get('location')
         interactive_map_data = _build_interactive_map_data(
             astro_data,
@@ -2449,6 +2541,7 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             mode='client',
             client_token=token,
         )
+        interactive_map_data['saved_places'] = saved_places
         return render_template(
             'astrocartography_client.html',
             client_name=appointment['name'],
@@ -2456,6 +2549,7 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             birth_label=appointment['birth_label'],
             location_label=appointment['location_label'],
             curated_cards=curated_cards,
+            saved_places=saved_places,
             client_transits_by_id=client_transits_by_id,
             has_client_transits=has_client_transits,
             general_notes=draft_data.get('notes', ''),
@@ -2744,6 +2838,98 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
     def api_client_astrocartography_geometry(token):
         _load_client_share(token)
         return api_world_geometry()
+
+    @app.post('/api/cliente/astrocartografia/<token>/locais-salvos')
+    def api_client_astrocartography_save_place(token):
+        share, draft, chart, _ = _load_client_share(token)
+        if not request.is_json:
+            return jsonify({'error': 'Envie os dados em formato JSON.'}), 415
+        body = request.get_json(silent=True)
+        if not isinstance(body, dict):
+            return jsonify({'error': 'Payload JSON inválido.'}), 400
+
+        raw_loc_id = str(body.get('location_id') or '').strip() or None
+        raw_name = str(body.get('name') or '').strip()
+        raw_goal = str(body.get('goal_id') or '').strip()
+        goal_id = raw_goal if raw_goal in GOALS_BY_ID else ''
+        raw_horizon = str(body.get('horizon') or '').strip()
+        horizon = raw_horizon if raw_horizon in HORIZONS else 'moradia'
+
+        try:
+            if raw_loc_id:
+                try:
+                    loc = get_location(root / 'catalog.sqlite', raw_loc_id)
+                except KeyError as exc:
+                    raise ValueError('Localidade não encontrada') from exc
+                lat = float(loc['latitude'])
+                lon = normalize_longitude(float(loc['longitude']))
+                if not raw_name:
+                    place_parts = [
+                        loc.get('name'),
+                        loc.get('region'),
+                        loc.get('country'),
+                    ]
+                    raw_name = ' · '.join(part for part in place_parts if part)
+            else:
+                if 'latitude' not in body or 'longitude' not in body:
+                    raise ValueError('Informe latitude e longitude para salvar um ponto.')
+                lat = float(body['latitude'])
+                lon = float(body['longitude'])
+                if not (math.isfinite(lat) and math.isfinite(lon)):
+                    raise ValueError('Coordenadas inválidas.')
+                if not (-90.0 <= lat <= 90.0):
+                    raise ValueError('Latitude fora do intervalo válido.')
+                if not (-180.0 <= lon <= 180.0):
+                    raise ValueError('Longitude fora do intervalo válido.')
+                lon = normalize_longitude(lon)
+                if not raw_name:
+                    raw_name = f'Ponto salvo ({lat:.2f}°, {lon:.2f}°)'
+        except (ValueError, TypeError) as exc:
+            return jsonify({'error': str(exc)}), 400
+
+        clean_name = raw_name[:120].strip()
+        if not clean_name:
+            clean_name = f'Ponto salvo ({lat:.2f}°, {lon:.2f}°)'
+
+        try:
+            saved_row = store.add_client_saved_place(
+                share['id'],
+                location_id=raw_loc_id,
+                name=clean_name,
+                latitude=lat,
+                longitude=lon,
+                goal_id=goal_id,
+                horizon=horizon,
+            )
+        except SavedPlaceDuplicateError:
+            return jsonify({
+                'error': 'Este local já está na sua lista de locais salvos.',
+                'code': 'already_saved',
+            }), 409
+        except SavedPlaceLimitError:
+            return jsonify({
+                'error': f'Limite de {MAX_CLIENT_SAVED_PLACES} locais salvos atingido.',
+                'code': 'limit_reached',
+            }), 422
+
+        method = draft['data'].get('method', 'in_mundo')
+        astro_data = calculate_astrocartography(
+            chart,
+            root / 'ephe',
+            method=method,
+            bodies=list(ALL_BODIES),
+        )
+        return jsonify({
+            'place': _serialize_client_saved_place(saved_row, astro_data),
+        }), 201
+
+    @app.delete('/api/cliente/astrocartografia/<token>/locais-salvos/<int:place_id>')
+    def api_client_astrocartography_delete_place(token, place_id):
+        share, _, _, _ = _load_client_share(token)
+        deleted = store.delete_client_saved_place(share['id'], place_id)
+        if not deleted:
+            return jsonify({'error': 'Local salvo não encontrado.'}), 404
+        return jsonify({'deleted': True, 'id': place_id}), 200
 
     def _parse_transit_draft_form(form):
         ref_date = form.get('reference_date', '').strip() or datetime.now().strftime('%Y-%m-%d')

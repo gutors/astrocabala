@@ -70,6 +70,7 @@
     paranOrb: 2,
     selectedParanKey: null,
     relocatedIds: new Set((mapData.relocated_points || []).map((item) => item.id)),
+    savedPlaces: Array.isArray(mapData.saved_places) ? mapData.saved_places.slice() : [],
   };
 
   function isLineVisible(body, angle) {
@@ -1122,14 +1123,16 @@
     inspectorActionsEl.innerHTML = '';
     if (isClientMode) {
       if (payload.is_curated && payload.curated_note) {
-        inspectorActionsEl.innerHTML =
-          '<div class="client-curated-note-box">' +
+        const noteBox = document.createElement('div');
+        noteBox.className = 'client-curated-note-box';
+        noteBox.innerHTML =
           '<strong>Nota do seu astrólogo</strong>' +
           '<p>' +
           escapeHtml(payload.curated_note) +
-          '</p>' +
-          '</div>';
+          '</p>';
+        inspectorActionsEl.appendChild(noteBox);
       }
+      renderClientSaveControls(payload, fallbackTitle);
     } else if (loc && loc.id) {
       if (state.relocatedIds.has(loc.id)) {
         inspectorActionsEl.innerHTML =
@@ -1734,6 +1737,281 @@
       selectHorizon(btn.getAttribute('data-astro-horizon') || 'moradia');
     });
   });
+
+  // Client View: "Locais salvos" (save, list, focus, remove)
+  const savedGridEl = document.getElementById('client-saved-grid');
+  const savedEmptyEl = document.getElementById('client-saved-empty');
+  const maxSavedPlaces = Number(mapData.max_saved_places || 30);
+
+  function findSavedPlaceMatch(loc, lat, lon) {
+    if (loc && loc.id) {
+      return state.savedPlaces.find((item) => item.location_id === loc.id) || null;
+    }
+    const targetLat = Number(lat);
+    const targetLon = Number(lon);
+    return (
+      state.savedPlaces.find(
+        (item) =>
+          !item.location_id &&
+          Math.abs(Number(item.latitude) - targetLat) <= 0.005 &&
+          Math.abs(Number(item.longitude) - targetLon) <= 0.005
+      ) || null
+    );
+  }
+
+  function renderSavedPlaceCardHtml(place) {
+    const lines = Array.isArray(place.nearest_lines) ? place.nearest_lines.slice(0, 2) : [];
+    const primaryLine = lines[0] || null;
+    const pillHtml = primaryLine
+      ? '<span class="profile-pill is-' +
+        escapeHtml(primaryLine.profile || 'fluxo') +
+        '">' +
+        escapeHtml(primaryLine.profile_label || 'Lazer') +
+        '</span>'
+      : '';
+    const goalBadgeHtml = place.goal_short_label
+      ? '<span class="client-tag">' + escapeHtml(place.goal_short_label) + '</span>'
+      : '';
+    const horizonBadgeHtml =
+      '<span class="client-tag">' +
+      escapeHtml(place.horizon_short_label || 'Moradia') +
+      '</span>';
+    const linesHtml = lines.length
+      ? '<ul class="client-city-lines">' +
+        lines
+          .map((line) => '<li><strong>' + escapeHtml(line.human_label || '') + '</strong></li>')
+          .join('') +
+        '</ul>'
+      : '';
+    return (
+      '<article class="client-city-card" data-saved-place-id="' +
+      escapeHtml(String(place.id)) +
+      '">' +
+      '<div class="client-city-head">' +
+      '<h3>' +
+      escapeHtml(place.name || '') +
+      '</h3>' +
+      pillHtml +
+      '</div>' +
+      '<div class="client-city-badges">' +
+      goalBadgeHtml +
+      horizonBadgeHtml +
+      '</div>' +
+      linesHtml +
+      '<div class="client-city-footer client-saved-footer">' +
+      '<button type="button" class="client-focus-btn" data-saved-focus="' +
+      escapeHtml(String(place.id)) +
+      '">' +
+      '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>' +
+      '<circle cx="12" cy="10" r="3"/>' +
+      '</svg>' +
+      'Ver no mapa' +
+      '</button>' +
+      '<button type="button" class="client-remove-btn" data-saved-remove="' +
+      escapeHtml(String(place.id)) +
+      '">' +
+      'Remover' +
+      '</button>' +
+      '</div>' +
+      '</article>'
+    );
+  }
+
+  function renderSavedPlacesSection() {
+    if (!savedGridEl || !savedEmptyEl) {
+      return;
+    }
+    if (!state.savedPlaces.length) {
+      savedGridEl.innerHTML = '';
+      savedGridEl.hidden = true;
+      savedEmptyEl.hidden = false;
+      return;
+    }
+    savedEmptyEl.hidden = true;
+    savedGridEl.hidden = false;
+    savedGridEl.innerHTML = state.savedPlaces.map(renderSavedPlaceCardHtml).join('');
+  }
+
+  function renderClientSaveControls(payload, fallbackTitle) {
+    if (!inspectorActionsEl || !apiUrls.saved_places) {
+      return;
+    }
+    const existingBox = inspectorActionsEl.querySelector('.client-save-box');
+    if (existingBox) {
+      existingBox.remove();
+    }
+
+    const box = document.createElement('div');
+    box.className = 'client-save-box';
+
+    const loc = payload.location || null;
+    const matched = findSavedPlaceMatch(loc, payload.latitude, payload.longitude);
+    if (matched) {
+      box.innerHTML = '<div class="client-saved-badge">&#10003; Local salvo</div>';
+      inspectorActionsEl.appendChild(box);
+      return;
+    }
+
+    if (state.savedPlaces.length >= maxSavedPlaces) {
+      box.innerHTML =
+        '<p class="hint" style="margin:0;font-size:12.5px">Limite de ' +
+        maxSavedPlaces +
+        ' locais salvos atingido.</p>';
+      inspectorActionsEl.appendChild(box);
+      return;
+    }
+
+    let nameInput = null;
+    if (!loc || !loc.id) {
+      nameInput = document.createElement('input');
+      nameInput.type = 'text';
+      nameInput.maxLength = 120;
+      nameInput.className = 'client-save-input';
+      nameInput.placeholder = 'Nome opcional (ex.: Praia, bairro...)';
+      nameInput.setAttribute('aria-label', 'Nome opcional para salvar este local');
+      if (fallbackTitle && fallbackTitle !== 'Ponto clicado no mapa') {
+        nameInput.value = fallbackTitle;
+      }
+      box.appendChild(nameInput);
+    }
+
+    const saveBtn = document.createElement('button');
+    saveBtn.type = 'button';
+    saveBtn.className = 'client-focus-btn client-save-btn';
+    saveBtn.textContent = '+ Salvar local';
+
+    const feedbackEl = document.createElement('p');
+    feedbackEl.className = 'client-save-feedback';
+    feedbackEl.hidden = true;
+
+    saveBtn.addEventListener('click', async () => {
+      if (saveBtn.disabled) {
+        return;
+      }
+      saveBtn.disabled = true;
+      saveBtn.textContent = 'Salvando...';
+      feedbackEl.hidden = true;
+
+      const requestBody = {
+        latitude: Number(payload.latitude),
+        longitude: Number(payload.longitude),
+        goal_id: state.activeGoalId || '',
+        horizon: state.activeHorizon || 'moradia',
+      };
+      if (loc && loc.id) {
+        requestBody.location_id = loc.id;
+      } else if (nameInput && nameInput.value.trim()) {
+        requestBody.name = nameInput.value.trim();
+      }
+
+      try {
+        const resp = await fetch(apiUrls.saved_places, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+          },
+          body: JSON.stringify(requestBody),
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (resp.status === 201 && data.place) {
+          state.savedPlaces.unshift(data.place);
+          renderSavedPlacesSection();
+          renderClientSaveControls(payload, fallbackTitle);
+          return;
+        }
+        if (resp.status === 409) {
+          box.innerHTML = '<div class="client-saved-badge">&#10003; Local salvo</div>';
+          return;
+        }
+        feedbackEl.textContent = data.error || 'Não foi possível salvar este local.';
+        feedbackEl.hidden = false;
+        saveBtn.disabled = false;
+        saveBtn.textContent = '+ Salvar local';
+      } catch (_err) {
+        feedbackEl.textContent = 'Erro de conexão ao salvar o local.';
+        feedbackEl.hidden = false;
+        saveBtn.disabled = false;
+        saveBtn.textContent = '+ Salvar local';
+      }
+    });
+
+    box.appendChild(saveBtn);
+    box.appendChild(feedbackEl);
+    inspectorActionsEl.appendChild(box);
+  }
+
+  if (savedGridEl && isClientMode) {
+    savedGridEl.addEventListener('click', async (event) => {
+      const focusBtn = event.target.closest('[data-saved-focus]');
+      if (focusBtn) {
+        const placeId = Number(focusBtn.getAttribute('data-saved-focus'));
+        const place = state.savedPlaces.find((item) => Number(item.id) === placeId);
+        if (!place) {
+          return;
+        }
+        selectHorizon(place.horizon || 'moradia', { skipReinspect: true });
+        if (place.goal_id && goalsById[place.goal_id]) {
+          applyGoal(place.goal_id);
+        } else if (
+          state.allowedLineKeys !== null &&
+          state.allowedLineKeys.size === 0 &&
+          place.nearest_lines &&
+          place.nearest_lines.length
+        ) {
+          state.activeGoalId = null;
+          state.allowedLineKeys = new Set(
+            place.nearest_lines.map((item) => item.key).filter(Boolean)
+          );
+          syncGoalButtons('');
+          renderLines();
+        }
+        mapEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        map.setView([Number(place.latitude), Number(place.longitude)], 6);
+        inspectPoint(
+          Number(place.latitude),
+          Number(place.longitude),
+          place.location_id || null,
+          place.name || '',
+          { updateRadar: false }
+        );
+        return;
+      }
+
+      const removeBtn = event.target.closest('[data-saved-remove]');
+      if (removeBtn && apiUrls.saved_places) {
+        if (removeBtn.disabled) {
+          return;
+        }
+        const placeId = Number(removeBtn.getAttribute('data-saved-remove'));
+        removeBtn.disabled = true;
+        removeBtn.textContent = 'Removendo...';
+        try {
+          const resp = await fetch(apiUrls.saved_places + '/' + placeId, {
+            method: 'DELETE',
+            headers: { Accept: 'application/json' },
+          });
+          if (resp.ok || resp.status === 404) {
+            state.savedPlaces = state.savedPlaces.filter((item) => Number(item.id) !== placeId);
+            renderSavedPlacesSection();
+            if (state.lastInspect) {
+              renderClientSaveControls(
+                state.lastInspect.payload,
+                state.lastInspect.fallbackTitle
+              );
+            }
+            return;
+          }
+          removeBtn.disabled = false;
+          removeBtn.textContent = 'Remover';
+        } catch (_err) {
+          removeBtn.disabled = false;
+          removeBtn.textContent = 'Remover';
+        }
+      }
+    });
+  }
 
   // Client View: "Ver no mapa" curated city cards
   document.querySelectorAll('[data-client-focus-city]').forEach((btn) => {

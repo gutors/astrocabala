@@ -12,6 +12,17 @@ class RevisionConflict(Exception):
     pass
 
 
+class SavedPlaceDuplicateError(Exception):
+    pass
+
+
+class SavedPlaceLimitError(Exception):
+    pass
+
+
+MAX_CLIENT_SAVED_PLACES = 30
+FREE_POINT_DEDUP_DEG = 0.005
+
 USER_ROLES = ('admin', 'astrologer')
 
 
@@ -52,6 +63,22 @@ class Storage:
                     created_at TEXT NOT NULL,
                     updated_at TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS astrocartography_client_saved_places (
+                    id INTEGER PRIMARY KEY,
+                    share_id INTEGER NOT NULL REFERENCES astrocartography_shares(id) ON DELETE CASCADE,
+                    location_id TEXT,
+                    name TEXT NOT NULL,
+                    latitude REAL NOT NULL,
+                    longitude REAL NOT NULL,
+                    goal_id TEXT NOT NULL DEFAULT '',
+                    horizon TEXT NOT NULL DEFAULT 'moradia',
+                    created_at TEXT NOT NULL
+                );
+                CREATE UNIQUE INDEX IF NOT EXISTS idx_client_saved_share_loc
+                    ON astrocartography_client_saved_places(share_id, location_id)
+                    WHERE location_id IS NOT NULL;
+                CREATE INDEX IF NOT EXISTS idx_client_saved_share_created
+                    ON astrocartography_client_saved_places(share_id, id DESC);
                 CREATE TABLE IF NOT EXISTS transit_drafts (
                     id INTEGER PRIMARY KEY,
                     chart_id INTEGER NOT NULL REFERENCES charts(id),
@@ -613,6 +640,116 @@ class Storage:
             "created_at": row[4],
             "updated_at": row[5],
         }
+
+    def list_client_saved_places(self, share_id):
+        with self._connect() as db:
+            rows = db.execute(
+                """SELECT id, share_id, location_id, name, latitude, longitude,
+                          goal_id, horizon, created_at
+                   FROM astrocartography_client_saved_places
+                   WHERE share_id = ?
+                   ORDER BY id DESC""",
+                (share_id,),
+            ).fetchall()
+        return [
+            {
+                "id": row[0],
+                "share_id": row[1],
+                "location_id": row[2],
+                "name": row[3],
+                "latitude": float(row[4]),
+                "longitude": float(row[5]),
+                "goal_id": row[6] or "",
+                "horizon": row[7] or "moradia",
+                "created_at": row[8],
+            }
+            for row in rows
+        ]
+
+    def add_client_saved_place(
+        self,
+        share_id,
+        *,
+        location_id,
+        name,
+        latitude,
+        longitude,
+        goal_id="",
+        horizon="moradia",
+    ):
+        now = datetime.now(timezone.utc).isoformat()
+        clean_loc_id = str(location_id).strip() if location_id else None
+        lat = round(float(latitude), 5)
+        lon = round(float(longitude), 5)
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            count = db.execute(
+                "SELECT COUNT(*) FROM astrocartography_client_saved_places WHERE share_id = ?",
+                (share_id,),
+            ).fetchone()[0]
+            if count >= MAX_CLIENT_SAVED_PLACES:
+                raise SavedPlaceLimitError(MAX_CLIENT_SAVED_PLACES)
+
+            if clean_loc_id is not None:
+                dup = db.execute(
+                    """SELECT 1 FROM astrocartography_client_saved_places
+                       WHERE share_id = ? AND location_id = ?""",
+                    (share_id, clean_loc_id),
+                ).fetchone()
+                if dup is not None:
+                    raise SavedPlaceDuplicateError(clean_loc_id)
+            else:
+                dup = db.execute(
+                    """SELECT 1 FROM astrocartography_client_saved_places
+                       WHERE share_id = ?
+                         AND location_id IS NULL
+                         AND ABS(latitude - ?) <= ?
+                         AND ABS(longitude - ?) <= ?""",
+                    (share_id, lat, FREE_POINT_DEDUP_DEG, lon, FREE_POINT_DEDUP_DEG),
+                ).fetchone()
+                if dup is not None:
+                    raise SavedPlaceDuplicateError((lat, lon))
+
+            try:
+                cursor = db.execute(
+                    """INSERT INTO astrocartography_client_saved_places(
+                           share_id, location_id, name, latitude, longitude,
+                           goal_id, horizon, created_at
+                       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (
+                        share_id,
+                        clean_loc_id,
+                        name,
+                        lat,
+                        lon,
+                        goal_id or "",
+                        horizon or "moradia",
+                        now,
+                    ),
+                )
+            except sqlite3.IntegrityError as exc:
+                raise SavedPlaceDuplicateError(clean_loc_id or (lat, lon)) from exc
+
+            return {
+                "id": cursor.lastrowid,
+                "share_id": share_id,
+                "location_id": clean_loc_id,
+                "name": name,
+                "latitude": lat,
+                "longitude": lon,
+                "goal_id": goal_id or "",
+                "horizon": horizon or "moradia",
+                "created_at": now,
+            }
+
+    def delete_client_saved_place(self, share_id, place_id):
+        with self._connect() as db:
+            cursor = db.execute(
+                """DELETE FROM astrocartography_client_saved_places
+                   WHERE id = ? AND share_id = ?""",
+                (place_id, share_id),
+            )
+            return cursor.rowcount > 0
 
     def save_transit_draft(self, chart_id, data):
         payload = self._json(data)

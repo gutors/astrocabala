@@ -1494,3 +1494,201 @@ class AstrocartographyDualInterfaceTests(unittest.TestCase):
         )
         self.assertEqual(inspect_invalid.status_code, 200)
         self.assertEqual(inspect_invalid.get_json()['horizon'], 'moradia')
+
+    def test_client_saved_places_crud_limits_dedup_and_isolation(self):
+        client, token, path = self.app_client()
+        chart_a = self.create_case(client, token)
+        chart_b = self.create_case(client, token)
+        lisbon = search(DATA / 'catalog.sqlite', 'Lisbon')[0]
+
+        # Pin Lisbon in chart_a curation to verify client saves never alter astrologer curation
+        add_curated = client.post(
+            f'/mapas/{chart_a}/astrocartografia/cidades',
+            data={
+                'csrf': token,
+                'action': 'add',
+                'location_id': lisbon['id'],
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(add_curated.status_code, 302)
+
+        client.post(f'/mapas/{chart_a}/astrocartografia/compartilhar', data={'csrf': token})
+        client.post(f'/mapas/{chart_b}/astrocartografia/compartilhar', data={'csrf': token})
+        store = Storage(path / 'atendimentos.sqlite')
+        token_a = store.get_astrocartography_share_for_chart(chart_a)['token']
+        token_b = store.get_astrocartography_share_for_chart(chart_b)['token']
+        draft_before = store.latest_astrocartography_draft(chart_a)['data']
+
+        ext_headers = {'Host': 'portal.externo.example'}
+
+        # Initial empty state
+        initial_html = client.get(
+            f'/cliente/astrocartografia/{token_a}',
+            headers=ext_headers,
+        ).get_data(as_text=True)
+        self.assertIn('id="locais-salvos"', initial_html)
+        self.assertIn('Você ainda não salvou nenhum local', initial_html)
+
+        # Non-JSON rejected with 415
+        bad_ct = client.post(
+            f'/api/cliente/astrocartografia/{token_a}/locais-salvos',
+            data='plain text',
+            content_type='text/plain',
+            headers=ext_headers,
+        )
+        self.assertEqual(bad_ct.status_code, 415)
+
+        # Invalid coordinates rejected with 400
+        bad_lat = client.post(
+            f'/api/cliente/astrocartografia/{token_a}/locais-salvos',
+            json={'latitude': 95, 'longitude': -46.63, 'name': 'Fora'},
+            headers=ext_headers,
+        )
+        self.assertEqual(bad_lat.status_code, 400)
+
+        # Save catalog city -> 201
+        save_city = client.post(
+            f'/api/cliente/astrocartografia/{token_a}/locais-salvos',
+            json={
+                'location_id': lisbon['id'],
+                'latitude': lisbon['latitude'],
+                'longitude': lisbon['longitude'],
+                'goal_id': 'lar',
+                'horizon': 'temporada',
+            },
+            headers=ext_headers,
+        )
+        self.assertEqual(save_city.status_code, 201)
+        city_place = save_city.get_json()['place']
+        self.assertEqual(city_place['location_id'], lisbon['id'])
+        self.assertIn('Lisbon', city_place['name'])
+        self.assertEqual(city_place['goal_id'], 'lar')
+        self.assertEqual(city_place['horizon'], 'temporada')
+        self.assertEqual(city_place['horizon_short_label'], 'Temporada')
+        self.assertTrue(len(city_place['nearest_lines']) <= 2)
+
+        # Duplicate catalog city -> 409 already_saved
+        dup_city = client.post(
+            f'/api/cliente/astrocartografia/{token_a}/locais-salvos',
+            json={
+                'location_id': lisbon['id'],
+                'latitude': lisbon['latitude'],
+                'longitude': lisbon['longitude'],
+            },
+            headers=ext_headers,
+        )
+        self.assertEqual(dup_city.status_code, 409)
+        self.assertEqual(dup_city.get_json()['code'], 'already_saved')
+
+        # Save free point with custom name and goal_id="__all__" normalized to ""
+        save_free = client.post(
+            f'/api/cliente/astrocartografia/{token_a}/locais-salvos',
+            json={
+                'latitude': -23.5505,
+                'longitude': -46.6333,
+                'name': '  Praia favorita  ',
+                'goal_id': '__all__',
+                'horizon': 'viagem',
+            },
+            headers=ext_headers,
+        )
+        self.assertEqual(save_free.status_code, 201)
+        free_place = save_free.get_json()['place']
+        self.assertIsNone(free_place['location_id'])
+        self.assertEqual(free_place['name'], 'Praia favorita')
+        self.assertEqual(free_place['goal_id'], '')
+        self.assertEqual(free_place['goal_short_label'], '')
+        self.assertEqual(free_place['horizon'], 'viagem')
+
+        # Duplicate free point within 0.005 deg -> 409 already_saved
+        dup_free = client.post(
+            f'/api/cliente/astrocartografia/{token_a}/locais-salvos',
+            json={
+                'latitude': -23.5520,
+                'longitude': -46.6350,
+                'name': 'Mesmo lugar',
+            },
+            headers=ext_headers,
+        )
+        self.assertEqual(dup_free.status_code, 409)
+        self.assertEqual(dup_free.get_json()['code'], 'already_saved')
+
+        # Save free point with empty name -> fallback coordinate label
+        save_unnamed = client.post(
+            f'/api/cliente/astrocartografia/{token_a}/locais-salvos',
+            json={
+                'latitude': -10.12,
+                'longitude': -40.34,
+                'name': '   ',
+            },
+            headers=ext_headers,
+        )
+        self.assertEqual(save_unnamed.status_code, 201)
+        unnamed_place = save_unnamed.get_json()['place']
+        self.assertIn('Ponto salvo', unnamed_place['name'])
+        self.assertIn('-10.12', unnamed_place['name'])
+
+        # Reload renders newest-first and preserves saved places
+        reloaded_html = client.get(
+            f'/cliente/astrocartografia/{token_a}',
+            headers=ext_headers,
+        ).get_data(as_text=True)
+        self.assertLess(
+            reloaded_html.index(unnamed_place['name']),
+            reloaded_html.index('Praia favorita'),
+        )
+        self.assertLess(
+            reloaded_html.index('Praia favorita'),
+            reloaded_html.index(city_place['name']),
+        )
+
+        # Isolation: token_b cannot see or delete token_a's saved places; invalid token -> 404
+        html_b = client.get(
+            f'/cliente/astrocartografia/{token_b}',
+            headers=ext_headers,
+        ).get_data(as_text=True)
+        self.assertNotIn('Praia favorita', html_b)
+
+        cross_del = client.delete(
+            f'/api/cliente/astrocartografia/{token_b}/locais-salvos/{free_place["id"]}',
+            headers=ext_headers,
+        )
+        self.assertEqual(cross_del.status_code, 404)
+
+        invalid_token_post = client.post(
+            '/api/cliente/astrocartografia/token-invalido/locais-salvos',
+            json={'latitude': 0, 'longitude': 0},
+            headers=ext_headers,
+        )
+        self.assertEqual(invalid_token_post.status_code, 404)
+
+        # Delete works for owner token
+        del_ok = client.delete(
+            f'/api/cliente/astrocartografia/{token_a}/locais-salvos/{free_place["id"]}',
+            headers=ext_headers,
+        )
+        self.assertEqual(del_ok.status_code, 200)
+        self.assertTrue(del_ok.get_json()['deleted'])
+
+        # Limit of 30 saved places -> 31st returns 422 limit_reached
+        share_b = store.get_astrocartography_share_by_token(token_b)
+        for i in range(30):
+            store.add_client_saved_place(
+                share_b['id'],
+                location_id=None,
+                name=f'Ponto {i}',
+                latitude=-30.0 + i * 1.5,
+                longitude=-50.0 + i * 1.5,
+            )
+        over_limit = client.post(
+            f'/api/cliente/astrocartografia/{token_b}/locais-salvos',
+            json={'latitude': 45.0, 'longitude': 10.0, 'name': 'Trigésimo primeiro'},
+            headers=ext_headers,
+        )
+        self.assertEqual(over_limit.status_code, 422)
+        self.assertEqual(over_limit.get_json()['code'], 'limit_reached')
+
+        # Astrologer curation draft untouched
+        draft_after = store.latest_astrocartography_draft(chart_a)['data']
+        self.assertEqual(draft_before, draft_after)

@@ -231,6 +231,75 @@
         </div>
       </div>
     </section>
+
+    <section class="client-section" id="locais-salvos">
+      <div class="client-section-head">
+        <h2>Locais salvos</h2>
+        <p>
+          Cidades e pontos do mapa que você salvou durante a sua exploração.
+        </p>
+      </div>
+
+      <div
+        id="client-saved-grid"
+        class="client-curated-grid"
+        {% if not saved_places %}hidden{% endif %}
+      >
+        {% for place in saved_places %}
+        <article class="client-city-card" data-saved-place-id="{{ place.id }}">
+          <div class="client-city-head">
+            <h3>{{ place.name }}</h3>
+            {% if place.nearest_lines %}
+            <span class="profile-pill is-{{ place.nearest_lines[0].profile }}">
+              {{ place.nearest_lines[0].profile_label }}
+            </span>
+            {% endif %}
+          </div>
+          <div class="client-city-badges">
+            {% if place.goal_short_label %}
+            <span class="client-tag">{{ place.goal_short_label }}</span>
+            {% endif %}
+            <span class="client-tag">{{ place.horizon_short_label }}</span>
+          </div>
+          {% if place.nearest_lines %}
+          <ul class="client-city-lines">
+            {% for line in place.nearest_lines[:2] %}
+            <li><strong>{{ line.human_label }}</strong></li>
+            {% endfor %}
+          </ul>
+          {% endif %}
+          <div class="client-city-footer client-saved-footer">
+            <button
+              type="button"
+              class="client-focus-btn"
+              data-saved-focus="{{ place.id }}"
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
+                <circle cx="12" cy="10" r="3"/>
+              </svg>
+              Ver no mapa
+            </button>
+            <button
+              type="button"
+              class="client-remove-btn"
+              data-saved-remove="{{ place.id }}"
+            >
+              Remover
+            </button>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+
+      <div
+        id="client-saved-empty"
+        class="client-empty-curated"
+        {% if saved_places %}hidden{% endif %}
+      >
+        Você ainda não salvou nenhum local. Clique em qualquer cidade ou ponto no mapa acima e use o botão <strong>Salvar local</strong> para montar sua lista.
+      </div>
+    </section>
   </main>
 
   <footer class="client-footer">
