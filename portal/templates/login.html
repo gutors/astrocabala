@@ -12,25 +12,15 @@
 <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
 <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='icons/apple-touch-icon.png') }}">
 <link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="{{ url_for('static', filename='tokens.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='pwa_install.css') }}">
 <title>Entrar · AstroCabala</title>
 <style>
-:root {
-  color-scheme: light;
-  --ink: #172e2b;
-  --muted: #506a64;
-  --line: #c7d5cf;
-  --accent: #245c4a;
-  --deep: #183e33;
-  --paper: #fff;
-  --bg: #edf3ef;
-  --gold: #b77b18;
-}
 * {
   box-sizing: border-box;
 }
 ::selection {
-  background: #cfe3d9;
+  background: var(--accent-wash);
   color: var(--ink);
 }
 html,
@@ -52,7 +42,7 @@ body {
   position: relative;
   overflow: hidden;
   background: var(--deep);
-  color: #f2f7f4;
+  color: var(--on-dark);
   padding: 48px max(32px, 6vw);
   display: flex;
   flex-direction: column;
@@ -94,7 +84,7 @@ body {
 }
 .brand-copy p {
   margin: 0;
-  color: #c4d8cf;
+  color: var(--on-dark-muted);
   font-size: 1.05rem;
   max-width: 38ch;
 }
@@ -117,10 +107,10 @@ body {
   margin: 0 0 32px;
 }
 .alert {
-  background: #fff4f2;
-  border: 1px solid #e3b8b2;
-  color: #6f241e;
-  border-radius: 8px;
+  background: var(--error-wash);
+  border: 1px solid var(--error-border);
+  color: var(--error-ink);
+  border-radius: var(--radius-md);
   padding: 12px 14px;
   margin: 0 0 24px;
   font-size: .95rem;
@@ -137,20 +127,20 @@ body {
   width: 100%;
   min-height: 50px;
   padding: 12px 18px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   font: 600 16px/1.2 system-ui, sans-serif;
   text-decoration: none;
-  transition: background-color .18s ease-out, box-shadow .18s ease-out, border-color .18s ease-out;
+  transition: background-color var(--dur-standard) var(--ease-standard), box-shadow var(--dur-standard) var(--ease-standard), border-color var(--dur-standard) var(--ease-standard);
 }
 .provider.google {
   background: var(--paper);
   color: #1f1f1f;
-  border: 1px solid #a9bcb4;
-  box-shadow: 0 1px 2px rgba(23, 46, 43, .08);
+  border: 1px solid var(--field-stroke);
+  box-shadow: var(--shadow-hairline);
 }
 .provider.google:hover {
   border-color: var(--accent);
-  box-shadow: 0 4px 14px rgba(23, 46, 43, .12);
+  box-shadow: var(--shadow-dropdown);
 }
 .provider.cloudflare {
   background: transparent;
@@ -158,11 +148,11 @@ body {
   border: 1px solid transparent;
 }
 .provider.cloudflare:hover {
-  background: #e1ebe5;
+  background: var(--surface-wash);
 }
 .provider.local {
   background: var(--accent);
-  color: #ffffff;
+  color: var(--paper);
   border: 1px solid var(--accent);
   cursor: pointer;
 }
@@ -199,7 +189,7 @@ body {
 .empty {
   border: 1px solid var(--line);
   background: var(--paper);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   padding: 16px;
   color: var(--muted);
 }
@@ -242,16 +232,16 @@ body {
   justify-content: center;
   gap: 8px;
   padding: 10px 14px;
-  border-radius: 7px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--line);
-  background: #f4f8f5;
+  background: var(--surface-tinted);
   color: var(--deep);
   font: 600 14px/1.2 system-ui, sans-serif;
   cursor: pointer;
 }
 .login-install-btn:hover {
-  background: #e7f0eb;
-  border-color: #9bafa6;
+  background: var(--surface-wash);
+  border-color: var(--field-stroke);
 }
 .login-install-btn:focus-visible {
   outline: 3px solid var(--gold);

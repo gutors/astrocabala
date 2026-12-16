@@ -14,16 +14,28 @@ ENERGY_PROFILES = {
         'id': 'fluxo',
         'label': 'Lazer',
         'description': 'Facilidade, fluidez, prazer, expansão e receptividade.',
+        'goal_guide': (
+            'Ritmo mais leve e fluido: favorece viver este tema com prazer, '
+            'abertura e menos atrito — ótimo para viagens ou experiências mais suaves.'
+        ),
     },
     'construcao': {
         'id': 'construcao',
         'label': 'Trabalho',
         'description': 'Foco, disciplina, iniciativa, estrutura e conquistas com esforço consciente.',
+        'goal_guide': (
+            'Ritmo de foco e construção: pede disciplina e ação prática, mas '
+            'entrega estrutura e resultados sólidos — ótimo para temporadas e projetos.'
+        ),
     },
     'transformacao': {
         'id': 'transformacao',
-        'label': 'Transformação / Propósito',
+        'label': 'Transformação',
         'description': 'Reinvenção, profundidade psicológica, libertação de padrões e direção evolutiva.',
+        'goal_guide': (
+            'Ritmo intenso e profundo: traz viradas, reinvenção e amadurecimento — '
+            'vale avaliar bem o seu momento antes de escolher para moradia.'
+        ),
     },
 }
 

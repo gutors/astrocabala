@@ -1234,7 +1234,14 @@ class AstrocartographyDualInterfaceTests(unittest.TestCase):
         )
         self.assertEqual(client_resp.status_code, 200)
         client_html = client_resp.get_data(as_text=True)
-        self.assertIn('Cidades Selecionadas para Você', client_html)
+        self.assertIn('Locais Selecionados para Você', client_html)
+        self.assertIn('Principais linhas planetárias neste local', client_html)
+        self.assertIn('client-line-glyph', client_html)
+        self.assertIn('id="guide-momento-do-ceu"', client_html)
+        self.assertLess(
+            client_html.index('Como ler seu mapa'),
+            client_html.index('Instalar app'),
+        )
         self.assertIn('Excelente equilíbrio para construir raízes com leveza.', client_html)
         self.assertIn('Explore seu mapa', client_html)
         self.assertIn('client-goal-select', client_html)
@@ -1465,11 +1472,11 @@ class AstrocartographyDualInterfaceTests(unittest.TestCase):
         self.assertEqual(page_resp.status_code, 200)
         html = page_resp.get_data(as_text=True)
 
-        idx_clean = html.index('Mapa limpo (escolha um objetivo)')
-        idx_all = html.index('<option value="__all__">Todas as linhas</option>')
+        idx_all = html.index('<option value="__all__" selected>Todas as linhas</option>')
+        idx_clean = html.index('<option value="">Mapa limpo (ocultar linhas)</option>')
         idx_first_goal = html.index('<option value="carreira">')
-        self.assertLess(idx_clean, idx_all)
-        self.assertLess(idx_all, idx_first_goal)
+        self.assertLess(idx_all, idx_clean)
+        self.assertLess(idx_clean, idx_first_goal)
 
         self.assertIn('data-astro-horizon="viagem"', html)
         self.assertIn('data-astro-horizon="temporada"', html)

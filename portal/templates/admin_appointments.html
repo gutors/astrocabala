@@ -19,17 +19,17 @@
   flex: 0 0 auto;
 }
 .filter-chip {
-  background: #e4ece7;
+  background: var(--surface-wash);
   color: var(--ink);
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   padding: 7px 12px;
   font: 600 13px/1.2 system-ui, sans-serif;
   cursor: pointer;
   white-space: nowrap;
 }
 .filter-chip:hover {
-  background: #d6e4dc;
+  background: var(--line-subtle);
 }
 .filter-chip[aria-pressed="true"] {
   background: var(--accent);
@@ -194,9 +194,9 @@ a.appointment-name:hover {
     display: block;
     padding: 10px 12px 12px;
     margin: 0 0 8px;
-    background: #f5f9f6;
+    background: var(--surface-tinted);
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: var(--radius-md);
   }
   .appointment-details[hidden] {
     display: none;

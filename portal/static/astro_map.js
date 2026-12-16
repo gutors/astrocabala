@@ -53,7 +53,7 @@
     activeBodies: new Set(mapData.bodies || []),
     activeGoalId: null,
     activeHorizon: 'moradia',
-    allowedLineKeys: isClientMode ? new Set() : null,
+    allowedLineKeys: null,
     offlineGeometryLoaded: false,
     offlineGeometryLoading: false,
     tileErrorCount: 0,
@@ -119,6 +119,8 @@
   const inspectorMetaEl = document.getElementById('astro-inspector-meta');
   const inspectorInfoBtnEl = document.getElementById('astro-inspector-info-btn');
   const inspectorReadingEl = document.getElementById('astro-inspector-reading');
+  const inspectorListHeadEl = document.getElementById('astro-inspector-list-head');
+  const inspectorListHintEl = document.getElementById('astro-inspector-list-hint');
   const inspectorListEl = document.getElementById('astro-inspector-list');
   const inspectorCrossingsEl = document.getElementById('astro-inspector-crossings');
   const inspectorActionsEl = document.getElementById('astro-inspector-actions');
@@ -310,9 +312,6 @@
 
   function renderZeniths() {
     zenithsGroup.clearLayers();
-    if (isClientMode) {
-      return;
-    }
     const offsets = WORLD_OFFSETS;
     for (const zenith of mapData.zeniths || []) {
       if (!isLineVisible(zenith.body, 'MC')) {
@@ -390,7 +389,10 @@
         const chosen = inside[pickIndex];
         const glyphHtml = renderGlyphHtml(line.body, '');
         const badgeHtml = isClientMode
-          ? escapeHtml((line.body_label || line.body) + ' · ' + (line.scenario_short || line.angle))
+          ? (glyphHtml ? glyphHtml + '<span aria-hidden="true">·</span>' : '') +
+            '<span>' +
+            escapeHtml((line.body_label || line.body) + ' · ' + line.angle) +
+            '</span>'
           : (glyphHtml ? glyphHtml + ' ' : '') + '<span>' + escapeHtml(line.angle) + '</span>';
         const icon = window.L.divIcon({
           className: '',
@@ -954,19 +956,8 @@
           escapeHtml(profileLabel) +
           '</span>';
 
-      let natalHtml = '';
-      if (!isClientMode && selectedLine.natal && selectedLine.natal.summary) {
-        const tenseClass = selectedLine.natal.has_tense_aspects ? ' has-tension' : '';
-        natalHtml =
-          '<div class="astro-natal-callout' +
-          tenseClass +
-          '"><strong>Mapa natal:</strong> ' +
-          escapeHtml(selectedLine.natal.summary) +
-          '</div>';
-      }
-
       let horizonHtml = '';
-      if (isClientMode && interp.horizon_guidance) {
+      if (interp.horizon_guidance) {
         horizonHtml =
           '<div class="client-horizon-callout">' +
           '<strong>Neste horizonte:</strong> ' +
@@ -989,7 +980,6 @@
           escapeHtml(interp.summary || '') +
           '</p>' +
           horizonHtml +
-          natalHtml +
           '</div>'
       );
     }
@@ -1053,6 +1043,13 @@
       : payload.zeniths || [];
 
     renderReadingCards(filteredLines[0] || null, activeZeniths);
+
+    if (inspectorListHeadEl) {
+      inspectorListHeadEl.hidden = false;
+    }
+    if (inspectorListHintEl) {
+      inspectorListHintEl.hidden = filteredLines.length === 0;
+    }
 
     if (filteredLines.length === 0) {
       inspectorListEl.innerHTML =
@@ -1346,7 +1343,7 @@
     if (state.activeGoalId) {
       params.set('goal', state.activeGoalId);
     }
-    if (isClientMode && state.activeHorizon) {
+    if (state.activeHorizon) {
       params.set('horizon', state.activeHorizon);
     }
     if (locationId) {
@@ -1548,22 +1545,55 @@
       return;
     }
     const profileOrder = ['fluxo', 'construcao', 'transformacao'];
-    goalProfilesEl.innerHTML = profileOrder
+    const introHtml = isClientMode
+      ? '<div class="studio-goal-profiles-intro">' +
+        '<strong>Como ler estas linhas para ' +
+        escapeHtml(goal.label) +
+        ':</strong> ' +
+        'o mapa abaixo destaca apenas as linhas ligadas a este objetivo, agrupadas pelo ' +
+        '<strong>ritmo da experiência</strong> em cada lugar. Procure estes símbolos no mapa ' +
+        'e clique em uma cidade próxima para ler a análise completa.' +
+        '</div>'
+      : '<div class="studio-goal-profiles-intro">' +
+        '<strong>Linhas filtradas para ' +
+        escapeHtml(goal.label) +
+        ':</strong> agrupadas pelo perfil energético de atuação.' +
+        '</div>';
+    const colsHtml = profileOrder
       .map((profileId) => {
         const info = (mapData.energy_profiles && mapData.energy_profiles[profileId]) || {
           label: profileId,
         };
+        const descText = isClientMode
+          ? info.goal_guide || info.description || ''
+          : info.description || '';
         const items = (goal.profiles && goal.profiles[profileId]) || [];
         const tags = items
           .map((item) => {
             const color = (mapData.body_colors && mapData.body_colors[item.body]) || '#245c4a';
-            const text = isClientMode ? item.human_label : item.label;
+            const cleanHuman = (item.human_label || item.label || '').replace(
+              /\s*\([^)]+\)\s*$/,
+              ''
+            );
+            const text = isClientMode
+              ? cleanHuman + (item.angle ? ' (' + item.angle + ')' : '')
+              : item.label;
+            const glyphHtml = renderGlyphHtml(item.body, '');
+            const glyphSpan = glyphHtml
+              ? '<span class="studio-goal-line-glyph" style="color:' +
+                escapeHtml(color) +
+                '" aria-hidden="true">' +
+                glyphHtml +
+                '</span>'
+              : '<span class="astro-chip-dot" style="background:' +
+                escapeHtml(color) +
+                '"></span>';
             return (
               '<span class="studio-goal-line-tag">' +
-              '<span class="astro-chip-dot" style="background:' +
-              escapeHtml(color) +
-              '"></span>' +
+              glyphSpan +
+              '<span>' +
               escapeHtml(text) +
+              '</span>' +
               '</span>'
             );
           })
@@ -1575,6 +1605,9 @@
           '">' +
           escapeHtml(info.label) +
           '</span>' +
+          (descText
+            ? '<p class="studio-goal-profile-desc">' + escapeHtml(descText) + '</p>'
+            : '') +
           '<div class="studio-goal-profile-lines">' +
           (tags || '<span class="hint" style="font-size:12px">—</span>') +
           '</div>' +
@@ -1582,6 +1615,7 @@
         );
       })
       .join('');
+    goalProfilesEl.innerHTML = introHtml + colsHtml;
     goalProfilesEl.hidden = false;
   }
 
@@ -1720,7 +1754,7 @@
         horizonTipEl.textContent = el.getAttribute('data-horizon-tip') || '';
       }
     });
-    if (isClientMode && !opts.skipReinspect && state.lastInspectTarget) {
+    if (!opts.skipReinspect && state.lastInspectTarget) {
       const target = state.lastInspectTarget;
       inspectPoint(
         target.lat,
@@ -1777,11 +1811,24 @@
       escapeHtml(place.horizon_short_label || 'Moradia') +
       '</span>';
     const linesHtml = lines.length
-      ? '<ul class="client-city-lines">' +
+      ? '<div class="client-city-lines-box">' +
+        '<div class="client-city-lines-head">' +
+        '<span class="client-city-lines-title">Principais linhas planetárias neste local</span>' +
+        '<span class="client-city-lines-hint">Planeta · Área da vida ativada (Ritmo)</span>' +
+        '</div>' +
+        '<ul class="client-city-lines">' +
         lines
-          .map((line) => '<li><strong>' + escapeHtml(line.human_label || '') + '</strong></li>')
+          .map((line) => {
+            const bodyKey = line.body || (line.key ? String(line.key).split(':')[0] : '');
+            const glyph = bodyKey ? renderGlyphHtml(bodyKey) : '';
+            const glyphHtml = glyph
+              ? '<span class="client-line-glyph" aria-hidden="true">' + glyph + '</span>'
+              : '';
+            return '<li>' + glyphHtml + '<strong>' + escapeHtml(line.human_label || '') + '</strong></li>';
+          })
           .join('') +
-        '</ul>'
+        '</ul>' +
+        '</div>'
       : '';
     return (
       '<article class="client-city-card" data-saved-place-id="' +
@@ -2073,6 +2120,91 @@
   }
   bindDrawer('open-astrologer-guide', 'close-astrologer-guide', 'astrologer-guide-drawer');
   bindDrawer('open-client-guide', 'close-client-guide', 'client-guide-drawer');
+
+  // Client timing status info popovers ("i" button) and jump to guide section
+  const timingInfoButtons = Array.from(document.querySelectorAll('[data-timing-info-trigger]'));
+  const closeAllTimingPopovers = (exceptId) => {
+    timingInfoButtons.forEach((btn) => {
+      const targetId = btn.getAttribute('data-timing-info-trigger');
+      const popover = targetId ? document.getElementById(targetId) : null;
+      if (targetId && targetId === exceptId) {
+        return;
+      }
+      btn.setAttribute('aria-expanded', 'false');
+      if (popover) {
+        popover.hidden = true;
+      }
+    });
+  };
+  if (timingInfoButtons.length) {
+    timingInfoButtons.forEach((btn) => {
+      btn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const targetId = btn.getAttribute('data-timing-info-trigger');
+        const popover = targetId ? document.getElementById(targetId) : null;
+        if (!popover) {
+          return;
+        }
+        const willOpen = popover.hidden;
+        closeAllTimingPopovers(willOpen ? targetId : null);
+        popover.hidden = !willOpen;
+        btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+      });
+    });
+    document.addEventListener('click', (ev) => {
+      if (!ev.target.closest('.client-compact-timing')) {
+        closeAllTimingPopovers(null);
+      }
+    });
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape') {
+        closeAllTimingPopovers(null);
+      }
+    });
+  }
+
+  document.querySelectorAll('[data-open-guide-section]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const sectionId = btn.getAttribute('data-open-guide-section');
+      const backdrop = document.getElementById('client-guide-drawer');
+      closeAllTimingPopovers(null);
+      if (!backdrop) {
+        return;
+      }
+      backdrop.hidden = false;
+      const target = sectionId ? document.getElementById(sectionId) : null;
+      if (target) {
+        requestAnimationFrame(() => {
+          target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+      }
+    });
+  });
+
+  // Client map legend popover ("i" button next to local search: ASC, DSC, MC, IC & Zenith)
+  const mapLegendTrigger = document.getElementById('client-map-legend-trigger');
+  const mapLegendPopover = document.getElementById('client-map-legend-popover');
+  const mapLegendClose = document.getElementById('client-map-legend-close');
+  if (mapLegendTrigger && mapLegendPopover) {
+    const closeMapLegend = () => {
+      mapLegendPopover.hidden = true;
+      mapLegendTrigger.setAttribute('aria-expanded', 'false');
+    };
+    mapLegendTrigger.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const willOpen = mapLegendPopover.hidden;
+      mapLegendPopover.hidden = !willOpen;
+      mapLegendTrigger.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    });
+    if (mapLegendClose) {
+      mapLegendClose.addEventListener('click', closeMapLegend);
+    }
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape' && !mapLegendPopover.hidden) {
+        closeMapLegend();
+      }
+    });
+  }
 
   // Copy exclusive client link buttons
   document.querySelectorAll('[data-copy-url]').forEach((btn) => {

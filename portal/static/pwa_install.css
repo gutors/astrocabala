@@ -21,22 +21,22 @@
   max-width: 460px;
   max-height: 90vh;
   overflow-y: auto;
-  background: #ffffff;
-  color: #172e2b;
+  background: var(--paper);
+  color: var(--ink);
   border-radius: 20px 20px 0 0;
-  border: 1px solid #d9e4de;
+  border: 1px solid var(--line-subtle);
   border-bottom: 0;
-  box-shadow: 0 -14px 40px rgba(10, 26, 22, 0.28);
+  box-shadow: var(--shadow-sheet);
   padding: 20px 22px calc(24px + env(safe-area-inset-bottom, 0px));
   font: 15px/1.5 system-ui, -apple-system, sans-serif;
-  animation: pwa-sheet-up 0.22s ease-out;
+  animation: pwa-sheet-up var(--dur-sheet) var(--ease-sheet);
 }
 
 .pwa-modal-handle {
   width: 40px;
   height: 4px;
-  border-radius: 999px;
-  background: #d2ddd7;
+  border-radius: var(--radius-pill);
+  background: var(--line-subtle);
   margin: 0 auto 14px;
 }
 
@@ -58,31 +58,31 @@
 .pwa-modal-app-icon {
   width: 48px;
   height: 48px;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   flex: 0 0 auto;
-  box-shadow: 0 3px 10px rgba(24, 62, 51, 0.2);
+  box-shadow: var(--shadow-hairline);
 }
 
 .pwa-modal-title {
   margin: 0;
   font: 400 1.25rem/1.2 Georgia, serif;
-  color: #183e33;
+  color: var(--deep);
 }
 
 .pwa-modal-subtitle {
   margin: 3px 0 0;
   font-size: 13px;
-  color: #506a64;
+  color: var(--muted);
 }
 
 .pwa-modal-close {
   flex: 0 0 auto;
   width: 36px;
   height: 36px;
-  border-radius: 999px;
-  border: 1px solid #d4dfd8;
-  background: #f5f9f6;
-  color: #183e33;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--line-subtle);
+  background: var(--surface-tinted);
+  color: var(--deep);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -91,28 +91,28 @@
 }
 
 .pwa-modal-close:hover {
-  background: #e6efe9;
+  background: var(--surface-wash);
 }
 
 .pwa-modal-close:focus-visible,
 .pwa-modal-btn:focus-visible {
-  outline: 3px solid #b77b18;
+  outline: 3px solid var(--gold);
   outline-offset: 2px;
 }
 
 .pwa-modal-intro {
   margin: 0 0 16px;
-  color: #36504a;
+  color: var(--muted);
   font-size: 14.5px;
 }
 
 .pwa-modal-callout {
   margin: 0 0 16px;
   padding: 12px 14px;
-  border-radius: 10px;
-  background: #fdf6e6;
-  border: 1px solid #ebd19a;
-  color: #5d4310;
+  border-radius: var(--radius-lg);
+  background: var(--warning-wash);
+  border: 1px solid var(--warning-border);
+  color: var(--warning-ink);
   font-size: 13.5px;
   line-height: 1.45;
 }
@@ -130,17 +130,17 @@
   align-items: flex-start;
   gap: 12px;
   padding: 12px 13px;
-  border-radius: 12px;
-  background: #f4f8f5;
-  border: 1px solid #d9e4de;
+  border-radius: var(--radius-lg);
+  background: var(--surface-tinted);
+  border: 1px solid var(--line-subtle);
 }
 
 .pwa-step-num {
   width: 26px;
   height: 26px;
-  border-radius: 999px;
-  background: #183e33;
-  color: #ffffff;
+  border-radius: var(--radius-pill);
+  background: var(--deep);
+  color: var(--paper);
   font: 700 13px/1 system-ui, sans-serif;
   display: inline-flex;
   align-items: center;
@@ -153,11 +153,11 @@
   flex: 1 1 auto;
   min-width: 0;
   font-size: 14.5px;
-  color: #172e2b;
+  color: var(--ink);
 }
 
 .pwa-step-body strong {
-  color: #14362c;
+  color: var(--deep);
 }
 
 .pwa-step-icon-chip {
@@ -168,17 +168,17 @@
   width: 26px;
   height: 26px;
   margin: 0 3px;
-  border-radius: 7px;
-  background: #ffffff;
-  border: 1px solid #c7d5cf;
-  color: #183e33;
-  box-shadow: 0 1px 2px rgba(24, 62, 51, 0.08);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  color: var(--deep);
+  box-shadow: var(--shadow-hairline);
 }
 
 .pwa-modal-tip {
   margin: 0 0 18px;
   font-size: 13px;
-  color: #506a64;
+  color: var(--muted);
   line-height: 1.45;
 }
 
@@ -195,25 +195,25 @@
   justify-content: center;
   gap: 8px;
   padding: 12px 16px;
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   border: 0;
-  background: #245c4a;
-  color: #ffffff;
+  background: var(--accent);
+  color: var(--paper);
   font: 600 15px/1.2 system-ui, sans-serif;
   cursor: pointer;
 }
 
 .pwa-modal-btn:hover {
-  background: #1c4a3c;
+  background: var(--accent-hover);
 }
 
 .pwa-modal-btn.is-secondary {
-  background: #e6efe9;
-  color: #183e33;
+  background: var(--surface-wash);
+  color: var(--deep);
 }
 
 .pwa-modal-btn.is-secondary:hover {
-  background: #d8e5dd;
+  background: var(--line-subtle);
 }
 
 @media (min-width: 640px) {
@@ -224,10 +224,10 @@
 
   .pwa-modal {
     border-radius: 16px;
-    border-bottom: 1px solid #d9e4de;
+    border-bottom: 1px solid var(--line-subtle);
     padding: 24px 26px;
-    box-shadow: 0 22px 54px rgba(10, 26, 22, 0.34);
-    animation: pwa-dialog-in 0.18s ease-out;
+    box-shadow: var(--shadow-modal);
+    animation: pwa-dialog-in 0var(--dur-standard) var(--ease-standard);
   }
 
   .pwa-modal-handle {

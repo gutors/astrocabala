@@ -20,7 +20,7 @@
     min-height: 44px;
     padding: 9px 11px;
     font-size: 15px;
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
     font-variant-numeric: tabular-nums;
     min-width: 0;
     max-width: 100%;
@@ -33,7 +33,7 @@
     padding: 8px 10px;
     -webkit-appearance: none;
     appearance: none;
-    background-color: #ffffff;
+    background-color: var(--paper);
   }
 
   .intake-form textarea {
@@ -99,9 +99,9 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     padding: 3px;
-    border: 1px solid #9bafa6;
-    border-radius: 8px;
-    background: #f6faf8;
+    border: 1px solid var(--field-stroke);
+    border-radius: var(--radius-md);
+    background: var(--surface-tinted);
     gap: 3px;
     min-height: 42px;
   }
@@ -114,14 +114,14 @@
     gap: 6px;
     padding: 0 12px;
     min-height: 34px;
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
     font-size: 14px;
     font-weight: 600;
     color: var(--muted);
     cursor: pointer;
     user-select: none;
     white-space: nowrap;
-    transition: background 140ms ease, color 140ms ease;
+    transition: background var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard);
   }
 
   .intake-segmented-option input {
@@ -144,12 +144,12 @@
 
   .intake-segmented-option:has(input:checked) {
     background: var(--accent);
-    color: #ffffff;
-    box-shadow: 0 1px 3px rgba(23, 46, 43, 0.18);
+    color: var(--paper);
+    box-shadow: var(--shadow-hairline);
   }
 
   .intake-segmented-option:has(input:focus-visible) {
-    outline: 3px solid #b77b18;
+    outline: 3px solid var(--gold);
     outline-offset: 1px;
   }
 
@@ -160,7 +160,7 @@
     color: var(--accent);
     font: 600 12.5px/1.2 system-ui, sans-serif;
     padding: 2px 4px;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     cursor: pointer;
     text-decoration: underline;
     text-underline-offset: 3px;
@@ -171,8 +171,8 @@
   }
 
   .intake-link-btn:hover {
-    color: #183e33;
-    background: #e6f0ec;
+    color: var(--deep);
+    background: var(--accent-wash);
   }
 
   .intake-micro-pills {
@@ -180,9 +180,9 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 3px;
     padding: 3px;
-    background: #ffffff;
+    background: var(--paper);
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: var(--radius-md);
     width: 100%;
   }
 
@@ -193,23 +193,23 @@
     color: var(--muted);
     font: 600 13px/1.2 system-ui, sans-serif;
     padding: 8px 6px;
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
     cursor: pointer;
     text-align: center;
     white-space: nowrap;
-    transition: background 140ms ease, color 140ms ease;
+    transition: background var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard);
   }
 
   .intake-micro-pill.is-active {
     background: var(--accent);
-    color: #ffffff;
+    color: var(--paper);
   }
 
   .intake-sub-box {
     padding: 12px;
     border: 1px solid var(--line);
-    border-radius: 8px;
-    background: #f6faf8;
+    border-radius: var(--radius-md);
+    background: var(--surface-tinted);
     display: flex;
     flex-direction: column;
     gap: 10px;
@@ -257,10 +257,10 @@
     left: 0;
     right: 0;
     z-index: 40;
-    background: #ffffff;
-    border: 1px solid #9bafa6;
-    border-radius: 8px;
-    box-shadow: 0 10px 26px rgba(23, 46, 43, 0.14);
+    background: var(--paper);
+    border: 1px solid var(--field-stroke);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-dropdown);
     max-height: 240px;
     overflow-y: auto;
     display: none;
@@ -276,7 +276,7 @@
     background: transparent;
     color: var(--ink);
     border: 0;
-    border-bottom: 1px solid #eef2f0;
+    border-bottom: 1px solid var(--bg);
     border-radius: 0;
     padding: 10px 12px;
     cursor: pointer;
@@ -291,7 +291,7 @@
   }
 
   .intake-city-item:hover {
-    background: #e6f0ec;
+    background: var(--accent-wash);
   }
 
   .intake-city-item-name {
@@ -312,8 +312,8 @@
     gap: 10px;
     padding: 9px 12px;
     border: 1px solid var(--accent);
-    border-radius: 8px;
-    background: #e6f0ec;
+    border-radius: var(--radius-md);
+    background: var(--accent-wash);
   }
 
   .intake-city-selected[hidden] {
@@ -346,17 +346,17 @@
 
   .intake-city-clear {
     appearance: none;
-    border: 1px solid #9bafa6;
-    background: #ffffff;
+    border: 1px solid var(--field-stroke);
+    background: var(--paper);
     color: var(--ink);
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
     padding: 5px 10px;
     font: 600 12.5px/1.2 system-ui, sans-serif;
     cursor: pointer;
   }
 
   .intake-city-clear:hover {
-    background: #f4f8f6;
+    background: var(--surface-tinted);
   }
 
   .intake-city-helper {
@@ -372,7 +372,7 @@
   .intake-inline-error {
     margin: 0;
     font-size: 13px;
-    color: #9e2a23;
+    color: var(--error);
     font-weight: 600;
   }
 
@@ -381,10 +381,10 @@
   }
 
   .intake-context-notice {
-    border: 1px solid #d4a644;
-    background: #fff8e6;
-    color: #5c430d;
-    border-radius: 8px;
+    border: 1px solid var(--warning-border);
+    background: var(--warning-wash);
+    color: var(--warning-ink);
+    border-radius: var(--radius-md);
     padding: 12px 14px;
     display: flex;
     flex-direction: column;
@@ -411,7 +411,7 @@
 
   .intake-context-title {
     font-weight: 700;
-    color: #4d3709;
+    color: var(--warning-ink);
   }
 
   .intake-utc-grid {
@@ -425,9 +425,9 @@
     align-items: flex-start;
     gap: 8px;
     padding: 9px 10px;
-    border: 1px solid #d4a644;
-    border-radius: 6px;
-    background: #ffffff;
+    border: 1px solid var(--warning-border);
+    border-radius: var(--radius-sm);
+    background: var(--paper);
     cursor: pointer;
     color: var(--ink);
   }
@@ -453,7 +453,7 @@
   .intake-submit {
     width: 100%;
     padding: 13px 18px;
-    border-radius: 8px;
+    border-radius: var(--radius-md);
     font-size: 15.5px;
   }
 
@@ -477,11 +477,11 @@
     max-width: 490px;
     max-height: 90vh;
     overflow-y: auto;
-    background: #ffffff;
+    background: var(--paper);
     border: 1px solid var(--line);
-    border-radius: 12px;
+    border-radius: var(--radius-lg);
     padding: 20px;
-    box-shadow: 0 14px 36px rgba(16, 38, 32, 0.28);
+    box-shadow: var(--shadow-modal);
     display: flex;
     flex-direction: column;
     gap: 14px;
@@ -502,12 +502,12 @@
   .intake-modal-close {
     appearance: none;
     border: 1px solid var(--line);
-    background: #f6faf8;
+    background: var(--surface-tinted);
     color: var(--ink);
     width: 34px;
     height: 34px;
     padding: 0;
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
     cursor: pointer;
     font-size: 20px;
     line-height: 1;
@@ -517,9 +517,9 @@
   }
 
   .intake-guide-tip {
-    background: #f6faf8;
+    background: var(--surface-tinted);
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: var(--radius-md);
     padding: 10px 12px;
     font-size: 13px;
     color: var(--muted);
@@ -555,7 +555,7 @@
 
   .intake-appt-item {
     padding: 10px 0;
-    border-bottom: 1px solid #eef2f0;
+    border-bottom: 1px solid var(--bg);
   }
 
   .intake-appt-item:last-child {
@@ -564,7 +564,7 @@
   }
 
   .intake-appt-item a {
-    color: #183e33;
+    color: var(--deep);
     font-weight: 600;
     text-decoration: none;
   }
