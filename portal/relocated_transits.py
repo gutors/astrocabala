@@ -44,18 +44,18 @@ MONTHS_SHORT_PT = (
 )
 
 SIGNS_META = (
-    {'id': 'aries', 'name': 'Áries', 'short': 'Ari', 'element': 'fire'},
-    {'id': 'taurus', 'name': 'Touro', 'short': 'Tou', 'element': 'earth'},
-    {'id': 'gemini', 'name': 'Gêmeos', 'short': 'Gêm', 'element': 'air'},
-    {'id': 'cancer', 'name': 'Câncer', 'short': 'Cân', 'element': 'water'},
-    {'id': 'leo', 'name': 'Leão', 'short': 'Leã', 'element': 'fire'},
-    {'id': 'virgo', 'name': 'Virgem', 'short': 'Vir', 'element': 'earth'},
-    {'id': 'libra', 'name': 'Libra', 'short': 'Lib', 'element': 'air'},
-    {'id': 'scorpio', 'name': 'Escorpião', 'short': 'Esc', 'element': 'water'},
-    {'id': 'sagittarius', 'name': 'Sagitário', 'short': 'Sag', 'element': 'fire'},
-    {'id': 'capricorn', 'name': 'Capricórnio', 'short': 'Cap', 'element': 'earth'},
-    {'id': 'aquarius', 'name': 'Aquário', 'short': 'Aqu', 'element': 'air'},
-    {'id': 'pisces', 'name': 'Peixes', 'short': 'Pei', 'element': 'water'},
+    {'id': 'aries', 'name': 'Áries', 'short': 'Ari', 'glyph': '♈\ufe0e', 'element': 'fire'},
+    {'id': 'taurus', 'name': 'Touro', 'short': 'Tou', 'glyph': '♉\ufe0e', 'element': 'earth'},
+    {'id': 'gemini', 'name': 'Gêmeos', 'short': 'Gêm', 'glyph': '♊\ufe0e', 'element': 'air'},
+    {'id': 'cancer', 'name': 'Câncer', 'short': 'Cân', 'glyph': '♋\ufe0e', 'element': 'water'},
+    {'id': 'leo', 'name': 'Leão', 'short': 'Leã', 'glyph': '♌\ufe0e', 'element': 'fire'},
+    {'id': 'virgo', 'name': 'Virgem', 'short': 'Vir', 'glyph': '♍\ufe0e', 'element': 'earth'},
+    {'id': 'libra', 'name': 'Libra', 'short': 'Lib', 'glyph': '♎\ufe0e', 'element': 'air'},
+    {'id': 'scorpio', 'name': 'Escorpião', 'short': 'Esc', 'glyph': '♏\ufe0e', 'element': 'water'},
+    {'id': 'sagittarius', 'name': 'Sagitário', 'short': 'Sag', 'glyph': '♐\ufe0e', 'element': 'fire'},
+    {'id': 'capricorn', 'name': 'Capricórnio', 'short': 'Cap', 'glyph': '♑\ufe0e', 'element': 'earth'},
+    {'id': 'aquarius', 'name': 'Aquário', 'short': 'Aqu', 'glyph': '♒\ufe0e', 'element': 'air'},
+    {'id': 'pisces', 'name': 'Peixes', 'short': 'Pei', 'glyph': '♓\ufe0e', 'element': 'water'},
 )
 
 SIGNS_BY_ID = {item['id']: item for item in SIGNS_META}
@@ -161,6 +161,9 @@ HOUSE_TOPICS = {
     12: {'short': 'Bastidores e descanso', 'area': 'recolhimento, encerramentos e mundo interno'},
 }
 
+ANGLE_CONJUNCTION_ORB = 2.0
+NATAL_CROSS_ORB = 3.0
+
 ASPECTS = (
     {
         'id': 'conjunction',
@@ -168,19 +171,20 @@ ASPECTS = (
         'label': 'Conjunção',
         'glyph': '☌',
         'nature': 'portal',
-        'orb_outer': 3.5,
-        'orb_fast': 2.5,
+        'orb_outer': ANGLE_CONJUNCTION_ORB,
+        'orb_fast': ANGLE_CONJUNCTION_ORB,
         'priority': 50,
     },
+)
+
+NATAL_CROSS_ASPECTS = (
     {
-        'id': 'sextile',
-        'angle': 60.0,
-        'label': 'Sextil',
-        'glyph': '⚹',
-        'nature': 'harmonic',
-        'orb_outer': 2.5,
-        'orb_fast': 2.0,
-        'priority': 10,
+        'id': 'conjunction',
+        'angle': 0.0,
+        'label': 'Conjunção',
+        'glyph': '☌',
+        'nature': 'portal',
+        'orb': NATAL_CROSS_ORB,
     },
     {
         'id': 'square',
@@ -188,19 +192,7 @@ ASPECTS = (
         'label': 'Quadratura',
         'glyph': '□',
         'nature': 'tense',
-        'orb_outer': 3.5,
-        'orb_fast': 2.5,
-        'priority': 30,
-    },
-    {
-        'id': 'trine',
-        'angle': 120.0,
-        'label': 'Trígono',
-        'glyph': '△',
-        'nature': 'harmonic',
-        'orb_outer': 3.5,
-        'orb_fast': 2.2,
-        'priority': 20,
+        'orb': NATAL_CROSS_ORB,
     },
     {
         'id': 'opposition',
@@ -208,9 +200,7 @@ ASPECTS = (
         'label': 'Oposição',
         'glyph': '☍',
         'nature': 'tense',
-        'orb_outer': 3.5,
-        'orb_fast': 2.5,
-        'priority': 15,
+        'orb': NATAL_CROSS_ORB,
     },
 )
 
@@ -289,6 +279,45 @@ def format_degree_compact(longitude):
 def _shortest_angle_diff(lon_a, lon_b):
     diff = abs((float(lon_a) % 360.0) - (float(lon_b) % 360.0))
     return 360.0 - diff if diff > 180.0 else diff
+
+
+def _find_natal_cross_aspects(transit_lon, transit_meta, natal_points):
+    """Retorna conjunções, quadraturas e oposições (≤ 3°) do planeta em trânsito aos planetas natais."""
+    if not natal_points:
+        return []
+    matches = []
+    for natal_key, natal_name, natal_glyph in NATAL_WHEEL_BODIES:
+        point = natal_points.get(natal_key)
+        if not point or point.get('longitude') is None:
+            continue
+        natal_lon = float(point['longitude']) % 360.0
+        sep = _shortest_angle_diff(transit_lon, natal_lon)
+        for asp in NATAL_CROSS_ASPECTS:
+            orb = abs(sep - asp['angle'])
+            if orb > asp['orb']:
+                continue
+            orb_rounded = round(orb, 1)
+            orb_br = f'{orb:.1f}'.replace('.', ',')
+            effective_nature = transit_meta['tone'] if asp['id'] == 'conjunction' else asp['nature']
+            matches.append({
+                'natal_key': natal_key,
+                'natal_name': natal_name,
+                'natal_glyph': natal_glyph,
+                'aspect_id': asp['id'],
+                'aspect_label': asp['label'],
+                'aspect_glyph': asp['glyph'],
+                'nature': effective_nature,
+                'orb': orb_rounded,
+                'orb_br': orb_br,
+                'label': f"{asp['glyph']} {natal_glyph} {natal_name} ({orb_br}°)",
+                'summary': (
+                    f"{transit_meta['name']} também forma {asp['label'].lower()} com "
+                    f"{natal_name} natal ({orb_br}°)."
+                ),
+            })
+            break
+    matches.sort(key=lambda item: (item['orb'], item['natal_key']))
+    return matches
 
 
 def _goal_house_and_angle(goal_id):
@@ -506,60 +535,60 @@ def _build_verdict(angle_hits, slow_houses, iso_date, goal_short):
     if tense_goal_hits and any(h['is_outer'] and h['hits_goal_axis'] for h in tense_goal_hits):
         return {
             'status': 'caution',
-            'pill_label': 'Cautela no timing',
-            'headline': f'Bom potencial natal, mas o céu local pede critério em {month_label}',
+            'pill_label': 'Atenção',
+            'headline': f'Bom potencial natal, mas o céu local pede atenção em {month_label}',
             'summary': (
                 f'Há ativação tensa direta no eixo do objetivo ({goal_short}). Vale testar uma janela '
                 'posterior ou direcionar a ida para revisão e planejamento, não para decisões definitivas sob pressa.'
             ),
-            'client_headline': 'Momento de cautela e planejamento',
+            'client_headline': 'Momento de atenção e planejamento',
             'client_summary': (
-                f'O destino continua alinhado ao seu perfil natal para {goal_short.lower()}, mas o céu '
-                'deste período pede passos mais graduais antes de assumir compromissos definitivos.'
+                f'O local continua alinhado ao seu perfil natal para {goal_short.lower()}, mas há aspectos '
+                'tensos neste período que pedem passos mais graduais antes de assumir compromissos definitivos.'
             ),
         }
     if harmonic_goal_hits or jupiter_in_goal:
         return {
             'status': 'harmonic',
-            'pill_label': 'Janela favorável',
+            'pill_label': 'Favorável',
             'headline': f'Céu local apoia o objetivo de {goal_short} em {month_label}',
             'summary': (
-                'Os trânsitos na carta relocada somam fluidez e expansão ao potencial natal do destino, '
+                'Os trânsitos na carta relocada somam fluidez e expansão ao potencial natal do local, '
                 'sem bloqueios pesados nos ângulos principais.'
             ),
-            'client_headline': 'Janela favorável para este objetivo',
+            'client_headline': 'Momento favorável para este objetivo',
             'client_summary': (
-                f'O céu local fortalece o potencial natural deste destino para {goal_short.lower()}, '
-                'trazendo mais abertura prática e leveza para avançar.'
+                f'Há aspectos positivos no céu local que fortalecem o potencial natural deste local para '
+                f'{goal_short.lower()}, trazendo mais abertura prática e leveza para avançar.'
             ),
         }
-    if tense_in_goal or any(h['nature'] == 'portal' for h in angle_hits):
+    if tense_in_goal or any(h['nature'] in ('tense', 'portal') for h in angle_hits):
         return {
-            'status': 'portal',
-            'pill_label': 'Fase de transição',
-            'headline': f'Ativação de mudança e ajuste em {month_label}',
+            'status': 'caution',
+            'pill_label': 'Atenção',
+            'headline': f'Aspectos exigentes pedem atenção em {month_label}',
             'summary': (
-                'Sem bloqueio duro nos ângulos do objetivo, mas há movimentos de transformação nas casas '
-                'relocadas — bom para projetos de médio prazo e renovação consciente.'
+                'Há trânsitos mais intensos ou exigentes atuando sobre os ângulos ou a casa do objetivo — '
+                'vale planejar com calma, alinhar expectativas e dar espaço para ajustes.'
             ),
-            'client_headline': 'Momento de transição consciente',
+            'client_headline': 'Momento de atenção e ajustes',
             'client_summary': (
-                'O período favorece experiências de renovação e adaptação neste destino, combinando bem '
-                'com visitas exploratórias ou projetos com escopo claro.'
+                'Há aspectos mais exigentes ativos neste período. O local segue alinhado ao seu mapa, '
+                'mas pede planejamento consciente e paciência para ajustes.'
             ),
         }
     return {
-        'status': 'harmonic',
-        'pill_label': 'Céu estável',
-        'headline': f'Janela tranquila e livre de sobrecargas em {month_label}',
+        'status': 'neutral',
+        'pill_label': 'Neutro',
+        'headline': f'Céu neutro e sem aspectos marcantes em {month_label}',
         'summary': (
-            'Nenhum trânsito tenso pressiona os ângulos relocados nesta data; a experiência tende a '
-            'refletir de forma limpa o mapa relocado natal.'
+            'Nenhum trânsito positivo ou tenso pressiona os pontos principais nesta data; a experiência '
+            'tende a refletir de forma limpa a energia natural do mapa relocado.'
         ),
-        'client_headline': 'Período equilibrado e leve',
+        'client_headline': 'Momento neutro',
         'client_summary': (
-            'Sem grandes pressões temporais nos pontos sensíveis deste destino, permitindo viver a '
-            'energia natural do lugar com tranquilidade.'
+            'Sem aspectos marcantes (nem positivos nem tensos) nos pontos principais deste local neste '
+            'período — você vive a energia natural do lugar sem pressões extras.'
         ),
     }
 
@@ -585,171 +614,183 @@ def build_relocated_biwheel_svg(
     excluded_transit_ids=None,
     compact=False,
 ):
-    """Gera Bi-Wheel SVG da carta relocada (Placidus real) com trânsitos no anel externo."""
+    """Gera Bi-Wheel SVG da carta relocada (Placidus real) com anel zodiacal colorido e casas destacadas."""
     if not cusps or len(cusps) != 12 or not angles:
         return ''
 
     excluded_set = set(excluded_transit_ids or [])
     size = 220 if compact else 380
+    scale = size / 380.0
     cx = size / 2.0
     cy = size / 2.0
 
-    r_outer = size * 0.48
-    r_transit_ring = size * 0.418
-    r_zodiac_out = size * 0.315
-    r_zodiac_in = size * 0.258
-    r_natal_ring = size * 0.208
-    r_core = size * 0.132
+    r_zodiac_out = 174.0 * scale
+    r_zodiac_in = 146.0 * scale
+    r_zodiac_mid = 160.0 * scale
+    r_transit_ring = 127.0 * scale
+    r_mid_sep = 110.0 * scale
+    r_natal_ring = 94.0 * scale
+    r_house_num = 66.0 * scale
+    r_core = 54.0 * scale
 
     asc_lon = float(angles['ASC']) % 360.0
 
-    def lon_to_rad(lon):
-        deg_from_asc = (float(lon) - asc_lon) % 360.0
-        svg_deg = 180.0 - deg_from_asc
-        return math.radians(svg_deg)
-
     def pt(radius, lon):
-        rad = lon_to_rad(lon)
-        return cx + radius * math.cos(rad), cy + radius * math.sin(rad)
+        rel = (float(lon) - asc_lon) % 360.0
+        screen_deg = 180.0 + rel
+        rad = math.radians(screen_deg)
+        return cx + radius * math.cos(rad), cy - radius * math.sin(rad)
 
-    def arc_path(r_out, r_in, start_lon, end_lon):
+    def wedge_path(start_lon, end_lon, r_in, r_out):
         span = (float(end_lon) - float(start_lon)) % 360.0
         large_arc = 1 if span > 180.0 else 0
-        x1, y1 = pt(r_out, start_lon)
-        x2, y2 = pt(r_out, end_lon)
-        x3, y3 = pt(r_in, end_lon)
-        x4, y4 = pt(r_in, start_lon)
+        x1, y1 = pt(r_in, start_lon)
+        x2, y2 = pt(r_out, start_lon)
+        x3, y3 = pt(r_out, end_lon)
+        x4, y4 = pt(r_in, end_lon)
         return (
             f'M {x1:.1f} {y1:.1f} '
-            f'A {r_out:.1f} {r_out:.1f} 0 {large_arc} 0 {x2:.1f} {y2:.1f} '
-            f'L {x3:.1f} {y3:.1f} '
-            f'A {r_in:.1f} {r_in:.1f} 0 {large_arc} 1 {x4:.1f} {y4:.1f} Z'
+            f'L {x2:.1f} {y2:.1f} '
+            f'A {r_out:.1f} {r_out:.1f} 0 {large_arc} 0 {x3:.1f} {y3:.1f} '
+            f'L {x4:.1f} {y4:.1f} '
+            f'A {r_in:.1f} {r_in:.1f} 0 {large_arc} 1 {x1:.1f} {y1:.1f} Z'
         )
+
+    active_hits = [h for h in angle_hits if h['id'] not in excluded_set]
+    selected_hit = active_hits[0] if active_hits else (angle_hits[0] if angle_hits else None)
+
+    transit_house_num = None
+    natal_house_num = None
+    selected_natal_key = None
+    if selected_hit:
+        transit_house_num = house_for_longitude(selected_hit['planet_lon'], cusps)
+        natal_cross = selected_hit.get('natal_aspects') or []
+        if natal_cross:
+            selected_natal_key = natal_cross[0]['natal_key']
+            natal_pt = (natal_points or {}).get(selected_natal_key)
+            if natal_pt and natal_pt.get('longitude') is not None:
+                natal_house_num = house_for_longitude(float(natal_pt['longitude']) % 360.0, cusps)
+    if natal_house_num is None and transit_house_num is None:
+        transit_house_num = int(goal_house)
 
     parts = [
         f'<svg class="biwheel-svg" viewBox="0 0 {size} {size}" role="img" '
         f'aria-label="Mapa relocado de {escape(city_name)} com trânsitos de {escape(format_date_br(iso_date))}">',
-        f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_outer:.1f}" fill="#ffffff" stroke="#c7d5cf" stroke-width="1.2"/>',
-        f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_zodiac_out:.1f}" fill="#f7faf8" stroke="#c7d5cf" stroke-width="1"/>',
+        f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_zodiac_in:.1f}" fill="#f7faf8" stroke="#c7d5cf" stroke-width="1.2"/>',
     ]
 
-    # Destaque da Casa do Objetivo usando cúspides Placidus reais
-    goal_idx = max(0, min(11, int(goal_house) - 1))
-    goal_start = float(cusps[goal_idx]) % 360.0
-    goal_end = float(cusps[(goal_idx + 1) % 12]) % 360.0
-    goal_fill = '#fdf8eb' if verdict_status == 'caution' else '#e6f0ec'
-    parts.append(
-        f'<path d="{arc_path(r_zodiac_in, r_core, goal_start, goal_end)}" fill="{goal_fill}" opacity="0.95"/>'
-    )
+    # Casas pintadas: Verde = casa do trânsito, Dourado = casa do planeta natal
+    for idx in range(12):
+        h_num = idx + 1
+        start_lon = float(cusps[idx]) % 360.0
+        end_lon = float(cusps[(idx + 1) % 12]) % 360.0
+        if transit_house_num == h_num:
+            parts.append(
+                f'<path d="{wedge_path(start_lon, end_lon, r_core, r_zodiac_in)}" '
+                f'fill="#cce5d9" fill-opacity="0.78"/>'
+            )
+        elif natal_house_num == h_num:
+            parts.append(
+                f'<path d="{wedge_path(start_lon, end_lon, r_core, r_zodiac_in)}" '
+                f'fill="#f6e6c2" fill-opacity="0.72"/>'
+            )
 
-    # Anel dos 12 signos coloridos pelos 4 elementos
+    # Anel externo colorido por elemento com símbolos dos signos (padrão transits.js)
+    sign_font = '9.5' if compact else '14'
     for idx, sign in enumerate(SIGNS_META):
         start_lon = idx * 30.0
         end_lon = start_lon + 30.0
         col = ELEMENT_COLORS[sign['element']]
+        lx, ly = pt(r_zodiac_mid, start_lon + 15.0)
+        parts.append('<g>')
+        parts.append(f'<title>{escape(sign["name"])}</title>')
         parts.append(
-            f'<path d="{arc_path(r_zodiac_out, r_zodiac_in, start_lon, end_lon)}" '
-            f'fill="{col["fill"]}" fill-opacity="0.52" stroke="#ffffff" stroke-width="0.9"/>'
+            f'<path d="{wedge_path(start_lon, end_lon, r_zodiac_in, r_zodiac_out)}" '
+            f'fill="{col["fill"]}" stroke="#ffffff" stroke-width="{1.0 if compact else 1.3}"/>'
         )
-        if not compact:
-            mx, my = pt((r_zodiac_out + r_zodiac_in) / 2.0, start_lon + 15.0)
-            parts.append(
-                f'<text x="{mx:.1f}" y="{my + 3.0:.1f}" text-anchor="middle" '
-                f'font-size="8.5" font-weight="700" letter-spacing="0.04em" '
-                f'fill="{col["stroke"]}" font-family="system-ui, sans-serif">{sign["short"].upper()}</text>'
-            )
+        parts.append(
+            f'<text x="{lx:.1f}" y="{ly:.1f}" text-anchor="middle" dominant-baseline="central" '
+            f'font-size="{sign_font}" font-weight="600" fill="{col["stroke"]}">{sign["glyph"]}</text>'
+        )
+        parts.append('</g>')
 
+    # Anéis estruturais
     parts.append(
-        f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_zodiac_in:.1f}" fill="none" stroke="#9bafa6" stroke-width="1.1"/>'
+        f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_zodiac_out:.1f}" fill="none" stroke="#183e33" stroke-width="1.4"/>'
+    )
+    parts.append(
+        f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_zodiac_in:.1f}" fill="none" stroke="#ffffff" stroke-width="1.2"/>'
+    )
+    parts.append(
+        f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_mid_sep:.1f}" fill="none" stroke="#c69a45" '
+        f'stroke-width="1.1" stroke-dasharray="3 3"/>'
+    )
+    parts.append(
+        f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_core:.1f}" fill="#ffffff" stroke="#c7d5cf" stroke-width="1.2"/>'
     )
 
-    # Cordas de aspecto desenhadas ANTES do miolo central
+    # Cúspides das 12 casas relocadas + números
+    for idx in range(12):
+        h_num = idx + 1
+        cusp_lon = float(cusps[idx]) % 360.0
+        next_cusp = float(cusps[(idx + 1) % 12]) % 360.0
+        is_angular = idx in (0, 3, 6, 9)
+        x_in, y_in = pt(r_core, cusp_lon)
+        x_out, y_out = pt(r_zodiac_in, cusp_lon)
+        parts.append(
+            f'<line x1="{x_in:.1f}" y1="{y_in:.1f}" x2="{x_out:.1f}" y2="{y_out:.1f}" '
+            f'stroke="{"#183e33" if is_angular else "#cad8d1"}" '
+            f'stroke-width="{"1.5" if is_angular else "1"}"/>'
+        )
+        if not compact:
+            mid_lon = _midpoint_longitude(cusp_lon, next_cusp)
+            nx, ny = pt(r_house_num, mid_lon)
+            is_t = transit_house_num == h_num
+            is_n = natal_house_num == h_num
+            num_fill = '#183e33' if is_t else ('#82550b' if is_n else '#5e7870')
+            num_weight = '700' if (is_t or is_n) else '500'
+            parts.append(
+                f'<text x="{nx:.1f}" y="{ny:.1f}" text-anchor="middle" dominant-baseline="central" '
+                f'font-size="12" font-weight="{num_weight}" fill="{num_fill}">{h_num}</text>'
+            )
+
+    # Cordas de aspecto
     for hit in angle_hits:
         is_excluded = hit['id'] in excluded_set
         if compact and is_excluded:
             continue
-        x1, y1 = pt(r_zodiac_in, hit['planet_lon'])
+        is_sel = bool(selected_hit and selected_hit['id'] == hit['id'])
+        x1, y1 = pt(r_transit_ring, hit['planet_lon'])
         x2, y2 = pt(r_zodiac_in, hit['angle_lon'])
-        if hit['nature'] == 'tense':
-            color = '#ae352d'
-        elif hit['nature'] == 'harmonic':
-            color = '#1b6644'
-        else:
-            color = '#205c96'
-        stroke_w = '1.55' if hit['is_outer'] else '1.1'
-        opacity = '0.2' if is_excluded else '0.85'
-        dash = '' if hit['is_outer'] else ' stroke-dasharray="3 3"'
+        color = '#a8322a' if hit['nature'] == 'tense' else ('#205c96' if hit['nature'] == 'portal' else '#1b6644')
+        stroke_w = '2.4' if is_sel else '1.1'
+        opacity = '0.2' if is_excluded else ('0.92' if is_sel else '0.32')
+        dash = ' stroke-dasharray="4 3"' if hit['nature'] == 'tense' else ''
         parts.append(
             f'<line class="wheel-aspect-chord" data-chord-id="{escape(hit["id"])}" '
             f'data-chord-planet="{escape(hit["planet_key"])}" '
             f'x1="{x1:.1f}" y1="{y1:.1f}" x2="{x2:.1f}" y2="{y2:.1f}" '
-            f'stroke="{color}" stroke-width="{stroke_w}" opacity="{opacity}"{dash}/>'
+            f'stroke="{color}" stroke-width="{stroke_w}" stroke-opacity="{opacity}"{dash}/>'
         )
 
-    # Miolo central branco por cima das cordas
-    parts.append(
-        f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_core:.1f}" fill="#ffffff" stroke="#c7d5cf" stroke-width="1.1"/>'
-    )
-
-    # Cúspides das 12 casas relocadas Placidus reais + números
-    for idx in range(12):
-        cusp_lon = float(cusps[idx]) % 360.0
-        next_cusp = float(cusps[(idx + 1) % 12]) % 360.0
-        is_angular = idx in (0, 3, 6, 9)
-        x_out, y_out = pt(r_zodiac_in, cusp_lon)
-        x_in, y_in = pt(r_core, cusp_lon)
-        parts.append(
-            f'<line x1="{x_in:.1f}" y1="{y_in:.1f}" x2="{x_out:.1f}" y2="{y_out:.1f}" '
-            f'stroke="{"#183e33" if is_angular else "#c7d5cf"}" '
-            f'stroke-width="{"1.6" if is_angular else "0.85"}"/>'
-        )
-        if not compact:
-            mid_lon = _midpoint_longitude(cusp_lon, next_cusp)
-            nx, ny = pt(r_core + 13.0, mid_lon)
-            is_goal_h = (idx + 1) == goal_house
-            parts.append(
-                f'<text x="{nx:.1f}" y="{ny + 3.5:.1f}" text-anchor="middle" '
-                f'font-size="{"10.5" if is_goal_h else "9.5"}" '
-                f'font-weight="{"700" if is_goal_h else "500"}" '
-                f'fill="{"#183e33" if is_goal_h else "#506a64"}" '
-                f'font-family="system-ui, sans-serif">{idx + 1}</text>'
-            )
-
-    # Rótulos dos 4 Ângulos Relocados (ASC, DSC, MC, IC)
-    for angle_key in ('ASC', 'DSC', 'MC', 'IC'):
-        ang_lon = float(angles[angle_key]) % 360.0
-        is_goal = angle_key == goal_angle
-        tx_out, ty_out = pt(r_zodiac_out + 5.0, ang_lon)
-        tx_in, ty_in = pt(r_zodiac_in, ang_lon)
-        parts.append(
-            f'<line x1="{tx_in:.1f}" y1="{ty_in:.1f}" x2="{tx_out:.1f}" y2="{ty_out:.1f}" '
-            f'stroke="{"#b77b18" if is_goal else "#183e33"}" '
-            f'stroke-width="{"2.2" if is_goal else "1.5"}"/>'
-        )
-        lx, ly = pt(r_zodiac_out + (10.0 if compact else 14.0), ang_lon)
-        parts.append(
-            f'<text x="{lx:.1f}" y="{ly + 3.5:.1f}" text-anchor="middle" '
-            f'font-size="{"7.5" if compact else "9.5"}" font-weight="700" '
-            f'fill="{"#774e0d" if is_goal else "#183e33"}" '
-            f'font-family="system-ui, sans-serif">{angle_key}</text>'
-        )
-
-    # Planetas natais (anel interno, apenas na versão completa)
+    # Planetas natais no anel interno
     if not compact and natal_points:
-        placed_natal = []
         for key, label, glyph in NATAL_WHEEL_BODIES:
             point = natal_points.get(key)
             if not point or point.get('longitude') is None:
                 continue
-            placed_natal.append((key, label, glyph, float(point['longitude']) % 360.0, bool(point.get('retrograde'))))
-        placed_natal.sort(key=lambda item: item[3])
-        for idx, (key, label, glyph, lon, retro) in enumerate(placed_natal):
-            radial_offset = 0.0 if idx % 2 == 0 else -11.0
-            px, py = pt(r_natal_ring + radial_offset, lon)
-            retro_suffix = ' ℞' if retro else ''
+            lon = float(point['longitude']) % 360.0
+            is_target = selected_natal_key == key
+            px, py = pt(r_natal_ring, lon)
+            retro_suffix = ' ℞' if point.get('retrograde') else ''
             parts.append(
-                f'<text x="{px:.1f}" y="{py + 4.0:.1f}" text-anchor="middle" '
-                f'font-size="11.5" fill="#506a64" opacity="0.82" font-family="system-ui, sans-serif">'
+                f'<circle cx="{px:.1f}" cy="{py:.1f}" r="{12 if is_target else 9}" '
+                f'fill="{"#183e33" if is_target else "#edf3ef"}" stroke="#183e33" '
+                f'stroke-width="{2 if is_target else 1.1}"/>'
+            )
+            parts.append(
+                f'<text x="{px:.1f}" y="{py:.1f}" text-anchor="middle" dominant-baseline="central" '
+                f'font-size="11" font-weight="700" fill="{"#ffffff" if is_target else "#172e2b"}">'
                 f'<title>{escape(label)} natal · {escape(format_degree_pt(lon))}{retro_suffix}</title>'
                 f'{glyph}</text>'
             )
@@ -758,73 +799,45 @@ def build_relocated_biwheel_svg(
     transit_keys = list(OUTER_PLANETS)
     if include_fast:
         transit_keys.extend(FAST_PLANETS)
-    placed_transits = [
-        {
-            'key': key,
-            'lon': float(sky[key]['longitude']) % 360.0,
-            'retrograde': bool(sky[key].get('retrograde')),
-            'meta': PLANET_META[key],
-        }
-        for key in transit_keys
-        if key in sky
-    ]
-    placed_transits.sort(key=lambda item: item['lon'])
-
-    visual_angles = [item['lon'] for item in placed_transits]
-    for idx in range(1, len(visual_angles)):
-        if _shortest_angle_diff(visual_angles[idx], visual_angles[idx - 1]) < 11.0:
-            visual_angles[idx] = (visual_angles[idx - 1] + 11.0) % 360.0
-
-    for idx, item in enumerate(placed_transits):
-        px, py = pt(r_transit_ring, visual_angles[idx])
-        hits_for_planet = [h for h in angle_hits if h['planet_key'] == item['key']]
-        has_tense = any(h['nature'] == 'tense' for h in hits_for_planet)
-        has_harmonic = any(h['nature'] == 'harmonic' for h in hits_for_planet)
-
-        if has_tense:
-            badge_stroke = '#ae352d'
-            badge_fill = '#fdf1ef'
-        elif has_harmonic:
-            badge_stroke = '#1b6644'
-            badge_fill = '#ebf6f0'
-        elif hits_for_planet:
-            badge_stroke = '#205c96'
-            badge_fill = '#ffffff'
-        else:
-            badge_stroke = '#9bafa6'
-            badge_fill = '#ffffff'
-
-        glyph_color = '#172e2b' if badge_stroke == '#9bafa6' else badge_stroke
-        node_r = 8.5 if compact else 13.0
-        data_attr = '' if compact else f' data-wheel-planet="{item["key"]}"'
-        retro_title = ' ℞' if item['retrograde'] else ''
-        glyph_text = item['meta']['glyph'] + ('℞' if (item['retrograde'] and not compact) else '')
-        font_sz = '10' if compact else ('11' if item['retrograde'] else '13')
-
+    for key in transit_keys:
+        if key not in sky:
+            continue
+        lon = float(sky[key]['longitude']) % 360.0
+        retro = bool(sky[key].get('retrograde'))
+        meta = PLANET_META[key]
+        is_sel = bool(selected_hit and selected_hit['planet_key'] == key)
+        px, py = pt(r_transit_ring, lon)
+        node_r = (7.5 if compact else (12.5 if is_sel else 10.0))
+        font_sz = '9' if compact else '12'
+        retro_title = ' ℞' if retro else ''
+        data_attr = '' if compact else f' data-wheel-planet="{key}"'
         parts.append(f'<g class="wheel-transit-node"{data_attr}>')
         parts.append(
-            f'<circle cx="{px:.1f}" cy="{py:.1f}" r="{node_r}" fill="{badge_fill}" '
-            f'stroke="{badge_stroke}" stroke-width="1.3"/>'
+            f'<circle cx="{px:.1f}" cy="{py:.1f}" r="{node_r:.1f}" '
+            f'fill="{"#b77b18" if is_sel else "#fbf4e4"}" stroke="#b77b18" '
+            f'stroke-width="{2 if is_sel else 1.2}"/>'
         )
         parts.append(
-            f'<text x="{px:.1f}" y="{py + (3.5 if compact else 4.5):.1f}" text-anchor="middle" '
-            f'font-size="{font_sz}" font-weight="600" fill="{glyph_color}" '
-            f'font-family="system-ui, sans-serif">'
-            f'<title>{escape(item["meta"]["name"])} em trânsito · {escape(format_degree_pt(item["lon"]))}{retro_title}</title>'
-            f'{glyph_text}</text>'
+            f'<text x="{px:.1f}" y="{py:.1f}" text-anchor="middle" dominant-baseline="central" '
+            f'font-size="{font_sz}" font-weight="700" fill="{"#ffffff" if is_sel else "#7e5109"}">'
+            f'<title>{escape(meta["name"])} em trânsito · {escape(format_degree_pt(lon))}{retro_title}</title>'
+            f'{meta["glyph"]}</text>'
         )
         parts.append('</g>')
 
     # Miolo central
+    center_line1 = f'Casa {transit_house_num}' if transit_house_num else f'Casa {goal_house}'
+    if transit_house_num and natal_house_num and transit_house_num != natal_house_num:
+        center_line1 = f'Casa {transit_house_num} → {natal_house_num}'
+    center_line2 = format_month_year(iso_date)
     parts.append(
-        f'<text x="{cx:.1f}" y="{cy - (2.0 if compact else 5.0):.1f}" text-anchor="middle" '
-        f'font-size="{"8.5" if compact else "11"}" font-family="Georgia, serif" fill="#183e33">'
-        f'Casa {goal_house}</text>'
+        f'<text x="{cx:.1f}" y="{cy - (4.0 if compact else 6.0):.1f}" text-anchor="middle" '
+        f'font-size="{"8.5" if compact else "12"}" font-weight="700" font-family="Georgia, serif" fill="#183e33">'
+        f'{escape(center_line1)}</text>'
     )
     parts.append(
         f'<text x="{cx:.1f}" y="{cy + (9.0 if compact else 11.0):.1f}" text-anchor="middle" '
-        f'font-size="{"8" if compact else "10"}" font-weight="600" fill="#506a64" '
-        f'font-family="system-ui, sans-serif">{escape(format_month_year(iso_date))}</text>'
+        f'font-size="{"8" if compact else "11.5"}" fill="#506a64">{escape(center_line2)}</text>'
     )
 
     parts.append('</svg>')
@@ -878,9 +891,19 @@ def evaluate_city_relocated_transits(
         include_svg=False,
     )
 
+    body_glyphs = {key: glyph for key, _, glyph in NATAL_WHEEL_BODIES}
+    body_glyphs['chiron'] = '⚷'
+    body_glyphs['north_node'] = '☊'
+    body_glyphs['mean_node'] = '☊'
+    body_glyphs['true_node'] = '☊'
+
     nearest_lines = rel_chart.get('nearest_lines') or []
     natal_lines = [
-        f"{human_line_label(item['body'], item['angle'])} ({item['distance_km']:.0f} km)"
+        (
+            f"{body_glyphs[item['body']]} {human_line_label(item['body'], item['angle'])} ({item['distance_km']:.0f} km)"
+            if item.get('body') in body_glyphs
+            else f"{human_line_label(item['body'], item['angle'])} ({item['distance_km']:.0f} km)"
+        )
         for item in nearest_lines[:2]
     ]
     if nearest_lines:
@@ -952,6 +975,9 @@ def evaluate_city_relocated_transits(
             'excluded_transit_ids': excluded_ids,
             'timing_note': str(t_cur.get('timing_note') or ''),
             'houses_available': False,
+            'cusps': [],
+            'natal_points': [],
+            'sky_points': [],
             'angles': {},
             'angles_formatted': {},
             'angles_compact': {},
@@ -986,6 +1012,7 @@ def evaluate_city_relocated_transits(
     if include_fast:
         planet_keys.extend(FAST_PLANETS)
 
+    natal_points = chart.get('points') or {}
     best_by_axis = {}
     for p_key in planet_keys:
         if p_key not in sky:
@@ -994,6 +1021,7 @@ def evaluate_city_relocated_transits(
         p_lon = float(p_info['longitude']) % 360.0
         p_retro = bool(p_info.get('retrograde'))
         meta = PLANET_META[p_key]
+        natal_aspects = None
 
         for ang in angle_entries:
             for asp in ASPECTS:
@@ -1003,14 +1031,13 @@ def evaluate_city_relocated_transits(
                 if orb > max_orb:
                     continue
 
+                if natal_aspects is None:
+                    natal_aspects = _find_natal_cross_aspects(p_lon, meta, natal_points)
+
                 axis_group = 'HORIZON' if ang['key'] in ('ASC', 'DSC') else 'MERIDIAN'
                 axis_map_key = (p_key, axis_group)
 
-                hits_goal_axis = (
-                    ang['key'] == goal_angle
-                    or (goal_angle == 'IC' and ang['key'] == 'MC' and asp['id'] == 'square')
-                    or (goal_angle == 'MC' and ang['key'] == 'IC' and asp['id'] == 'square')
-                )
+                hits_goal_axis = ang['key'] == goal_angle
 
                 if asp['id'] == 'conjunction':
                     effective_nature = meta['tone']
@@ -1044,6 +1071,7 @@ def evaluate_city_relocated_transits(
                     'orb': round(orb, 1),
                     'orb_br': f'{orb:.1f}'.replace('.', ','),
                     'hits_goal_axis': hits_goal_axis,
+                    'natal_aspects': natal_aspects,
                     'window_hint': meta['window_hint'],
                     'studio_summary': _build_studio_aspect_text(
                         meta,
@@ -1124,6 +1152,41 @@ def evaluate_city_relocated_transits(
             compact=compact_svg,
         )
 
+    natal_points_list = []
+    for n_key, n_name, n_glyph in NATAL_WHEEL_BODIES:
+        point = natal_points.get(n_key)
+        if not point or point.get('longitude') is None:
+            continue
+        n_lon = float(point['longitude']) % 360.0
+        natal_points_list.append({
+            'key': n_key,
+            'name': n_name,
+            'glyph': n_glyph,
+            'longitude': n_lon,
+            'retrograde': bool(point.get('retrograde')),
+            'house_num': house_for_longitude(n_lon, cusps) or 1,
+            'sign_formatted': format_degree_pt(n_lon),
+        })
+
+    sky_points_list = []
+    for p_key in planet_keys:
+        if p_key not in sky:
+            continue
+        p_info = sky[p_key]
+        p_lon = float(p_info['longitude']) % 360.0
+        p_retro = bool(p_info.get('retrograde'))
+        meta = PLANET_META[p_key]
+        sky_points_list.append({
+            'key': p_key,
+            'name': meta['name'],
+            'glyph': meta['glyph'],
+            'longitude': p_lon,
+            'retrograde': p_retro,
+            'is_outer': meta['is_outer'],
+            'house_num': house_for_longitude(p_lon, cusps) or 1,
+            'sign_formatted': format_degree_pt(p_lon),
+        })
+
     return {
         'location_id': location['id'],
         'location': location,
@@ -1151,6 +1214,9 @@ def evaluate_city_relocated_transits(
         'excluded_transit_ids': excluded_ids,
         'timing_note': str(t_cur.get('timing_note') or ''),
         'houses_available': True,
+        'cusps': [float(c) % 360.0 for c in cusps],
+        'natal_points': natal_points_list,
+        'sky_points': sky_points_list,
         'angles': angles,
         'angles_formatted': angles_formatted,
         'angles_compact': angles_compact,

@@ -343,20 +343,28 @@ def _relocated_transits_page_html(
             rows = []
             for hit in selected_hits:
                 retro = ' ℞' if hit.get('retrograde') else ''
+                natal_cross = hit.get('natal_aspects') or []
+                natal_suffix = ''
+                if natal_cross:
+                    natal_labels = ', '.join(escape(na['label']) for na in natal_cross)
+                    natal_suffix = (
+                        f'<br><span style="font-size:8pt;color:#465e58">'
+                        f'Cruza mapa natal: {natal_labels}</span>'
+                    )
                 rows.append(
                     '<tr>'
                     f'<td style="white-space:nowrap"><strong>{escape(hit["planet_glyph"])} '
                     f'{escape(hit["planet_name"])}{retro} {escape(hit["aspect_glyph"])} '
                     f'{escape(hit["angle_short"])}</strong></td>'
                     f'<td class="num">{escape(hit["orb_br"])}&deg;</td>'
-                    f'<td>{escape(hit["client_summary"])}</td>'
+                    f'<td>{escape(hit["client_summary"])}{natal_suffix}</td>'
                     '</tr>'
                 )
             rows_html = ''.join(rows)
         else:
             rows_html = (
                 '<tr><td colspan="3" style="color:#465e58">'
-                f'Sem aspectos exatos nos ângulos relocados para {escape(city["date_br"])} — '
+                f'Sem conjunções nos ângulos relocados (≤ 2&deg;) para {escape(city["date_br"])} — '
                 'janela limpa e fiel ao mapa relocado natal.'
                 '</td></tr>'
             )

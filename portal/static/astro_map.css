@@ -94,14 +94,25 @@ body {
 .astro-map-search {
   position: relative;
   min-width: 0;
-  flex: 1 1 240px;
-  max-width: 340px;
+  flex: 1 1 300px;
+  max-width: 440px;
 }
 
 .astro-map-search input {
+  width: 100%;
+  box-sizing: border-box;
   margin-top: 0;
-  padding: 7px 10px;
+  padding: 8px 11px;
+  font-family: inherit;
   font-size: 14px;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--field-stroke);
+  border-radius: var(--radius-sm);
+}
+
+.astro-map-search input::placeholder {
+  color: var(--muted);
 }
 
 .astro-map-search-results {
@@ -251,6 +262,36 @@ body {
   display: none;
 }
 
+.astro-inspector-list-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 8px;
+  margin-top: 2px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.astro-inspector-list-head[hidden] {
+  display: none;
+}
+
+.astro-inspector-list-head h4 {
+  margin: 0;
+  font: 700 13px/1.25 system-ui, sans-serif;
+  color: var(--ink);
+}
+
+.astro-inspector-list-hint {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.astro-inspector-list-hint[hidden] {
+  display: none;
+}
+
 .astro-inspector-list {
   list-style: none;
   margin: 0;
@@ -259,9 +300,10 @@ body {
 
 .astro-inspector-list li {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px 8px;
   padding: 6px 6px;
   border-bottom: 1px solid var(--line-subtle);
   font-size: 13.5px;
@@ -311,6 +353,21 @@ body {
   font-size: 13px;
   line-height: 1.42;
   color: var(--ink);
+}
+
+.client-horizon-callout {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  font-size: 12.8px;
+  line-height: 1.44;
+  color: var(--ink);
+}
+
+.client-horizon-callout strong {
+  color: var(--deep);
 }
 
 .astro-crossings-box {
@@ -402,12 +459,37 @@ body {
 .astro-crossing-head {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
+  align-items: center;
   gap: 8px;
   font-size: 12.5px;
   font-weight: 700;
   color: var(--ink);
-  margin-bottom: 4px;
+  margin-bottom: 0;
+}
+
+.astro-crossing-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.astro-crossing-chevron {
+  flex-shrink: 0;
+  color: var(--muted);
+  transition: transform var(--dur-fast) var(--ease-standard),
+    color var(--dur-fast) var(--ease-standard);
+}
+
+.astro-crossing-item.is-active .astro-crossing-chevron {
+  transform: rotate(180deg);
+  color: var(--accent);
+}
+
+.astro-crossing-body {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line-soft);
 }
 
 .astro-crossing-title {
@@ -1228,9 +1310,13 @@ h3 {
   min-width: 240px;
   max-width: 100%;
   margin-top: 0;
-  padding: 6px 10px;
+  padding: 7px 10px;
+  font-family: inherit;
   font-size: 13.5px;
   line-height: 1.3;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--field-stroke);
   border-radius: var(--radius-sm);
 }
 
@@ -1247,29 +1333,71 @@ h3 {
   border-top: 1px solid var(--line);
 }
 
+.studio-goal-profiles[hidden] {
+  display: none;
+}
+
+.studio-goal-profiles-intro {
+  grid-column: 1 / -1;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted);
+  margin: 0 0 2px;
+}
+
+.studio-goal-profiles-intro strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
 .studio-goal-profile-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: var(--paper);
-  padding: 9px 10px;
+  padding: 10px 11px;
+}
+
+.studio-goal-profile-desc {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  line-height: 1.42;
+  color: var(--muted);
 }
 
 .studio-goal-profile-lines {
   display: flex;
   flex-wrap: wrap;
   gap: 5px;
-  margin-top: 7px;
+  margin-top: 8px;
 }
 
 .studio-goal-line-tag {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   font: 500 12px/1.2 system-ui, sans-serif;
-  padding: 3px 7px;
+  padding: 4px 8px;
   border-radius: var(--radius-sm);
   background: var(--surface-tinted);
   color: var(--ink);
+}
+
+.studio-goal-line-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.studio-goal-line-glyph svg {
+  width: 14px;
+  height: 14px;
+  display: block;
 }
 
 /* Inspector natal note */
@@ -1906,6 +2034,11 @@ h3 {
   .studio-goal-select {
     min-width: 0;
     flex: 1 1 180px;
+  }
+
+  .studio-layer1-row .astro-map-search {
+    max-width: 100%;
+    flex: 1 1 220px;
   }
 
   .studio-curation-fields {

@@ -312,6 +312,10 @@
         </p>
         <div id="astro-inspector-actions"></div>
         <div id="astro-inspector-reading"></div>
+        <div class="astro-inspector-list-head" id="astro-inspector-list-head" hidden>
+          <h4>Linhas próximas</h4>
+          <span class="astro-inspector-list-hint" id="astro-inspector-list-hint">Clique em uma linha para ler</span>
+        </div>
         <ul class="astro-inspector-list" id="astro-inspector-list"></ul>
         <div id="astro-inspector-crossings"></div>
       </aside>
@@ -516,7 +520,7 @@
                   {{ top_hit.planet_glyph }} {{ top_hit.aspect_glyph }} {{ top_hit.angle_short }} ({{ top_hit.orb_br }}°)
                 </span>
               {% else %}
-                <span class="rt-pill rt-pill-neutral">Sem aspecto nos ângulos</span>
+                <span class="rt-pill rt-pill-neutral">Sem conjunção nos ângulos</span>
               {% endif %}
             {% else %}
               <span class="rt-pill rt-pill-unavailable">Latitude polar</span>

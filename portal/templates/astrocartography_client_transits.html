@@ -39,150 +39,217 @@
     </div>
   </header>
 
+  {% set first_city = cities[0] %}
   <main class="client-main">
-    <div class="subpage-back-bar">
-      <a class="rt-btn rt-btn-secondary rt-btn-sm" href="/cliente/astrocartografia/{{ client_token }}">
-        ← Voltar para o Mapa Astrocartográfico
-      </a>
-      <div class="rt-chip-group" id="client-subpage-city-jumps">
-        {% for city in cities %}
-        <a class="rt-chip" href="#{{ city.location_id }}" data-client-jump="{{ city.location_id }}">
-          {{ city.city_label }}
-        </a>
-        {% endfor %}
-      </div>
+    <div
+      class="crt-dest-strip{% if cities | length == 1 %} is-single{% elif cities | length == 2 %} is-pair{% endif %}"
+      id="crt-dest-strip"
+      role="tablist"
+      aria-label="Destinos selecionados"
+    >
+      {% for city in cities %}
+      <button
+        type="button"
+        class="crt-dest-card{% if loop.first %} is-active{% endif %}"
+        role="tab"
+        aria-selected="{% if loop.first %}true{% else %}false{% endif %}"
+        data-crt-city-id="{{ city.location_id }}"
+      >
+        <div class="crt-dest-card-top">
+          <span class="crt-dest-card-name">{{ city.city_label }}</span>
+          <span class="rt-pill rt-pill-{{ city.verdict.status }}">{{ city.verdict.pill_label }}</span>
+        </div>
+        <span class="crt-dest-card-meta">
+          {{ city.goal_short }} · Consulta: {{ city.month_year }}
+        </span>
+      </button>
+      {% endfor %}
     </div>
 
-    <section class="client-section">
-      <div class="client-section-head">
-        <h2>Cidades Selecionadas e Momento do Céu</h2>
-        <p>
-          Cada destino abaixo cruza o seu Mapa Natal com o Mapa Relocado local e os trânsitos do período definido na consulta. Você também pode simular outras datas para planejar sua viagem ou mudança.
-        </p>
+    <section class="crt-guidance-band" id="crt-guidance-band" aria-label="Orientação do astrólogo">
+      <div class="crt-guidance-top">
+        <h2>Orientação do astrólogo para {{ first_city.city_label }}</h2>
+        <span class="rt-pill rt-pill-accent rt-tabular">
+          Referência da consulta: {{ first_city.date_br }}
+        </span>
+      </div>
+      <p class="crt-guidance-body">
+        {{ first_city.timing_note or first_city.verdict.client_summary }}
+      </p>
+      <div class="crt-guidance-meta">
+        <span>
+          {% if first_city.natal_note %}
+            {{ first_city.natal_note }}
+          {% else %}
+            <strong>Objetivo:</strong> {{ first_city.goal_label }}. <strong>Horizonte:</strong> {{ first_city.horizon_label }}.
+          {% endif %}
+        </span>
+      </div>
+      {% if first_city.natal_lines %}
+      <div class="crt-guidance-lines-wrap">
+        <span class="crt-guidance-lines-label">Linhas do seu mapa próximas a este destino:</span>
+        <div class="crt-guidance-lines">
+          {% for line in first_city.natal_lines %}
+          <span class="rt-pill rt-pill-neutral">{{ line }}</span>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+    </section>
+
+    <section class="crt-explorer-panel" id="crt-explorer-panel" aria-label="Simular outra época neste destino">
+      <div class="crt-explorer-head">
+        <h3 id="crt-explorer-title">Explorar o céu em {{ first_city.city_label }}</h3>
       </div>
 
-      <div class="client-cities-list" id="client-cities-list">
-        {% for city in cities %}
-        <article class="client-city-panel" id="{{ city.location_id }}" data-client-city-card="{{ city.location_id }}">
-          <div class="client-city-top">
-            <div>
-              <h3>{{ city.city_label }}{% if city.country %} · {{ city.country }}{% endif %}</h3>
-              <div class="city-meta-pills">
-                <span class="rt-pill rt-pill-accent">{{ city.goal_short }}</span>
-                <span class="rt-pill rt-pill-neutral">{{ city.horizon_label }}</span>
-              </div>
-            </div>
-            <span class="rt-pill rt-pill-{{ city.natal_profile_tone }}">{{ city.natal_profile }}</span>
-          </div>
+      <div class="crt-timeline-instrument" aria-label="Simular outra época neste destino">
+        <div class="crt-timeline-top">
+          <span class="crt-timeline-caption">
+            Toque em um mês ou arraste a régua:
+          </span>
+          <span class="crt-climate-legend">
+            <span class="crt-climate-legend-item">
+              <span class="crt-status-dot is-harmonic" aria-hidden="true"></span>
+              Favorável
+            </span>
+            <span class="crt-climate-legend-item">
+              <span class="crt-status-dot is-neutral" aria-hidden="true"></span>
+              Neutro
+            </span>
+            <span class="crt-climate-legend-item">
+              <span class="crt-status-dot is-caution" aria-hidden="true"></span>
+              Atenção
+            </span>
+          </span>
+        </div>
 
-          <div class="client-city-natal-note">
-            {% if city.natal_note %}
-            <p>{{ city.natal_note }}</p>
-            {% else %}
-            <p>
-              Destino selecionado para o foco em <strong>{{ city.goal_label }}</strong> no horizonte de <strong>{{ city.horizon_label }}</strong>.
-            </p>
-            {% endif %}
-            {% if city.natal_lines %}
-            <div class="client-lines-inline">
-              {% for line in city.natal_lines %}
-              <span class="rt-pill rt-pill-neutral">{{ line }}</span>
-              {% endfor %}
-            </div>
-            {% endif %}
-          </div>
+        <div
+          class="crt-climate-strip"
+          id="crt-climate-strip"
+          role="group"
+          aria-label="Clima do céu mês a mês nos próximos 2 anos"
+        ></div>
 
-          <div class="client-timing-band" data-timing-band="{{ city.location_id }}">
-            <div class="client-timing-header">
-              <div>
-                <h4>Momento do Céu neste Destino</h4>
-                <span class="client-timing-date-tag" data-date-tag>
-                  Referência da consulta: {{ city.date_br }}
-                </span>
-              </div>
-              <span class="rt-pill rt-pill-{{ city.verdict.status }}" data-verdict-pill>
-                {{ city.verdict.client_headline }}
+        <div class="crt-ruler-track-wrap">
+          <div class="crt-ruler-consult-marker" id="crt-consult-marker" title="Data da consulta" hidden>
+            <span class="crt-ruler-consult-dot"></span>
+          </div>
+          <input
+            type="range"
+            id="crt-date-slider"
+            class="crt-ruler-slider"
+            min="0"
+            max="730"
+            step="1"
+            value="0"
+            aria-label="Deslizar data de hoje até 2 anos à frente"
+          >
+          <div class="crt-ruler-scale rt-tabular" aria-hidden="true">
+            <span>Hoje</span>
+            <span>+6m</span>
+            <span>+1 ano</span>
+            <span>+18m</span>
+            <span>+2 anos</span>
+          </div>
+        </div>
+
+        <div class="crt-timeline-controls">
+          <input
+            type="date"
+            id="crt-date-input"
+            class="rt-input-date crt-compact-date"
+            value="{{ first_city.iso_date }}"
+            min="{{ today_iso }}"
+            max="{{ max_date_iso }}"
+            aria-label="Escolher outra data para simular"
+          >
+          <div class="crt-timeline-actions">
+            <button type="button" class="rt-btn rt-btn-ghost crt-ctrl-btn" id="crt-btn-prev-month" aria-label="Voltar 1 mês">
+              −1m
+            </button>
+            <button type="button" class="rt-btn rt-btn-ghost crt-ctrl-btn" id="crt-btn-next-month" aria-label="Avançar 1 mês">
+              +1m
+            </button>
+            <button type="button" class="rt-btn rt-btn-ghost crt-ctrl-btn" id="crt-btn-today">
+              Hoje
+            </button>
+            <button
+              type="button"
+              class="rt-btn rt-btn-secondary crt-ctrl-btn"
+              id="crt-btn-reset-consult"
+              aria-label="Voltar à data da consulta"
+              hidden
+            >
+              Consulta
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="crt-explorer-grid">
+        <div class="crt-mandala-stage">
+          <div class="crt-mandala-head">
+            <h4>Mapa Relocado</h4>
+            <span class="rt-pill rt-pill-neutral rt-tabular" id="crt-mandala-date-tag">
+              {{ first_city.date_br }}
+            </span>
+          </div>
+          <div id="crt-wheel-svg-slot"></div>
+          <div class="crt-wheel-legend">
+            <span class="crt-wheel-legend-item">
+              <span class="crt-legend-swatch is-transit"></span>
+              Trânsitos na data
+            </span>
+            <span class="crt-wheel-legend-item">
+              <span class="crt-legend-swatch is-natal"></span>
+              Mapa natal
+            </span>
+            <span class="crt-wheel-legend-item">
+              <span class="crt-legend-swatch is-house"></span>
+              Casa em foco
+            </span>
+          </div>
+        </div>
+
+        <div class="crt-reading-stack">
+          <div class="crt-sky-status-card is-{{ first_city.verdict.status }}" id="crt-sky-status-card">
+            <div class="crt-sky-status-top">
+              <h4>{{ first_city.verdict.client_headline }}</h4>
+              <span class="rt-pill rt-pill-{{ first_city.verdict.status }}">
+                {{ first_city.verdict.pill_label }}
               </span>
             </div>
-
-            <div class="client-simulation-banner" data-sim-banner hidden>
-              <span data-sim-banner-text></span>
-              <button
-                type="button"
-                class="rt-btn-link"
-                data-client-reset-sim="{{ city.location_id }}"
-              >
-                Voltar à data da consulta
-              </button>
-            </div>
-
-            <div class="client-curated-guidance">
-              <strong>Orientação do seu astrólogo · {{ city.month_year }}</strong>
-              <p>{{ city.timing_note or city.verdict.client_summary }}</p>
-            </div>
-
-            <div data-highlights-slot>
-              {% if city.included_angle_hits %}
-              <ul class="client-highlights-list">
-                {% for h in city.included_angle_hits[:3] %}
-                <li class="client-highlight-item">
-                  <div class="client-highlight-top">
-                    <span>{{ h.client_title }}</span>
-                    <span class="rt-pill rt-pill-{{ h.nature }}">{{ h.aspect_label }}</span>
-                  </div>
-                  <p>{{ h.client_summary }}</p>
-                </li>
-                {% endfor %}
-              </ul>
-              {% else %}
-              <div class="empty-state-box">
-                {% set goal_slow = city.slow_houses | selectattr('is_goal_house') | list %}
-                {% if goal_slow %}
-                  {{ goal_slow[0].planet_name }} transita suavemente sua área de {{ goal_slow[0].house_short | lower }} neste período, sem tensões agudas nos pontos principais deste destino.
-                {% else %}
-                  Sem grandes ativações tensas nos pontos principais deste destino em {{ city.month_year }} — o lugar se expressa de forma leve e fiel ao seu mapa natal.
-                {% endif %}
-              </div>
-              {% endif %}
-            </div>
-
-            <div class="client-simulator-controls">
-              <span class="client-simulator-label">Simular outra época neste destino:</span>
-              <div class="rt-chip-group">
-                <button
-                  type="button"
-                  class="rt-chip is-active"
-                  data-client-sim-city="{{ city.location_id }}"
-                  data-client-sim-date="{{ city.iso_date }}"
-                  data-is-curated="1"
-                >
-                  Consulta ({{ city.month_year }})
-                </button>
-                {% for preset in city.sim_presets %}
-                <button
-                  type="button"
-                  class="rt-chip"
-                  data-client-sim-city="{{ city.location_id }}"
-                  data-client-sim-date="{{ preset.iso }}"
-                >
-                  {{ preset.label }}
-                </button>
-                {% endfor %}
-                <input
-                  type="date"
-                  class="rt-input-date"
-                  style="min-height:34px;padding:4px 8px;font-size:13px"
-                  value="{{ city.iso_date }}"
-                  min="1900-01-01"
-                  max="2100-12-31"
-                  aria-label="Escolher outra data para simular {{ city.city_label }}"
-                  data-client-sim-input="{{ city.location_id }}"
-                >
-              </div>
-            </div>
+            <p>{{ first_city.verdict.client_summary }}</p>
           </div>
-        </article>
-        {% endfor %}
+
+          <div id="crt-aspects-slot"{% if not first_city.included_angle_hits %} hidden{% endif %}>
+            {% if first_city.included_angle_hits %}
+            <h4 class="crt-reading-section-title">
+              O que está em destaque em {{ first_city.month_year }}
+            </h4>
+            <ul class="crt-aspect-list">
+              {% for h in first_city.included_angle_hits[:3] %}
+              <li class="crt-aspect-row" data-crt-focus-planet="{{ h.planet_key }}">
+                <div class="crt-aspect-row-head">
+                  <span class="crt-aspect-row-title">{{ h.planet_glyph }} {{ h.client_title }}</span>
+                  <span class="rt-pill rt-pill-{{ h.nature }}">{{ h.aspect_label }}</span>
+                </div>
+                <p class="crt-aspect-row-body">{{ h.client_summary }}</p>
+                {% if h.natal_aspects %}
+                <p class="crt-aspect-natal">
+                  <strong>No seu mapa natal:</strong> ativa diretamente {{ h.natal_aspects | map(attribute='natal_name') | join(', ') }}.
+                </p>
+                {% endif %}
+              </li>
+              {% endfor %}
+            </ul>
+            {% endif %}
+          </div>
+
+          <div class="crt-wheel-inspect-card" id="crt-wheel-inspect-slot">
+            <p>Toque em um planeta dourado na mandala para ver qual área ele movimenta neste destino.</p>
+          </div>
+        </div>
       </div>
     </section>
 

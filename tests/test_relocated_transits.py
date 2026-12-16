@@ -165,8 +165,66 @@ class RelocatedTransitsEngineTests(unittest.TestCase):
         jupiter_hits = [h for h in result['angle_hits'] if h['planet_key'] == 'jupiter']
         self.assertEqual(jupiter_hits, [])
         self.assertEqual(len(result['slow_houses']), 5)
-        self.assertIn(result['verdict']['status'], ('caution', 'harmonic', 'portal'))
+        self.assertIn(result['verdict']['status'], ('caution', 'harmonic', 'neutral'))
+        self.assertIn(result['verdict']['pill_label'], ('Atenção', 'Favorável', 'Neutro'))
         self.assertIn('<svg', result['biwheel_svg'])
+
+    @unittest.skipUnless(EPHE_DIR.exists(), 'Swiss Ephemeris indisponível')
+    def test_angles_only_conjunction_within_2_deg_and_natal_cross_within_3_deg(self):
+        chart = _sample_chart()
+        # Define planetas natais específicos para testar o cruzamento (≤ 3°: ☌, □, ☍)
+        chart['points'] = {
+            'sun': {'longitude': 91.5, 'retrograde': False},     # ☌ Saturno (1.5° -> entra)
+            'moon': {'longitude': 182.8, 'retrograde': False},   # □ Saturno (2.8° -> entra)
+            'mercury': {'longitude': 270.2, 'retrograde': False},  # ☍ Saturno (0.2° -> entra primeiro)
+            'venus': {'longitude': 210.0, 'retrograde': False},  # △ Saturno (trígono -> NÃO entra)
+            'mars': {'longitude': 93.4, 'retrograde': False},    # ☌ Saturno (3.4° > 3.0° -> NÃO entra)
+        }
+        loc = _sample_location()
+        # ASC=180°, DSC=0°, MC=90°, IC=270°
+        fake_relocated = {
+            'location': loc,
+            'chart': {
+                'houses': [180.0, 210.0, 240.0, 270.0, 300.0, 330.0, 0.0, 30.0, 60.0, 90.0, 120.0, 150.0],
+                'points': chart['points'],
+            },
+            'nearest_lines': [],
+        }
+        fake_sky = {
+            # Saturno a 90.0° -> conjunção exata ao MC (0.0° ≤ 2.0°)
+            'saturn': {'key': 'saturn', 'name': 'Saturno', 'glyph': '♄', 'longitude': 90.0, 'retrograde': False, 'is_outer': True},
+            # Júpiter a 92.2° -> 2.2° do MC (> 2.0° -> NÃO entra)
+            'jupiter': {'key': 'jupiter', 'name': 'Júpiter', 'glyph': '♃', 'longitude': 92.2, 'retrograde': False, 'is_outer': True},
+            # Urano a 120.0° -> 60° do ASC / 120° do DSC / 30° do MC (não é conjunção -> NÃO entra)
+            'uranus': {'key': 'uranus', 'name': 'Urano', 'glyph': '♅', 'longitude': 120.0, 'retrograde': False, 'is_outer': True},
+            # Netuno a 150.0° -> 60° do MC / 120° do IC (não é conjunção -> NÃO entra)
+            'neptune': {'key': 'neptune', 'name': 'Netuno', 'glyph': '♆', 'longitude': 150.0, 'retrograde': False, 'is_outer': True},
+            # Plutão a 45.0° -> fora de orbe de qualquer eixo
+            'pluto': {'key': 'pluto', 'name': 'Plutão', 'glyph': '♇', 'longitude': 45.0, 'retrograde': False, 'is_outer': True},
+        }
+        result = evaluate_city_relocated_transits(
+            chart,
+            loc,
+            '2026-06-15',
+            EPHE_DIR,
+            include_fast=False,
+            curated_city={'goal': 'carreira', 'horizon': 'moradia'},
+            sky=fake_sky,
+            relocated_chart=fake_relocated,
+        )
+        self.assertEqual(len(result['angle_hits']), 1)
+        hit = result['angle_hits'][0]
+        self.assertEqual(hit['id'], 'saturn_conjunction_MC')
+        self.assertEqual(hit['aspect_id'], 'conjunction')
+        natal_cross = hit['natal_aspects']
+        self.assertEqual(
+            [(item['natal_key'], item['aspect_id']) for item in natal_cross],
+            [
+                ('mercury', 'opposition'),
+                ('sun', 'conjunction'),
+                ('moon', 'square'),
+            ],
+        )
 
     @unittest.skipUnless(EPHE_DIR.exists(), 'Swiss Ephemeris indisponível')
     def test_polar_latitude_degrades_gracefully_to_unavailable(self):
@@ -209,7 +267,8 @@ class RelocatedTransitsEngineTests(unittest.TestCase):
         city = result['cities'][0]
         self.assertTrue(city['houses_available'])
         self.assertEqual(len(city['slow_houses']), 5)
-        self.assertIn(city['verdict']['status'], ('caution', 'harmonic', 'portal'))
+        self.assertIn(city['verdict']['status'], ('caution', 'harmonic', 'neutral'))
+        self.assertIn(city['verdict']['pill_label'], ('Atenção', 'Favorável', 'Neutro'))
         self.assertIn('<svg', city['biwheel_svg'])
 
         uncertain_chart = _sample_chart(uncertainty='unknown')

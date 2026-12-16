@@ -36,6 +36,13 @@
       </div>
     </div>
     <div class="client-header-actions">
+      <button type="button" class="client-header-btn" id="open-client-guide">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+        </svg>
+        Como ler seu mapa
+      </button>
       {% if has_client_transits %}
       <a class="client-header-btn" href="/cliente/astrocartografia/{{ client_token }}/transitos">
         Momento do céu
@@ -54,22 +61,15 @@
         </svg>
         Instalar app
       </button>
-      <button type="button" class="client-header-btn" id="open-client-guide">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
-          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
-        </svg>
-        Como ler seu mapa
-      </button>
     </div>
   </header>
 
   <main class="client-main">
     <section class="client-section" id="cidades-selecionadas">
       <div class="client-section-head">
-        <h2>Cidades Selecionadas para Você</h2>
+        <h2>Locais Selecionados para Você</h2>
         <p>
-          Estas escolhas foram feitas pelo seu astrólogo cruzando o mapa geográfico com o seu Mapa Natal e o Mapa Relocado de cada destino.
+          Estes locais foram selecionados especialmente para você pelo seu astrólogo, considerando as suas perguntas, o seu Mapa Natal, o Mapa Astrocartográfico e o Mapa Relocado de cada localidade.
         </p>
       </div>
 
@@ -83,29 +83,68 @@
               {{ card.primary_profile.label }}
             </span>
           </div>
-          <div class="client-city-badges">
-            <span class="client-tag">{{ card.goal_short_label }}</span>
-            <span class="client-tag">{{ card.horizon_short_label }}</span>
-          </div>
           {% if card.note %}
           <p class="client-city-note">{{ card.note }}</p>
           {% else %}
           <p class="client-city-note">
-            Destino selecionado para o foco em <strong>{{ card.goal_label }}</strong> no horizonte de <strong>{{ card.horizon_label }}</strong>.
+            Local selecionado para o foco em <strong>{{ card.goal_label }}</strong> no horizonte de <strong>{{ card.horizon_label }}</strong>.
           </p>
           {% endif %}
           {% if card.nearest_lines %}
-          <ul class="client-city-lines">
-            {% for line in card.nearest_lines[:2] %}
-            <li><strong>{{ line.human_label }}</strong></li>
-            {% endfor %}
-          </ul>
+          <div class="client-city-lines-box">
+            <div class="client-city-lines-head">
+              <span class="client-city-lines-title">Principais linhas planetárias neste local</span>
+              <span class="client-city-lines-hint">Planeta · Área da vida ativada (Ritmo)</span>
+            </div>
+            <ul class="client-city-lines">
+              {% for line in card.nearest_lines[:2] %}
+              <li>
+                {% if interactive_map_data.body_glyph_svgs.get(line.body) %}
+                <span class="client-line-glyph" aria-hidden="true">{{ interactive_map_data.body_glyph_svgs[line.body] | safe }}</span>
+                {% endif %}
+                <strong>{{ line.human_label }}</strong>
+              </li>
+              {% endfor %}
+            </ul>
+          </div>
           {% endif %}
           {% set rt_city = client_transits_by_id.get(card.location_id) %}
           {% if rt_city %}
           <div class="client-compact-timing">
-            <span class="client-compact-timing-date">Céu em {{ rt_city.month_year }}</span>
-            <span class="rt-pill rt-pill-{{ rt_city.verdict.status }}">{{ rt_city.verdict.pill_label }}</span>
+            <span class="client-compact-timing-title">Momento do Céu em {{ card.location.name }}</span>
+            <div class="client-compact-timing-row">
+              <span class="client-compact-timing-date">{{ rt_city.month_year }}</span>
+              <div class="client-timing-status-wrap">
+                <span class="rt-pill rt-pill-{{ rt_city.verdict.status }}">{{ rt_city.verdict.pill_label }}</span>
+                <button
+                  type="button"
+                  class="client-timing-info-btn"
+                  aria-label="Entender o status {{ rt_city.verdict.pill_label }}"
+                  aria-expanded="false"
+                  aria-controls="timing-info-{{ card.location_id }}"
+                  data-timing-info-trigger="timing-info-{{ card.location_id }}"
+                >i</button>
+              </div>
+            </div>
+            <div
+              class="client-timing-popover"
+              id="timing-info-{{ card.location_id }}"
+              role="region"
+              aria-label="Explicação do status do céu"
+              hidden
+            >
+              <p class="client-timing-popover-title">
+                <strong>{{ rt_city.verdict.pill_label }}</strong> · Momento do céu em {{ rt_city.month_year }}
+              </p>
+              <p class="client-timing-popover-text">{{ rt_city.verdict.client_summary }}</p>
+              <button
+                type="button"
+                class="client-timing-popover-link"
+                data-open-guide-section="guide-momento-do-ceu"
+              >
+                Ver detalhes no guia →
+              </button>
+            </div>
           </div>
           {% endif %}
           <div class="client-city-footer" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
@@ -138,7 +177,7 @@
       </div>
       {% else %}
       <div class="client-empty-curated">
-        Seu astrólogo ainda não fixou cidades específicas neste estudo. Você pode explorar livremente qualquer intenção e cidade no mapa interativo abaixo.
+        Seu astrólogo ainda não fixou locais específicos neste estudo. Você pode explorar livremente qualquer intenção e localidade no mapa interativo abaixo.
       </div>
       {% endif %}
 
@@ -164,8 +203,8 @@
             data-astro-goal-select
             aria-label="Escolher objetivo para destacar no mapa"
           >
-            <option value="" selected>Mapa limpo (escolha um objetivo)</option>
-            <option value="__all__">Todas as linhas</option>
+            <option value="__all__" selected>Todas as linhas</option>
+            <option value="">Mapa limpo (ocultar linhas)</option>
             {% for goal in goals %}
             <option value="{{ goal.id }}">{{ goal.label }}</option>
             {% endfor %}
@@ -188,17 +227,51 @@
         </div>
 
         <div class="studio-layer1-row">
-          <label class="studio-bar-label" for="astro-map-city-search">Cidade:</label>
+          <label class="studio-bar-label" for="astro-map-city-search">Local:</label>
           <div class="astro-map-search">
             <input
               type="search"
               id="astro-map-city-search"
               autocomplete="off"
-              placeholder="Ir para uma cidade no mapa..."
-              aria-label="Ir para uma cidade no mapa"
+              placeholder="Ir para uma cidade ou local no mapa..."
+              aria-label="Ir para uma cidade ou local no mapa"
             >
             <div id="astro-map-city-results" class="astro-map-search-results"></div>
           </div>
+          <button
+            type="button"
+            class="client-timing-info-btn client-map-info-btn"
+            id="client-map-legend-trigger"
+            aria-label="Entender o significado de ASC, DSC, MC, IC e Zênite"
+            aria-expanded="false"
+            aria-controls="client-map-legend-popover"
+            title="O que significam ASC, DSC, MC, IC e Zênite?"
+          >i</button>
+        </div>
+
+        <div
+          class="client-map-legend-popover"
+          id="client-map-legend-popover"
+          role="region"
+          aria-label="Significado de ASC, DSC, MC, IC e Zênite"
+          hidden
+        >
+          <div class="client-map-legend-head">
+            <strong>O que significam as siglas e o Zênite no mapa</strong>
+            <button
+              type="button"
+              class="client-map-legend-close"
+              id="client-map-legend-close"
+              aria-label="Fechar explicação"
+            >×</button>
+          </div>
+          <ul class="client-map-legend-list">
+            <li><strong>ASC (Ascendente):</strong> identidade, vitalidade, presença pessoal e como o mundo percebe você neste local.</li>
+            <li><strong>DSC (Descendente):</strong> relacionamentos, parcerias, encontros marcantes e trocas afetivas ou comerciais.</li>
+            <li><strong>MC (Meio do Céu):</strong> carreira, vocação, visibilidade pública e realização profissional.</li>
+            <li><strong>IC (Fundo do Céu):</strong> lar, família, raízes, acolhimento e base emocional.</li>
+            <li><strong>Zênite (círculo sobre a linha MC):</strong> ponto exato onde o planeta estava diretamente acima daquele lugar no seu nascimento — marca o pico máximo de intensidade da linha MC.</li>
+          </ul>
         </div>
 
         <div id="studio-goal-profiles" class="studio-goal-profiles" hidden></div>
@@ -225,6 +298,10 @@
             </p>
             <div id="astro-inspector-actions"></div>
             <div id="astro-inspector-reading"></div>
+            <div class="astro-inspector-list-head" id="astro-inspector-list-head" hidden>
+              <h4>Linhas próximas</h4>
+              <span class="astro-inspector-list-hint" id="astro-inspector-list-hint">Clique em uma linha para ler</span>
+            </div>
             <ul class="astro-inspector-list" id="astro-inspector-list"></ul>
             <div id="astro-inspector-crossings"></div>
           </aside>
@@ -262,11 +339,22 @@
             <span class="client-tag">{{ place.horizon_short_label }}</span>
           </div>
           {% if place.nearest_lines %}
-          <ul class="client-city-lines">
-            {% for line in place.nearest_lines[:2] %}
-            <li><strong>{{ line.human_label }}</strong></li>
-            {% endfor %}
-          </ul>
+          <div class="client-city-lines-box">
+            <div class="client-city-lines-head">
+              <span class="client-city-lines-title">Principais linhas planetárias neste local</span>
+              <span class="client-city-lines-hint">Planeta · Área da vida ativada (Ritmo)</span>
+            </div>
+            <ul class="client-city-lines">
+              {% for line in place.nearest_lines[:2] %}
+              <li>
+                {% if interactive_map_data.body_glyph_svgs.get(line.body) %}
+                <span class="client-line-glyph" aria-hidden="true">{{ interactive_map_data.body_glyph_svgs[line.body] | safe }}</span>
+                {% endif %}
+                <strong>{{ line.human_label }}</strong>
+              </li>
+              {% endfor %}
+            </ul>
+          </div>
           {% endif %}
           <div class="client-city-footer client-saved-footer">
             <button
@@ -341,8 +429,8 @@
         <h3>Como explorar seu mapa em 3 passos</h3>
         <div class="client-steps-grid">
           <div class="client-step-box">
-            <h4>1. Comece pelas suas cidades</h4>
-            <p>As cidades no topo já passaram pela análise completa do seu Mapa Natal e do Mapa Relocado de cada destino.</p>
+            <h4>1. Comece pelos seus locais</h4>
+            <p>Os locais no topo já passaram pela análise completa do seu Mapa Natal e do Mapa Relocado de cada localidade.</p>
           </div>
           <div class="client-step-box">
             <h4>2. Escolha uma intenção</h4>
@@ -407,6 +495,25 @@
             <p>{{ p_info.description }}</p>
           </div>
           {% endfor %}
+        </div>
+
+        <h3 id="guide-momento-do-ceu">Momento do Céu (Trânsitos no Local)</h3>
+        <p style="margin-top:0">
+          Além das linhas fixas do seu mapa, o céu está sempre em movimento. O status do <strong>Momento do Céu</strong> mostra como os trânsitos da data analisada interagem com o Mapa Relocado de cada local:
+        </p>
+        <div class="guide-layers-list">
+          <div class="guide-layer-item">
+            <span class="rt-pill rt-pill-harmonic">Favorável</span>
+            <p>Há aspectos positivos no período impulsionando o potencial natural do local, trazendo mais fluidez e abertura.</p>
+          </div>
+          <div class="guide-layer-item">
+            <span class="rt-pill rt-pill-neutral">Neutro</span>
+            <p>Não há aspectos marcantes (nem positivos nem tensos) nos pontos principais — você vive a energia natural do local sem pressões extras.</p>
+          </div>
+          <div class="guide-layer-item">
+            <span class="rt-pill rt-pill-caution">Atenção</span>
+            <p>Há aspectos tensos ou exigentes ativos neste período. O local segue alinhado ao seu mapa, mas pede mais planejamento e passos graduais.</p>
+          </div>
         </div>
 
         <h3>Distância da Linha</h3>
