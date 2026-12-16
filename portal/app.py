@@ -440,6 +440,12 @@ def _parse_curated_cities_from_form(form, relocated_ids):
     return normalize_curated_cities(raw_items, relocated_ids=relocated_ids)
 
 
+def _client_draft_bodies(draft_data):
+    """Usa as mesmas regras de corpos celestes do Estúdio (padrão sem Nodo Sul)."""
+    raw = draft_data.get('bodies') if isinstance(draft_data, dict) else None
+    return list(dict.fromkeys(raw or DEFAULT_BODIES))
+
+
 def _build_curated_cards(curated_entries, relocated_locations, astro_data):
     """Monta cartões ricos das cidades curadas para Estúdio, Visão do Cliente e PDF."""
     loc_by_id = {loc['id']: loc for loc in (relocated_locations or [])}
@@ -2232,6 +2238,8 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
                     max_distance_km=MAX_INFLUENCE_DISTANCE_KM,
                 )
             goal_id = request.args.get('goal', '').strip() or None
+            raw_horizon = request.args.get('horizon', '').strip()
+            horizon = raw_horizon if raw_horizon in HORIZONS else 'moradia'
             natal_context = build_natal_context(chart)
             natal_by_body = natal_context.get('by_body', {})
             enriched_lines = [
@@ -2242,6 +2250,7 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
                         item['angle'],
                         item['distance_km'],
                         goal_id=goal_id,
+                        horizon=horizon,
                     ),
                     'natal': natal_by_body.get(item['body']),
                 }
@@ -2459,6 +2468,7 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             )
             nearest_lines.append({
                 'key': f"{item['body']}:{item['angle']}",
+                'body': item['body'],
                 'human_label': desc['human_title'],
                 'profile': desc['profile'],
                 'profile_label': desc['profile_label'],
@@ -2499,7 +2509,7 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             chart,
             root / 'ephe',
             method=method,
-            bodies=list(ALL_BODIES),
+            bodies=_client_draft_bodies(draft_data),
         )
         curated_cards = _build_curated_cards(curated_entries, relocated_locations, astro_data)
         curated_by_id = {entry['location_id']: entry for entry in curated_entries}
@@ -2586,7 +2596,7 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             chart,
             root / 'ephe',
             method=method,
-            bodies=list(ALL_BODIES),
+            bodies=_client_draft_bodies(draft_data),
         )
         rt_client = evaluate_relocated_transits(
             chart,
@@ -2602,6 +2612,16 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
         if not visible_cities:
             abort(404)
 
+        today_dt = parse_transit_date(None, default_today=True)
+        today_iso_str = today_dt.isoformat()
+        max_date_iso_str = (today_dt + timedelta(days=730)).isoformat()
+        ephemeris_track = build_ephemeris_track(
+            center_date=today_dt,
+            ephemeris_path=root / 'ephe',
+            days_before=0,
+            days_after=730,
+        )
+
         for city in visible_cities:
             base_dt = parse_transit_date(city['iso_date'], default_today=False)
             presets = []
@@ -2612,6 +2632,9 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
 
         client_bootstrap = {
             'api_url': f'/api/cliente/astrocartografia/{token}/transitos',
+            'today_iso': today_iso_str,
+            'max_date_iso': max_date_iso_str,
+            'ephemeris_track': ephemeris_track,
             'cities': visible_cities,
         }
         return render_template(
@@ -2620,6 +2643,8 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             client_token=token,
             birth_label=appointment['birth_label'],
             location_label=appointment['location_label'],
+            today_iso=today_iso_str,
+            max_date_iso=max_date_iso_str,
             cities=visible_cities,
             client_bootstrap=client_bootstrap,
         )
@@ -2660,7 +2685,7 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
                 chart,
                 root / 'ephe',
                 method=method,
-                bodies=list(ALL_BODIES),
+                bodies=_client_draft_bodies(draft_data),
             )
             evaluated = evaluate_city_relocated_transits(
                 chart,
@@ -2720,7 +2745,7 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
                 chart,
                 root / 'ephe',
                 method=method,
-                bodies=list(ALL_BODIES),
+                bodies=_client_draft_bodies(draft_data),
             )
             location_payload = None
             if location_id:
@@ -2917,7 +2942,7 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             chart,
             root / 'ephe',
             method=method,
-            bodies=list(ALL_BODIES),
+            bodies=_client_draft_bodies(draft['data']),
         )
         return jsonify({
             'place': _serialize_client_saved_place(saved_row, astro_data),

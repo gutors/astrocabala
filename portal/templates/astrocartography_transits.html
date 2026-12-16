@@ -75,62 +75,6 @@
     </div>
   </div>
 
-  <!-- Barra de Referência Temporal Global -->
-  <div class="timing-control-bar" aria-label="Controle de data global de trânsitos">
-    <div class="timing-control-row">
-      <div class="timing-date-cluster">
-        <label class="field-label-inline" for="global-date-input">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="3" y="4" width="18" height="18" rx="2"></rect>
-            <line x1="16" y1="2" x2="16" y2="6"></line>
-            <line x1="8" y1="2" x2="8" y2="6"></line>
-            <line x1="3" y1="10" x2="21" y2="10"></line>
-          </svg>
-          Data global de comparação
-        </label>
-        <input
-          type="date"
-          id="global-date-input"
-          class="rt-input-date"
-          value="{{ initial_data.global_date }}"
-          min="1900-01-01"
-          max="2100-12-31"
-        >
-      </div>
-
-      <div class="rt-chip-group" role="group" aria-label="Atalhos de período global" id="global-preset-group">
-        {% for preset in date_presets %}
-        <button
-          type="button"
-          class="rt-chip{% if preset.iso == initial_data.global_date %} is-active{% endif %}"
-          data-global-preset="{{ preset.iso }}"
-        >
-          {{ preset.label }}
-        </button>
-        {% endfor %}
-      </div>
-    </div>
-
-    <div class="timing-secondary-row">
-      <label class="rt-toggle-check">
-        <input
-          type="checkbox"
-          id="toggle-fast-triggers"
-          {% if initial_data.include_fast %}checked{% endif %}
-        >
-        <span>Incluir gatilhos rápidos (Marte e Vênus)</span>
-      </label>
-      <div class="sky-strip" id="global-sky-strip" aria-label="Posições planetárias na data global">
-        {% for item in initial_data.sky_strip %}
-        <span class="sky-chip">
-          <span>{{ item.glyph }}</span>
-          <span>{{ item.formatted_compact }}</span>
-        </span>
-        {% endfor %}
-      </div>
-    </div>
-  </div>
-
   <!-- Matriz Comparativa de Timing por Cidade -->
   <div class="compare-section">
     <div class="compare-section-head">
@@ -159,6 +103,111 @@
       <button type="button" class="rt-btn rt-btn-ghost rt-btn-sm" id="reset-all-custom-dates" hidden>
         Alinhar todas à data global
       </button>
+    </div>
+
+    <div id="studio-city-header"></div>
+
+    <!-- Barra de Referência Temporal logo acima do mapa -->
+    <div class="timing-control-bar" id="studio-timing-control-bar" aria-label="Controle de data de trânsitos">
+      <div class="timing-mode-row">
+        <div class="rt-segmented" role="group" aria-label="Origem da data para esta cidade">
+          <button
+            type="button"
+            class="rt-segmented-btn is-active"
+            data-city-date-mode="global"
+          >
+            Data global
+          </button>
+          <button
+            type="button"
+            class="rt-segmented-btn"
+            data-city-date-mode="custom"
+          >
+            Personalizar data
+          </button>
+        </div>
+        <span class="hint rt-tabular" id="timing-mode-hint">
+          Aplicando a data global às cidades sem data própria
+        </span>
+      </div>
+
+      <div class="timing-control-row">
+        <div class="timing-date-cluster">
+          <label class="field-label-inline" for="global-date-input">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+              <line x1="16" y1="2" x2="16" y2="6"></line>
+              <line x1="8" y1="2" x2="8" y2="6"></line>
+              <line x1="3" y1="10" x2="21" y2="10"></line>
+            </svg>
+            <span id="timing-date-label-text">Data da análise:</span>
+          </label>
+          <input
+            type="date"
+            id="global-date-input"
+            class="rt-input-date"
+            value="{{ initial_data.global_date }}"
+            min="1900-01-01"
+            max="2100-12-31"
+          >
+          <div class="rt-chip-group" role="group" aria-label="Atalhos de período" id="global-preset-group">
+            {% for preset in date_presets %}
+            <button
+              type="button"
+              class="rt-chip{% if preset.iso == initial_data.global_date %} is-active{% endif %}"
+              data-global-preset="{{ preset.iso }}"
+              data-date-offset="{{ preset.offset }}"
+            >
+              {{ preset.label }}
+            </button>
+            {% endfor %}
+          </div>
+        </div>
+
+        <label class="rt-toggle-check">
+          <input
+            type="checkbox"
+            id="toggle-fast-triggers"
+            {% if initial_data.include_fast %}checked{% endif %}
+          >
+          <span>Mostrar gatilhos rápidos (Marte/Vênus)</span>
+        </label>
+      </div>
+
+      <div class="rt-slider-block" id="global-slider-block">
+        <div class="rt-slider-row">
+          <input
+            type="range"
+            id="global-date-slider"
+            class="rt-date-slider"
+            min="-365"
+            max="730"
+            step="1"
+            value="0"
+            aria-label="Caminhar pelos dias na linha do tempo (-1 ano até +2 anos)"
+          >
+          <span class="rt-slider-readout rt-tabular" id="global-slider-label">
+            {{ initial_data.global_date_br }}
+          </span>
+        </div>
+        <div class="rt-slider-scale rt-tabular" aria-hidden="true">
+          <span>-1 ano</span>
+          <span>Hoje</span>
+          <span>+1 ano</span>
+          <span>+2 anos</span>
+        </div>
+      </div>
+
+      <div class="timing-secondary-row">
+        <div class="sky-strip" id="global-sky-strip" aria-label="Posições planetárias na data selecionada">
+          {% for item in initial_data.sky_strip %}
+          <span class="sky-chip">
+            <span>{{ item.glyph }}</span>
+            <span>{{ item.formatted_compact }}</span>
+          </span>
+          {% endfor %}
+        </div>
+      </div>
     </div>
 
     <div id="studio-city-detail"></div>
