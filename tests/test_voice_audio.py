@@ -76,6 +76,11 @@ class AudioModuleUnitTests(unittest.TestCase):
             validate_audio_upload(b'x' * (MAX_AUDIO_BYTES + 1), 'audio/webm', 10)
         self.assertEqual(size_ctx.exception.status_code, 413)
 
+        for non_finite in ('nan', 'inf', '-inf'):
+            with self.assertRaises(AudioValidationError) as nf_ctx:
+                validate_audio_upload(b'fake-audio', 'audio/webm', non_finite)
+            self.assertEqual(nf_ctx.exception.status_code, 400)
+
     def test_validate_audio_upload_normalizes_codec_parameters(self):
         mime, duration = validate_audio_upload(b'fake-opus', 'audio/webm;codecs=opus', '42.4')
         self.assertEqual(mime, 'audio/webm')
@@ -300,6 +305,19 @@ class DictationEndpointTests(unittest.TestCase):
             content_type='multipart/form-data',
         )
         self.assertEqual(too_long.status_code, 400)
+
+        for bad_duration in ('nan', 'inf', '-inf'):
+            non_finite_resp = client.post(
+                '/api/audio/transcribe',
+                base_url=BASE_URL,
+                data={
+                    'csrf': csrf,
+                    'duration_seconds': bad_duration,
+                    'audio': (io.BytesIO(b'fake-audio'), 'invalido.webm', 'audio/webm'),
+                },
+                content_type='multipart/form-data',
+            )
+            self.assertEqual(non_finite_resp.status_code, 400)
 
         too_big = client.post(
             '/api/audio/transcribe',

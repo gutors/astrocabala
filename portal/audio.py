@@ -1,6 +1,7 @@
 """Validação, transcrição via Gemini e utilitários de áudio do portal."""
 
 import base64
+import math
 import os
 import re
 import shutil
@@ -102,7 +103,7 @@ def parse_duration_seconds(raw_duration):
             'Duração de áudio inválida.',
             status_code=400,
         ) from exc
-    if value < 0:
+    if not math.isfinite(value) or value < 0:
         raise AudioValidationError(
             'Duração de áudio inválida.',
             status_code=400,
