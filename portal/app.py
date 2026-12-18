@@ -114,6 +114,16 @@ from portal.storage import (
     Storage,
 )
 from portal.natal import EphemerisError
+from portal.audio import (
+    AudioValidationError,
+    TRANSCRIBE_RATE_LIMIT,
+    TRANSCRIBE_RATE_WINDOW_SECONDS,
+    TranscriptionConfigError,
+    TranscriptionUpstreamError,
+    get_gemini_api_key,
+    transcribe_audio,
+    validate_audio_upload,
+)
 from portal.transits import (
     build_ephemeris_track,
     build_six_month_timeline,
@@ -768,13 +778,19 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
 
     app.secret_key = secret_key if secret_key else secrets.token_bytes(32)
     app.config.update(
-        MAX_CONTENT_LENGTH=1024 * 1024,
+        MAX_CONTENT_LENGTH=12 * 1024 * 1024,
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SECURE=trust_proxy,
         # Lax é necessário para o retorno do Google (navegação vinda de outro site).
         SESSION_COOKIE_SAMESITE='Lax',
         PERMANENT_SESSION_LIFETIME=timedelta(days=30),
     )
+
+    @app.errorhandler(413)
+    def handle_payload_too_large(_error):
+        if request.path.startswith('/api/'):
+            return jsonify({'error': 'O áudio ultrapassa o limite máximo de 10 MB.'}), 413
+        return 'Arquivo muito grande.', 413
 
     app.register_blueprint(
         create_auth_blueprint(
@@ -843,25 +859,35 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             elif request.remote_addr not in ('127.0.0.1', '::1') or request_host not in ('127.0.0.1', 'localhost', '[::1]'):
                 abort(403)
 
-        if (
-            request.method == 'POST'
-            and not is_client_saved_write
-            and (not session.get('csrf') or request.form.get('csrf') != session['csrf'])
-        ):
-            abort(403)
-
         if is_public_route:
             return None
 
         if local_dev_mode and request.method == 'POST' and request.path == '/auth/local':
+            if not session.get('csrf') or request.form.get('csrf') != session['csrf']:
+                abort(403)
             return None
 
-        g.user = _current_user()
-        if g.user is None:
-            if request.path.startswith('/api/'):
+        if request.path.startswith('/api/'):
+            g.user = _current_user()
+            if g.user is None:
                 return jsonify({'error': 'Sessão expirada. Entre novamente.'}), 401
-            next_path = request.full_path if request.query_string else request.path
-            return redirect(url_for('auth.login', next=next_path))
+            if (
+                request.method == 'POST'
+                and not is_client_saved_write
+                and (not session.get('csrf') or request.form.get('csrf') != session['csrf'])
+            ):
+                abort(403)
+        else:
+            if (
+                request.method == 'POST'
+                and not is_client_saved_write
+                and (not session.get('csrf') or request.form.get('csrf') != session['csrf'])
+            ):
+                abort(403)
+            g.user = _current_user()
+            if g.user is None:
+                next_path = request.full_path if request.query_string else request.path
+                return redirect(url_for('auth.login', next=next_path))
 
         if request.path.startswith('/admin') and g.user['role'] != 'admin':
             abort(403)
@@ -3160,6 +3186,60 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             name=f'Trânsitos · {first_name}',
             description=f'Acompanhamento de trânsitos astrológicos de {appointment["name"]} · AstroCabala',
         )
+
+    @app.post('/api/audio/transcribe')
+    def api_audio_transcribe():
+        audio_file = request.files.get('audio')
+        raw_bytes = audio_file.read() if audio_file else b''
+        mime_type = (
+            (audio_file.mimetype or audio_file.content_type or '')
+            if audio_file
+            else ''
+        )
+        try:
+            normalized_mime, _ = validate_audio_upload(
+                raw_bytes,
+                mime_type,
+                request.form.get('duration_seconds'),
+            )
+        except AudioValidationError as exc:
+            return jsonify({'error': exc.message}), exc.status_code
+
+        if not get_gemini_api_key():
+            return jsonify({
+                'error': (
+                    'A transcrição por voz não está configurada no servidor '
+                    '(PORTAL_GEMINI_API_KEY ausente).'
+                )
+            }), 503
+
+        allowed = store.check_and_record_transcription_event(
+            g.user['id'],
+            limit=TRANSCRIBE_RATE_LIMIT,
+            window_seconds=TRANSCRIBE_RATE_WINDOW_SECONDS,
+        )
+        if not allowed:
+            return jsonify({
+                'error': (
+                    'Limite de transcrições atingido (15 em 10 minutos). '
+                    'Aguarde alguns instantes e tente novamente.'
+                )
+            }), 429
+
+        try:
+            text = transcribe_audio(
+                raw_bytes,
+                normalized_mime,
+                context_hint=request.form.get('context_hint'),
+            )
+        except TranscriptionConfigError as exc:
+            return jsonify({'error': str(exc)}), 503
+        except TranscriptionUpstreamError as exc:
+            return jsonify({'error': str(exc)}), 502
+        except AudioValidationError as exc:
+            return jsonify({'error': exc.message}), exc.status_code
+
+        return jsonify({'text': text}), 200
 
     return app
 

@@ -9,6 +9,7 @@
 
 {% block body %}
 <link rel="stylesheet" href="{{ url_for('static', filename='transits.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='voice_audio.css') }}">
 
 <div class="transit-head">
   <div class="transit-head-title">
@@ -283,4 +284,10 @@
   {{ {"chartId": chart_id, "apiUrl": "/api/mapas/" ~ chart_id ~ "/transitos", "transitData": transit_data, "ephemerisTrack": ephemeris_track} | tojson }}
 </script>
 <script src="{{ url_for('static', filename='transits.js') }}"></script>
+<script
+  id="voice-audio-script"
+  src="{{ url_for('static', filename='voice_audio.js') }}"
+  data-csrf="{{ csrf }}"
+  defer
+></script>
 {% endblock %}

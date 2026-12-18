@@ -1,0 +1,147 @@
+/* Controles de ditado por voz e gravação de áudio do astrólogo */
+
+.va-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  max-width: 100%;
+  font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
+}
+
+.va-bar .va-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 6px 11px;
+  margin: 0;
+  border-radius: var(--radius-sm, 5px);
+  border: 1px solid var(--line, #c7d5cf);
+  background: var(--surface-tinted, #f7faf8);
+  color: var(--ink, #172e2b);
+  font: 600 13px/1.2 var(--font-sans, system-ui, -apple-system, sans-serif);
+  cursor: pointer;
+  transition: background var(--dur-fast, 140ms) ease-out,
+    border-color var(--dur-fast, 140ms) ease-out;
+  white-space: nowrap;
+}
+
+.va-bar .va-btn:hover:not(:disabled) {
+  background: var(--accent-wash, #e6f0ec);
+  border-color: var(--line-accent, #b8d5c7);
+}
+
+.va-bar .va-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.va-bar .va-btn svg {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+}
+
+.va-bar .va-btn-stop {
+  background: var(--error, #a42f28);
+  border-color: var(--error, #a42f28);
+  color: #ffffff;
+}
+
+.va-bar .va-btn-stop:hover:not(:disabled) {
+  background: var(--error-ink, #7a2a24);
+  border-color: var(--error-ink, #7a2a24);
+}
+
+.va-bar .va-btn-cancel {
+  background: transparent;
+  border-color: var(--line, #c7d5cf);
+  color: var(--muted, #506a64);
+}
+
+.va-bar .va-btn-cancel:hover:not(:disabled) {
+  background: var(--surface-wash, #e4ece7);
+  color: var(--ink, #172e2b);
+}
+
+.va-recording-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  border-radius: var(--radius-pill, 999px);
+  background: var(--error-wash, #fdf1ef);
+  border: 1px solid var(--error-border, #ebc8c3);
+  color: var(--error-ink, #7a2a24);
+  font: 600 12.5px/1.2 var(--font-sans, system-ui, -apple-system, sans-serif);
+  font-variant-numeric: tabular-nums;
+}
+
+.va-rec-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--error, #a42f28);
+  animation: va-pulse 1.1s ease-in-out infinite;
+  flex: 0 0 auto;
+}
+
+@keyframes va-pulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.35;
+    transform: scale(0.85);
+  }
+}
+
+.va-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted, #506a64);
+  font: 500 13px/1.3 var(--font-sans, system-ui, -apple-system, sans-serif);
+}
+
+.va-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--line, #c7d5cf);
+  border-top-color: var(--accent, #245c4a);
+  border-radius: 50%;
+  animation: va-spin 0.75s linear infinite;
+  flex: 0 0 auto;
+}
+
+@keyframes va-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.va-error {
+  flex: 1 1 100%;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm, 5px);
+  background: var(--error-wash, #fdf1ef);
+  border: 1px solid var(--error-border, #ebc8c3);
+  color: var(--error-ink, #7a2a24);
+  font: 500 12.5px/1.35 var(--font-sans, system-ui, -apple-system, sans-serif);
+  word-break: break-word;
+}
+
+@media (max-width: 700px) {
+  .va-bar {
+    gap: 6px;
+  }
+
+  .va-bar .va-btn {
+    min-height: 36px;
+    padding: 7px 11px;
+  }
+}

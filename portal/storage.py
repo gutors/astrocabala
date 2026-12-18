@@ -3,6 +3,7 @@
 import json
 import secrets
 import sqlite3
+import time
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -102,6 +103,13 @@ class Storage:
                     created_at TEXT NOT NULL,
                     last_login_at TEXT
                 );
+                CREATE TABLE IF NOT EXISTS transcription_events (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                    created_at REAL NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_transcription_events_user_created
+                    ON transcription_events(user_id, created_at);
             """)
             appointment_columns = {
                 row[1]
@@ -850,3 +858,32 @@ class Storage:
             "created_at": row[4],
             "updated_at": row[5],
         }
+
+    def check_and_record_transcription_event(
+        self,
+        user_id,
+        *,
+        limit=15,
+        window_seconds=600,
+        now=None,
+    ):
+        """Aplica limite deslizante por usuário em SQLite (consistente entre workers Gunicorn)."""
+        timestamp = float(now if now is not None else time.time())
+        cutoff = timestamp - float(window_seconds)
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            db.execute(
+                "DELETE FROM transcription_events WHERE user_id = ? AND created_at < ?",
+                (user_id, cutoff),
+            )
+            count = db.execute(
+                "SELECT COUNT(*) FROM transcription_events WHERE user_id = ? AND created_at >= ?",
+                (user_id, cutoff),
+            ).fetchone()[0]
+            if count >= limit:
+                return False
+            db.execute(
+                "INSERT INTO transcription_events(user_id, created_at) VALUES (?, ?)",
+                (user_id, timestamp),
+            )
+            return True

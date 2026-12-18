@@ -7,6 +7,7 @@
 {% endblock %}
 
 {% block body %}
+<link rel="stylesheet" href="{{ url_for('static', filename='voice_audio.css') }}">
 {{ mandala.font_css | safe }}
 <style>
   .edit-page-head {
@@ -1927,4 +1928,10 @@
     }
   })();
 </script>
+<script
+  id="voice-audio-script"
+  src="{{ url_for('static', filename='voice_audio.js') }}"
+  data-csrf="{{ csrf }}"
+  defer
+></script>
 {% endblock %}

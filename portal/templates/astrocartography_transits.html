@@ -19,6 +19,7 @@
 {% block body %}
 <link rel="stylesheet" href="{{ url_for('static', filename='astro_map.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='relocated_transits.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='voice_audio.css') }}">
 
 <div class="studio-head">
   <div class="studio-head-title">
@@ -220,5 +221,11 @@
 {{ bootstrap_payload | tojson }}
 </script>
 <script src="{{ url_for('static', filename='relocated_transits.js') }}" defer></script>
+<script
+  id="voice-audio-script"
+  src="{{ url_for('static', filename='voice_audio.js') }}"
+  data-csrf="{{ csrf }}"
+  defer
+></script>
 {% endif %}
 {% endblock %}
