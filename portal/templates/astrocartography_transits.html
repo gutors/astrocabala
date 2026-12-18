@@ -221,10 +221,14 @@
 {{ bootstrap_payload | tojson }}
 </script>
 <script src="{{ url_for('static', filename='relocated_transits.js') }}" defer></script>
+<script type="application/json" id="va-initial-audios">
+{{ (audio_notes_map or {}) | tojson }}
+</script>
 <script
   id="voice-audio-script"
   src="{{ url_for('static', filename='voice_audio.js') }}"
   data-csrf="{{ csrf }}"
+  data-chart-id="{{ chart_id }}"
   defer
 ></script>
 {% endif %}

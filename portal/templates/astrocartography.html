@@ -660,6 +660,8 @@
               <textarea
                 id="curated-note-{{ loc_id }}"
                 name="curated_note_{{ loc_id }}"
+                data-va-audio-scope="astrocartography"
+                data-va-audio-key="city:{{ loc_id }}"
                 placeholder="Explique por que esta cidade entrou na seleção, como viver bem essa energia ali e um ponto de atenção equilibrado."
               >{{ cur.get('note', '') }}</textarea>
             </div>
@@ -790,6 +792,8 @@
         <textarea
           id="studio-general-notes"
           name="notes"
+          data-va-audio-scope="astrocartography"
+          data-va-audio-key="general_notes"
           placeholder="Síntese geral sobre o momento do cliente, o eixo principal da leitura e recomendações de próximos passos."
         >{{ notes }}</textarea>
       </div>
@@ -1109,10 +1113,14 @@
     });
   })();
 </script>
+<script type="application/json" id="va-initial-audios">
+{{ audio_notes_map | tojson }}
+</script>
 <script
   id="voice-audio-script"
   src="{{ url_for('static', filename='voice_audio.js') }}"
   data-csrf="{{ csrf }}"
+  data-chart-id="{{ chart_id }}"
   defer
 ></script>
 {% endblock %}

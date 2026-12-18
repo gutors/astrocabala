@@ -88,6 +88,10 @@ class DockerfileRuntimeAssetsTests(unittest.TestCase):
                 f'Falha ao carregar dicionários apenas com arquivos copiados pelo Dockerfile:\n{result.stderr}',
             )
 
+    def test_dockerfile_installs_ffmpeg_for_audio_transcoding(self):
+        dockerfile = (REPO_ROOT / 'Dockerfile').read_text(encoding='utf-8')
+        self.assertRegex(dockerfile, r'\bffmpeg\b')
+
 
 if __name__ == '__main__':
     unittest.main()

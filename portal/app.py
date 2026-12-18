@@ -121,7 +121,12 @@ from portal.audio import (
     TranscriptionConfigError,
     TranscriptionUpstreamError,
     get_gemini_api_key,
+    remove_audio_file,
+    resolve_audio_path,
+    save_audio_file,
+    transcode_to_mp3,
     transcribe_audio,
+    validate_audio_scope_and_key,
     validate_audio_upload,
 )
 from portal.transits import (
@@ -1591,6 +1596,7 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             share_notice=request.args.get('share_notice'),
             astro_exports=store.list_astrocartography_exports(saved['appointment_id']),
             historical_review_required=bool(chart.get('birth', {}).get('historical_review_required')),
+            audio_notes_map=_audio_map_for_scope(chart_id, 'astrocartography'),
             error=request.args.get('error'),
         )
 
@@ -1698,6 +1704,7 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             has_cities=True,
             initial_data=initial_data,
             date_presets=_build_relocated_date_presets(),
+            audio_notes_map=_audio_map_for_scope(chart_id, 'astrocartography_transits'),
             bootstrap_payload=bootstrap_payload,
         )
 
@@ -3052,6 +3059,7 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             ephemeris_track=ephemeris_track,
             include_fast=include_fast,
             client_share_url=client_share_url,
+            audio_notes_map=_audio_map_for_scope(chart_id, 'transits'),
             notice=request.args.get('notice'),
             error=request.args.get('error'),
         )
@@ -3230,6 +3238,150 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             text = transcribe_audio(
                 raw_bytes,
                 normalized_mime,
+                context_hint=request.form.get('context_hint'),
+            )
+        except TranscriptionConfigError as exc:
+            return jsonify({'error': str(exc)}), 503
+        except TranscriptionUpstreamError as exc:
+            return jsonify({'error': str(exc)}), 502
+        except AudioValidationError as exc:
+            return jsonify({'error': exc.message}), exc.status_code
+
+        return jsonify({'text': text}), 200
+
+    def _serialize_astrologer_audio(audio_row):
+        return {
+            'id': audio_row['id'],
+            'scope': audio_row['scope'],
+            'field_key': audio_row['field_key'],
+            'duration_seconds': audio_row['duration_seconds'],
+            'mime_type': audio_row['mime_type'],
+            'stream_url': f"/api/mapas/{audio_row['chart_id']}/audios/{audio_row['id']}",
+            'delete_url': f"/api/mapas/{audio_row['chart_id']}/audios/{audio_row['id']}/excluir",
+            'transcribe_url': f"/api/mapas/{audio_row['chart_id']}/audios/{audio_row['id']}/transcrever",
+        }
+
+    def _audio_map_for_scope(chart_id, scope):
+        rows = store.list_audio_notes(chart_id, scopes=(scope,))
+        return {
+            row['field_key']: _serialize_astrologer_audio(row)
+            for row in rows
+        }
+
+    @app.post('/api/mapas/<int:chart_id>/audios')
+    def api_upload_audio_note(chart_id):
+        try:
+            store.get_chart(chart_id)
+        except KeyError:
+            abort(404)
+
+        audio_file = request.files.get('audio')
+        raw_bytes = audio_file.read() if audio_file else b''
+        mime_type = (
+            (audio_file.mimetype or audio_file.content_type or '')
+            if audio_file
+            else ''
+        )
+        try:
+            scope, field_key = validate_audio_scope_and_key(
+                request.form.get('scope'),
+                request.form.get('field_key'),
+            )
+            normalized_mime, duration_seconds = validate_audio_upload(
+                raw_bytes,
+                mime_type,
+                request.form.get('duration_seconds'),
+            )
+            final_bytes, final_mime, final_ext = transcode_to_mp3(
+                raw_bytes,
+                normalized_mime,
+            )
+        except AudioValidationError as exc:
+            return jsonify({'error': exc.message}), exc.status_code
+
+        file_name = save_audio_file(root, final_bytes, final_ext)
+        try:
+            saved_row, old_file_name = store.upsert_audio_note(
+                chart_id,
+                scope,
+                field_key,
+                file_name=file_name,
+                mime_type=final_mime,
+                duration_seconds=duration_seconds,
+                size_bytes=len(final_bytes),
+            )
+        except Exception:
+            remove_audio_file(root, file_name)
+            raise
+
+        if old_file_name and old_file_name != file_name:
+            remove_audio_file(root, old_file_name)
+
+        return jsonify(_serialize_astrologer_audio(saved_row)), 200
+
+    @app.route('/api/mapas/<int:chart_id>/audios/<int:audio_id>', methods=['GET', 'HEAD'])
+    def api_stream_audio_note(chart_id, audio_id):
+        audio = store.get_audio_note(audio_id)
+        if audio is None or audio['chart_id'] != chart_id:
+            abort(404)
+        try:
+            path = resolve_audio_path(root, audio['file_name'])
+        except AudioValidationError:
+            abort(404)
+        if not path.is_file():
+            abort(404)
+        return send_file(
+            path,
+            mimetype=audio['mime_type'],
+            conditional=True,
+        )
+
+    @app.post('/api/mapas/<int:chart_id>/audios/<int:audio_id>/excluir')
+    def api_delete_audio_note(chart_id, audio_id):
+        deleted_file = store.delete_audio_note(chart_id, audio_id)
+        if deleted_file is None:
+            abort(404)
+        remove_audio_file(root, deleted_file)
+        return jsonify({'ok': True}), 200
+
+    @app.post('/api/mapas/<int:chart_id>/audios/<int:audio_id>/transcrever')
+    def api_transcribe_saved_audio_note(chart_id, audio_id):
+        audio = store.get_audio_note(audio_id)
+        if audio is None or audio['chart_id'] != chart_id:
+            abort(404)
+        try:
+            path = resolve_audio_path(root, audio['file_name'])
+        except AudioValidationError:
+            abort(404)
+        if not path.is_file():
+            abort(404)
+
+        if not get_gemini_api_key():
+            return jsonify({
+                'error': (
+                    'A transcrição por voz não está configurada no servidor '
+                    '(PORTAL_GEMINI_API_KEY ausente).'
+                )
+            }), 503
+
+        allowed = store.check_and_record_transcription_event(
+            g.user['id'],
+            limit=TRANSCRIBE_RATE_LIMIT,
+            window_seconds=TRANSCRIBE_RATE_WINDOW_SECONDS,
+        )
+        if not allowed:
+            return jsonify({
+                'error': (
+                    'Limite de transcrições atingido (15 em 10 minutos). '
+                    'Aguarde alguns instantes e tente novamente.'
+                )
+            }), 429
+
+        raw_bytes = path.read_bytes()
+        try:
+            text = transcribe_audio(
+                raw_bytes,
+                audio['mime_type'],
                 context_hint=request.form.get('context_hint'),
             )
         except TranscriptionConfigError as exc:

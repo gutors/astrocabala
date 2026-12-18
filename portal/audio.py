@@ -2,6 +2,12 @@
 
 import base64
 import os
+import re
+import shutil
+import subprocess
+import tempfile
+import uuid
+from pathlib import Path
 import requests
 
 
@@ -10,8 +16,32 @@ MAX_AUDIO_DURATION_SECONDS = 300  # 5 minutos
 TRANSCRIBE_RATE_LIMIT = 15
 TRANSCRIBE_RATE_WINDOW_SECONDS = 600  # 10 minutos
 GEMINI_TIMEOUT_SECONDS = 45
+FFMPEG_TIMEOUT_SECONDS = 60
 DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash-lite'
 GEMINI_API_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/models'
+
+AUDIO_DIR_MODE = 0o755
+AUDIO_FILE_MODE = 0o644
+
+VALID_AUDIO_SCOPES = (
+    'astrocartography',
+    'astrocartography_transits',
+    'transits',
+)
+FIELD_KEY_RE = re.compile(r'^[A-Za-z0-9_.:-]{1,160}$')
+
+MIME_EXTENSIONS = {
+    'audio/webm': 'webm',
+    'audio/ogg': 'ogg',
+    'audio/mp4': 'm4a',
+    'audio/m4a': 'm4a',
+    'audio/x-m4a': 'm4a',
+    'audio/mpeg': 'mp3',
+    'audio/mp3': 'mp3',
+    'audio/wav': 'wav',
+    'audio/x-wav': 'wav',
+    'audio/aac': 'aac',
+}
 
 SUPPORTED_AUDIO_MIMES = {
     'audio/webm': 'audio/webm',
@@ -234,3 +264,118 @@ def transcribe_audio(
             'Não foi possível identificar fala clara neste áudio.'
         )
     return transcript
+
+
+def validate_audio_scope_and_key(scope, field_key):
+    """Valida escopo e chave do campo onde a nota de áudio será vinculada."""
+    clean_scope = (scope or '').strip()
+    if clean_scope not in VALID_AUDIO_SCOPES:
+        raise AudioValidationError(
+            'Escopo de áudio inválido.',
+            status_code=400,
+        )
+    clean_key = (field_key or '').strip()
+    if not clean_key or '..' in clean_key or not FIELD_KEY_RE.match(clean_key):
+        raise AudioValidationError(
+            'Chave de campo de áudio inválida.',
+            status_code=400,
+        )
+    return clean_scope, clean_key
+
+
+def ensure_audio_dir(data_dir):
+    """Garante <data_dir>/audios com permissão 0755 (legível pelo cron de backup no host)."""
+    audio_dir = Path(data_dir) / 'audios'
+    audio_dir.mkdir(parents=True, exist_ok=True)
+    os.chmod(audio_dir, AUDIO_DIR_MODE)
+    return audio_dir
+
+
+def resolve_audio_path(data_dir, file_name):
+    """Resolve o caminho seguro do arquivo de áudio dentro de <data_dir>/audios."""
+    if not file_name or Path(file_name).name != file_name or '..' in file_name:
+        raise AudioValidationError('Nome de arquivo de áudio inválido.', status_code=400)
+    return Path(data_dir) / 'audios' / file_name
+
+
+def transcode_to_mp3(raw_bytes, mime_type, *, ffmpeg_bin=None):
+    """Normaliza gravações de navegador para MP3 mono (64 kbps) via ffmpeg quando disponível."""
+    normalized_mime = normalize_audio_mime(mime_type)
+    fallback_ext = MIME_EXTENSIONS.get(normalized_mime, 'webm')
+
+    resolved_ffmpeg = (
+        ffmpeg_bin
+        if ffmpeg_bin is not None
+        else shutil.which('ffmpeg')
+    )
+    if not resolved_ffmpeg:
+        return raw_bytes, normalized_mime, fallback_ext
+
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        in_path = Path(tmp_dir) / f'input.{fallback_ext}'
+        out_path = Path(tmp_dir) / 'output.mp3'
+        in_path.write_bytes(raw_bytes)
+        try:
+            proc = subprocess.run(
+                [
+                    resolved_ffmpeg,
+                    '-y',
+                    '-i',
+                    str(in_path),
+                    '-vn',
+                    '-ac',
+                    '1',
+                    '-ar',
+                    '44100',
+                    '-b:a',
+                    '64k',
+                    '-f',
+                    'mp3',
+                    str(out_path),
+                ],
+                capture_output=True,
+                timeout=FFMPEG_TIMEOUT_SECONDS,
+                check=False,
+            )
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise AudioValidationError(
+                'Não foi possível converter o áudio enviado.',
+                status_code=415,
+            ) from exc
+
+        if proc.returncode != 0 or not out_path.exists() or out_path.stat().st_size == 0:
+            raise AudioValidationError(
+                'O arquivo enviado não pôde ser decodificado como áudio válido.',
+                status_code=415,
+            )
+
+        return out_path.read_bytes(), 'audio/mpeg', 'mp3'
+
+
+def save_audio_file(data_dir, audio_bytes, ext):
+    """Grava o binário de áudio em <data_dir>/audios/<uuid>.<ext> com modo 0644."""
+    clean_ext = re.sub(r'[^a-z0-9]', '', (ext or 'mp3').lower()) or 'mp3'
+    audio_dir = ensure_audio_dir(data_dir)
+    file_name = f'{uuid.uuid4().hex}.{clean_ext}'
+    dest_path = audio_dir / file_name
+    tmp_path = audio_dir / f'.{file_name}.tmp'
+    tmp_path.write_bytes(audio_bytes)
+    os.chmod(tmp_path, AUDIO_FILE_MODE)
+    os.replace(tmp_path, dest_path)
+    os.chmod(dest_path, AUDIO_FILE_MODE)
+    return file_name
+
+
+def remove_audio_file(data_dir, file_name):
+    """Remove o arquivo de áudio no disco de forma segura, ignorando ausência."""
+    if not file_name:
+        return
+    try:
+        path = resolve_audio_path(data_dir, file_name)
+    except AudioValidationError:
+        return
+    try:
+        path.unlink()
+    except FileNotFoundError:
+        pass
+

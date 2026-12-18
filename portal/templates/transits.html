@@ -233,6 +233,8 @@
                     id="note_{{ item.id }}"
                     name="note_{{ item.id }}"
                     rows="2"
+                    data-va-audio-scope="transits"
+                    data-va-audio-key="transit:{{ item.id }}"
                     placeholder="Opcional: substitui o texto padrão nos destaques do cliente e no PDF."
                   >{{ item.astrologer_note }}</textarea>
                 </div>
@@ -256,6 +258,8 @@
         <textarea
           name="general_message"
           rows="3"
+          data-va-audio-scope="transits"
+          data-va-audio-key="general_message"
           placeholder="Escreva uma orientação breve para o ciclo atual do cliente..."
         >{{ transit_data.general_message }}</textarea>
         <div class="actions" style="margin-top:4px">
@@ -284,10 +288,14 @@
   {{ {"chartId": chart_id, "apiUrl": "/api/mapas/" ~ chart_id ~ "/transitos", "transitData": transit_data, "ephemerisTrack": ephemeris_track} | tojson }}
 </script>
 <script src="{{ url_for('static', filename='transits.js') }}"></script>
+<script type="application/json" id="va-initial-audios">
+{{ audio_notes_map | tojson }}
+</script>
 <script
   id="voice-audio-script"
   src="{{ url_for('static', filename='voice_audio.js') }}"
   data-csrf="{{ csrf }}"
+  data-chart-id="{{ chart_id }}"
   defer
 ></script>
 {% endblock %}

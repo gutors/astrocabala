@@ -1165,6 +1165,8 @@
                 <textarea
                   id="studio-timing-note"
                   rows="3"
+                  data-va-audio-scope="astrocartography_transits"
+                  data-va-audio-key="city:${escapeHtml(city.location_id)}"
                   placeholder="Explique como o momento do céu conversa com o objetivo do cliente neste destino..."
                 >${escapeHtml(city.timing_note || '')}</textarea>
                 <span class="textarea-corner-handle" aria-hidden="true">

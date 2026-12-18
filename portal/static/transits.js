@@ -518,7 +518,7 @@
             </div>
             <div class="transit-note-wrap" onclick="event.stopPropagation()" ${!isPinned && !isPdf ? 'hidden' : ''}>
               <label for="note_${escapeHtml(item.id)}">Nota personalizada do astrólogo (Cliente + PDF)</label>
-              <textarea id="note_${escapeHtml(item.id)}" name="note_${escapeHtml(item.id)}" data-curate-note="${escapeHtml(item.id)}" rows="2" placeholder="Opcional: substitui o texto padrão nos destaques do cliente e no PDF.">${escapeHtml(noteText)}</textarea>
+              <textarea id="note_${escapeHtml(item.id)}" name="note_${escapeHtml(item.id)}" data-curate-note="${escapeHtml(item.id)}" data-va-audio-scope="transits" data-va-audio-key="transit:${escapeHtml(item.id)}" rows="2" placeholder="Opcional: substitui o texto padrão nos destaques do cliente e no PDF.">${escapeHtml(noteText)}</textarea>
             </div>
           `
           : '';

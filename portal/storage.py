@@ -110,6 +110,21 @@ class Storage:
                 );
                 CREATE INDEX IF NOT EXISTS idx_transcription_events_user_created
                     ON transcription_events(user_id, created_at);
+                CREATE TABLE IF NOT EXISTS audio_notes (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    chart_id INTEGER NOT NULL REFERENCES charts(id) ON DELETE CASCADE,
+                    scope TEXT NOT NULL,
+                    field_key TEXT NOT NULL,
+                    file_name TEXT NOT NULL,
+                    mime_type TEXT NOT NULL,
+                    duration_seconds INTEGER NOT NULL DEFAULT 0,
+                    size_bytes INTEGER NOT NULL DEFAULT 0,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    UNIQUE(chart_id, scope, field_key)
+                );
+                CREATE INDEX IF NOT EXISTS idx_audio_notes_chart_scope
+                    ON audio_notes(chart_id, scope);
             """)
             appointment_columns = {
                 row[1]
@@ -887,3 +902,138 @@ class Storage:
                 (user_id, timestamp),
             )
             return True
+
+    @staticmethod
+    def _audio_note_row_to_dict(row):
+        return {
+            "id": row[0],
+            "chart_id": row[1],
+            "scope": row[2],
+            "field_key": row[3],
+            "file_name": row[4],
+            "mime_type": row[5],
+            "duration_seconds": row[6],
+            "size_bytes": row[7],
+            "created_at": row[8],
+            "updated_at": row[9],
+        }
+
+    def upsert_audio_note(
+        self,
+        chart_id,
+        scope,
+        field_key,
+        *,
+        file_name,
+        mime_type,
+        duration_seconds,
+        size_bytes,
+    ):
+        """Insere ou substitui o áudio único de (chart_id, scope, field_key), retornando (row, old_file_name)."""
+        now = datetime.now(timezone.utc).isoformat()
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            existing = db.execute(
+                """SELECT id, file_name, created_at
+                   FROM audio_notes
+                   WHERE chart_id = ? AND scope = ? AND field_key = ?""",
+                (chart_id, scope, field_key),
+            ).fetchone()
+            if existing:
+                audio_id, old_file_name, created_at = existing
+                db.execute(
+                    """UPDATE audio_notes
+                       SET file_name = ?, mime_type = ?, duration_seconds = ?,
+                           size_bytes = ?, updated_at = ?
+                       WHERE id = ?""",
+                    (file_name, mime_type, duration_seconds, size_bytes, now, audio_id),
+                )
+                return (
+                    {
+                        "id": audio_id,
+                        "chart_id": chart_id,
+                        "scope": scope,
+                        "field_key": field_key,
+                        "file_name": file_name,
+                        "mime_type": mime_type,
+                        "duration_seconds": duration_seconds,
+                        "size_bytes": size_bytes,
+                        "created_at": created_at,
+                        "updated_at": now,
+                    },
+                    old_file_name,
+                )
+            cursor = db.execute(
+                """INSERT INTO audio_notes(
+                       chart_id, scope, field_key, file_name, mime_type,
+                       duration_seconds, size_bytes, created_at, updated_at
+                   ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (
+                    chart_id,
+                    scope,
+                    field_key,
+                    file_name,
+                    mime_type,
+                    duration_seconds,
+                    size_bytes,
+                    now,
+                    now,
+                ),
+            )
+            return (
+                {
+                    "id": cursor.lastrowid,
+                    "chart_id": chart_id,
+                    "scope": scope,
+                    "field_key": field_key,
+                    "file_name": file_name,
+                    "mime_type": mime_type,
+                    "duration_seconds": duration_seconds,
+                    "size_bytes": size_bytes,
+                    "created_at": now,
+                    "updated_at": now,
+                },
+                None,
+            )
+
+    def get_audio_note(self, audio_id):
+        with self._connect() as db:
+            row = db.execute(
+                """SELECT id, chart_id, scope, field_key, file_name, mime_type,
+                          duration_seconds, size_bytes, created_at, updated_at
+                   FROM audio_notes WHERE id = ?""",
+                (audio_id,),
+            ).fetchone()
+        return self._audio_note_row_to_dict(row) if row else None
+
+    def list_audio_notes(self, chart_id, scopes=None):
+        query = (
+            "SELECT id, chart_id, scope, field_key, file_name, mime_type, "
+            "duration_seconds, size_bytes, created_at, updated_at "
+            "FROM audio_notes WHERE chart_id = ?"
+        )
+        params = [chart_id]
+        if scopes:
+            placeholders = ", ".join("?" for _ in scopes)
+            query += f" AND scope IN ({placeholders})"
+            params.extend(scopes)
+        query += " ORDER BY id ASC"
+        with self._connect() as db:
+            rows = db.execute(query, params).fetchall()
+        return [self._audio_note_row_to_dict(row) for row in rows]
+
+    def delete_audio_note(self, chart_id, audio_id):
+        """Remove a nota de áudio do banco e devolve o file_name removido (ou None)."""
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute(
+                "SELECT file_name FROM audio_notes WHERE id = ? AND chart_id = ?",
+                (audio_id, chart_id),
+            ).fetchone()
+            if row is None:
+                return None
+            db.execute(
+                "DELETE FROM audio_notes WHERE id = ? AND chart_id = ?",
+                (audio_id, chart_id),
+            )
+            return row[0]

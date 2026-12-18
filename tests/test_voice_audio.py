@@ -3,6 +3,9 @@
 import io
 import os
 import re
+import stat
+import subprocess
+import tarfile
 import tempfile
 import unittest
 from pathlib import Path
@@ -19,7 +22,9 @@ from portal.audio import (
     TranscriptionConfigError,
     TranscriptionUpstreamError,
     build_transcription_prompt,
+    transcode_to_mp3,
     transcribe_audio,
+    validate_audio_scope_and_key,
     validate_audio_upload,
 )
 from portal.auth import AuthConfig
@@ -416,6 +421,292 @@ class DictationEndpointTests(unittest.TestCase):
         self.assertIn('appendTranscript', js)
         self.assertIn("new Event('input', { bubbles: true })", js)
         self.assertIn('/api/audio/transcribe', js)
+
+
+class AudioNotesManagementTests(unittest.TestCase):
+    def setUp(self):
+        self._env_keys = list(PRODUCTION_ENV.keys()) + [
+            'PORTAL_GEMINI_API_KEY',
+            'PORTAL_GEMINI_MODEL',
+        ]
+        self._env_backup = {k: os.environ.get(k) for k in self._env_keys}
+        os.environ.update(PRODUCTION_ENV)
+        os.environ['PORTAL_GEMINI_API_KEY'] = 'test-gemini-key'
+        os.environ['PORTAL_GEMINI_MODEL'] = 'gemini-2.5-flash-lite'
+        self._temp = tempfile.TemporaryDirectory()
+        self.root = Path(self._temp.name)
+
+    def tearDown(self):
+        self._temp.cleanup()
+        for key, value in self._env_backup.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+
+    def make_app(self):
+        config = AuthConfig(
+            cf_access_team_domain='https://rotainterna.cloudflareaccess.com',
+            cf_access_aud='aud-tag',
+            admin_emails=(ADMIN_EMAIL,),
+        )
+        app = create_app(self.root, auth_config=config, cf_verifier=FakeCloudflareVerifier())
+        app.testing = True
+        return app
+
+    def login_and_get_csrf(self, client, email):
+        resp = client.get(
+            '/auth/cloudflare',
+            base_url=BASE_URL,
+            headers={'Cf-Access-Jwt-Assertion': email},
+        )
+        self.assertEqual(resp.status_code, 302)
+        home = client.get('/', base_url=BASE_URL)
+        self.assertEqual(home.status_code, 200)
+        match = re.search(rb'name="csrf" value="([^"]+)"', home.data)
+        self.assertIsNotNone(match)
+        return match.group(1).decode()
+
+    def seed_chart(self, owner_email):
+        store = Storage(self.root / 'atendimentos.sqlite')
+        owner = store.get_user_by_email(owner_email)
+        if owner is None:
+            owner_id = store.create_user(owner_email, owner_email, 'astrologer')
+        else:
+            owner_id = owner['id']
+        appt_id = store.create_appointment(
+            {'name': 'Cliente Teste', 'birth_label': '01/01/1990', 'location_label': 'SP'},
+            owner_user_id=owner_id,
+        )
+        return store.save_chart(appt_id, {'points': {}})
+
+    def test_criterion_8_validate_scope_and_ffmpeg_transcoding_to_mp3(self):
+        for bad_scope in ('natal', '../etc', ''):
+            with self.assertRaises(AudioValidationError) as ctx:
+                validate_audio_scope_and_key(bad_scope, 'general_notes')
+            self.assertEqual(ctx.exception.status_code, 400)
+
+        for bad_key in ('', '../secret', 'city/../../x'):
+            with self.assertRaises(AudioValidationError) as ctx:
+                validate_audio_scope_and_key('astrocartography', bad_key)
+            self.assertEqual(ctx.exception.status_code, 400)
+
+        # Fake ffmpeg script que gera um payload MP3 sintético
+        fake_ffmpeg = self.root / 'fake-ffmpeg'
+        fake_ffmpeg.write_text(
+            '#!/bin/sh\n'
+            'for last; do :; done\n'
+            'printf "ID3fake-mp3-data" > "$last"\n'
+            'exit 0\n',
+            encoding='utf-8',
+        )
+        os.chmod(fake_ffmpeg, 0o755)
+
+        out_bytes, out_mime, out_ext = transcode_to_mp3(
+            b'fake-webm-bytes',
+            'audio/webm;codecs=opus',
+            ffmpeg_bin=str(fake_ffmpeg),
+        )
+        self.assertEqual(out_mime, 'audio/mpeg')
+        self.assertEqual(out_ext, 'mp3')
+        self.assertTrue(out_bytes.startswith(b'ID3'))
+
+    @mock.patch('portal.audio.shutil.which', return_value=None)
+    def test_criterion_8_9_10_upload_replace_stream_range_isolation_and_delete(self, _mock_which):
+        app = self.make_app()
+        chart_a = self.seed_chart(ASTRO_EMAIL)
+        chart_b = self.seed_chart('outra@rotainterna.com.br')
+
+        client_a = app.test_client()
+        csrf_a = self.login_and_get_csrf(client_a, ASTRO_EMAIL)
+
+        # Upload inicial
+        payload_1 = b'AUDIO-ONE-0123456789'
+        resp1 = client_a.post(
+            f'/api/mapas/{chart_a}/audios',
+            base_url=BASE_URL,
+            data={
+                'csrf': csrf_a,
+                'scope': 'astrocartography',
+                'field_key': 'general_notes',
+                'duration_seconds': '45',
+                'audio': (io.BytesIO(payload_1), 'nota.webm', 'audio/webm'),
+            },
+            content_type='multipart/form-data',
+        )
+        self.assertEqual(resp1.status_code, 200)
+        data1 = resp1.get_json()
+        self.assertEqual(data1['scope'], 'astrocartography')
+        self.assertEqual(data1['field_key'], 'general_notes')
+        self.assertEqual(data1['duration_seconds'], 45)
+        self.assertEqual(data1['stream_url'], f"/api/mapas/{chart_a}/audios/{data1['id']}")
+
+        audios_dir = self.root / 'audios'
+        self.assertEqual(stat.S_IMODE(audios_dir.stat().st_mode), 0o755)
+        files_after_1 = list(audios_dir.iterdir())
+        self.assertEqual(len(files_after_1), 1)
+        self.assertEqual(stat.S_IMODE(files_after_1[0].stat().st_mode), 0o644)
+        first_file = files_after_1[0]
+
+        # Regravar substitui o mesmo slot e apaga o arquivo antigo do disco
+        payload_2 = b'AUDIO-TWO-ABCDEFGHIJ'
+        resp2 = client_a.post(
+            f'/api/mapas/{chart_a}/audios',
+            base_url=BASE_URL,
+            data={
+                'csrf': csrf_a,
+                'scope': 'astrocartography',
+                'field_key': 'general_notes',
+                'duration_seconds': '62',
+                'audio': (io.BytesIO(payload_2), 'nota2.webm', 'audio/webm'),
+            },
+            content_type='multipart/form-data',
+        )
+        self.assertEqual(resp2.status_code, 200)
+        data2 = resp2.get_json()
+        self.assertEqual(data2['id'], data1['id'])
+        self.assertFalse(first_file.exists())
+        self.assertEqual(len(list(audios_dir.iterdir())), 1)
+
+        # Criterion 9: GET, HEAD e Range 206 para o dono
+        head_resp = client_a.head(data2['stream_url'], base_url=BASE_URL)
+        self.assertEqual(head_resp.status_code, 200)
+        self.assertEqual(head_resp.headers.get('Accept-Ranges'), 'bytes')
+
+        range_resp = client_a.get(
+            data2['stream_url'],
+            base_url=BASE_URL,
+            headers={'Range': 'bytes=0-4'},
+        )
+        self.assertEqual(range_resp.status_code, 206)
+        self.assertEqual(range_resp.data, b'AUDIO')
+
+        # Outro astrólogo não acessa (404); chart_id errado também retorna 404
+        client_b = app.test_client()
+        self.login_and_get_csrf(client_b, 'outra@rotainterna.com.br')
+        self.assertEqual(
+            client_b.get(data2['stream_url'], base_url=BASE_URL).status_code,
+            404,
+        )
+        self.assertEqual(
+            client_b.get(f"/api/mapas/{chart_b}/audios/{data2['id']}", base_url=BASE_URL).status_code,
+            404,
+        )
+
+        # Não autenticado recebe 401 JSON
+        anon = app.test_client()
+        anon_resp = anon.get(data2['stream_url'], base_url=BASE_URL)
+        self.assertEqual(anon_resp.status_code, 401)
+
+        # Criterion 10: Excluir remove do banco e do disco
+        del_resp = client_a.post(
+            data2['delete_url'],
+            base_url=BASE_URL,
+            data={'csrf': csrf_a},
+        )
+        self.assertEqual(del_resp.status_code, 200)
+        self.assertEqual(del_resp.get_json(), {'ok': True})
+        self.assertEqual(list(audios_dir.iterdir()), [])
+        self.assertEqual(
+            client_a.get(data2['stream_url'], base_url=BASE_URL).status_code,
+            404,
+        )
+
+    @mock.patch('portal.audio.shutil.which', return_value=None)
+    @mock.patch('portal.audio.requests.post')
+    def test_criterion_11_transcribe_saved_audio(self, mock_post, _mock_which):
+        mock_post.return_value = FakeResponse(
+            200,
+            {'candidates': [{'content': {'parts': [{'text': 'Trânsito de Saturno marcante.'}]}}]},
+        )
+        app = self.make_app()
+        chart_id = self.seed_chart(ASTRO_EMAIL)
+        client = app.test_client()
+        csrf = self.login_and_get_csrf(client, ASTRO_EMAIL)
+
+        up = client.post(
+            f'/api/mapas/{chart_id}/audios',
+            base_url=BASE_URL,
+            data={
+                'csrf': csrf,
+                'scope': 'transits',
+                'field_key': 'general_message',
+                'duration_seconds': '20',
+                'audio': (io.BytesIO(b'saved-audio'), 'msg.webm', 'audio/webm'),
+            },
+            content_type='multipart/form-data',
+        )
+        self.assertEqual(up.status_code, 200)
+        transcribe_url = up.get_json()['transcribe_url']
+
+        tr = client.post(
+            transcribe_url,
+            base_url=BASE_URL,
+            data={'csrf': csrf, 'context_hint': 'Trânsitos'},
+        )
+        self.assertEqual(tr.status_code, 200)
+        self.assertEqual(tr.get_json(), {'text': 'Trânsito de Saturno marcante.'})
+        self.assertEqual(mock_post.call_count, 1)
+
+    def test_criterion_12_only_web_shared_editors_have_audio_recorder(self):
+        edit_html = Path('portal/templates/edit.html').read_text(encoding='utf-8')
+        self.assertNotIn('data-va-audio-scope', edit_html)
+
+        astro_html = Path('portal/templates/astrocartography.html').read_text(encoding='utf-8')
+        self.assertIn('data-va-audio-scope="astrocartography"', astro_html)
+
+        rt_js = Path('portal/static/relocated_transits.js').read_text(encoding='utf-8')
+        self.assertIn('data-va-audio-scope="astrocartography_transits"', rt_js)
+
+        transits_html = Path('portal/templates/transits.html').read_text(encoding='utf-8')
+        self.assertIn('data-va-audio-scope="transits"', transits_html)
+
+    def test_criterion_13_backup_script_archives_audios_under_atendimentos_prefix(self):
+        db_path = self.root / 'atendimentos.sqlite'
+        Storage(db_path)
+        audios_dir = self.root / 'audios'
+        audios_dir.mkdir(mode=0o755)
+        sample = audios_dir / 'sample.mp3'
+        sample.write_bytes(b'ID3-sample-audio')
+        os.chmod(sample, 0o644)
+
+        fake_bin = self.root / 'bin'
+        fake_bin.mkdir()
+        aws_log = self.root / 'aws_calls.log'
+        copied_dir = self.root / 's3_copies'
+        copied_dir.mkdir()
+
+        fake_aws = fake_bin / 'aws'
+        fake_aws.write_text(
+            '#!/usr/bin/env bash\n'
+            f'echo "$*" >> "{aws_log}"\n'
+            f'cp "$3" "{copied_dir}/$(basename "$3")"\n',
+            encoding='utf-8',
+        )
+        os.chmod(fake_aws, 0o755)
+
+        env = os.environ.copy()
+        env['PATH'] = f"{fake_bin}:{env.get('PATH', '')}"
+        env['BACKUP_S3_BUCKET'] = 'rotainterna-portal-backups'
+
+        proc = subprocess.run(
+            ['bash', 'scripts/backup_sqlite_s3.sh', str(db_path)],
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        calls = aws_log.read_text(encoding='utf-8').splitlines()
+        self.assertEqual(len(calls), 2)
+        self.assertIn('s3://rotainterna-portal-backups/atendimentos/atendimentos_', calls[0])
+        self.assertIn('s3://rotainterna-portal-backups/atendimentos/audios_', calls[1])
+
+        tarballs = list(copied_dir.glob('audios_*.tar.gz'))
+        self.assertEqual(len(tarballs), 1)
+        with tarfile.open(tarballs[0], 'r:gz') as tf:
+            names = tf.getnames()
+            self.assertIn('audios/sample.mp3', names)
 
 
 if __name__ == '__main__':
