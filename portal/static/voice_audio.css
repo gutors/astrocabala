@@ -234,3 +234,64 @@
     padding: 10px;
   }
 }
+
+/* Player inline de áudio do astrólogo nas páginas do cliente */
+.client-audio-note {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md, 8px);
+  border: 1px solid var(--line-accent, #b8d5c7);
+  background: var(--surface-tinted, #f7faf8);
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.client-audio-note-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+}
+
+.client-audio-note-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 600 12.5px/1.2 var(--font-sans, system-ui, -apple-system, sans-serif);
+  color: var(--deep, #183e33);
+}
+
+.client-audio-note-label svg {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+  color: var(--accent, #245c4a);
+}
+
+.client-audio-note-duration {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill, 999px);
+  background: var(--accent-wash, #e6f0ec);
+  color: var(--deep, #183e33);
+  font: 600 11.5px/1.2 var(--font-sans, system-ui, -apple-system, sans-serif);
+  font-variant-numeric: tabular-nums;
+}
+
+.client-audio-note audio {
+  width: 100%;
+  max-width: 100%;
+  height: 36px;
+  display: block;
+}
+
+@media (max-width: 700px) {
+  .client-audio-note {
+    padding: 9px 10px;
+  }
+}

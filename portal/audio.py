@@ -379,3 +379,10 @@ def remove_audio_file(data_dir, file_name):
     except FileNotFoundError:
         pass
 
+
+def format_duration_label(duration_seconds):
+    """Formata duração em segundos como MM:SS para exibição nos players."""
+    safe = max(0, int(duration_seconds or 0))
+    mins, secs = divmod(safe, 60)
+    return f'{mins:02d}:{secs:02d}'
+

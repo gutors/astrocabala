@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='tokens.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='astro_client.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='transits.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='voice_audio.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='pwa_install.css') }}">
   <style>
     .client-header-brand h1 {
@@ -89,6 +90,21 @@
                 <span class="t-pill t-pill-{{ item.nature }}">{{ item.nature_label }}</span>
               </div>
               <p class="client-city-note">{{ item.astrologer_note or item.reading }}</p>
+              {% set item_audio = client_audios.get('transit:' ~ item.id) if client_audios else none %}
+              {% if item_audio %}
+                <div class="client-audio-note" data-client-audio-key="transit:{{ item.id }}">
+                  <div class="client-audio-note-head">
+                    <span class="client-audio-note-label">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M3 12h2"></path><path d="M7 8v8"></path><path d="M11 4v16"></path><path d="M15 8v8"></path><path d="M19 10v4"></path>
+                      </svg>
+                      Áudio do astrólogo
+                    </span>
+                    <span class="client-audio-note-duration">{{ item_audio.duration_label }}</span>
+                  </div>
+                  <audio controls preload="metadata" src="{{ item_audio.stream_url }}"></audio>
+                </div>
+              {% endif %}
               <div class="client-city-lines">
                 <span><strong>Pico exato:</strong> <span class="tabular">{{ item.peak_date_label }}</span> ({{ item.window_label }})</span>
                 <span>{{ item.transit_glyph }} {{ item.transit_name }} {{ item.aspect_glyph }} {{ item.natal_name }} natal</span>
@@ -102,10 +118,27 @@
         </div>
       {% endif %}
 
-      {% if general_message %}
+      {% set general_audio = client_audios.get('general_message') if client_audios else none %}
+      {% if general_message or general_audio %}
         <div class="client-general-note">
           <h3>Síntese do seu astrólogo</h3>
-          <p>{{ general_message }}</p>
+          {% if general_message %}
+            <p>{{ general_message }}</p>
+          {% endif %}
+          {% if general_audio %}
+            <div class="client-audio-note" data-client-audio-key="general_message">
+              <div class="client-audio-note-head">
+                <span class="client-audio-note-label">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 12h2"></path><path d="M7 8v8"></path><path d="M11 4v16"></path><path d="M15 8v8"></path><path d="M19 10v4"></path>
+                  </svg>
+                  Áudio do astrólogo
+                </span>
+                <span class="client-audio-note-duration">{{ general_audio.duration_label }}</span>
+              </div>
+              <audio controls preload="metadata" src="{{ general_audio.stream_url }}"></audio>
+            </div>
+          {% endif %}
         </div>
       {% endif %}
     </section>

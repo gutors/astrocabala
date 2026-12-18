@@ -120,6 +120,7 @@ from portal.audio import (
     TRANSCRIBE_RATE_WINDOW_SECONDS,
     TranscriptionConfigError,
     TranscriptionUpstreamError,
+    format_duration_label,
     get_gemini_api_key,
     remove_audio_file,
     resolve_audio_path,
@@ -847,7 +848,7 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
         request_host = request.host.split(':')[0].lower()
         is_client_saved_write = _is_client_saved_places_write(request.path, request.method)
         is_public_route = is_client_saved_write or (
-            request.method == 'GET'
+            request.method in ('GET', 'HEAD')
             and (
                 request.path in PUBLIC_GET_PATHS
                 or request.path.startswith(PUBLIC_GET_PREFIXES)
@@ -2585,6 +2586,12 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             client_token=token,
         )
         interactive_map_data['saved_places'] = saved_places
+        client_audios = _client_audio_map(
+            share['chart_id'],
+            'astrocartography',
+            _visible_astrocartography_audio_keys(draft_data, 'astrocartography'),
+            f'/cliente/astrocartografia/{token}/audios',
+        )
         return render_template(
             'astrocartography_client.html',
             client_name=appointment['name'],
@@ -2596,6 +2603,7 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             client_transits_by_id=client_transits_by_id,
             has_client_transits=has_client_transits,
             general_notes=draft_data.get('notes', ''),
+            client_audios=client_audios,
             goals=GOALS,
             horizons=HORIZONS,
             energy_profiles=ENERGY_PROFILES,
@@ -2655,6 +2663,12 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             days_after=730,
         )
 
+        rt_client_audios = _client_audio_map(
+            share['chart_id'],
+            'astrocartography_transits',
+            _visible_astrocartography_audio_keys(draft_data, 'astrocartography_transits'),
+            f'/cliente/astrocartografia/{token}/audios',
+        )
         for city in visible_cities:
             base_dt = parse_transit_date(city['iso_date'], default_today=False)
             presets = []
@@ -2662,6 +2676,10 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
                 iso_p = (base_dt + timedelta(days=days_offset)).isoformat()
                 presets.append({'iso': iso_p, 'label': format_month_year(iso_p)})
             city['sim_presets'] = presets
+            if not city.get('is_saved_place'):
+                city['timing_audio'] = rt_client_audios.get(f"city:{city['location_id']}")
+            else:
+                city['timing_audio'] = None
 
         client_bootstrap = {
             'api_url': f'/api/cliente/astrocartografia/{token}/transitos',
@@ -3172,6 +3190,12 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             abort(400)
 
         curated_items = [item for item in transit_data['aspects'] if item.get('pinned_client')]
+        client_audios = _client_audio_map(
+            share['chart_id'],
+            'transits',
+            _visible_transit_audio_keys(draft_data),
+            f'/cliente/transitos/{token}/audios',
+        )
 
         return render_template(
             'transits_client.html',
@@ -3182,6 +3206,7 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             transit_data=transit_data,
             curated_items=curated_items,
             general_message=transit_data.get('general_message', ''),
+            client_audios=client_audios,
             timeline=timeline,
         )
 
@@ -3392,6 +3417,89 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             return jsonify({'error': exc.message}), exc.status_code
 
         return jsonify({'text': text}), 200
+
+    def _serialize_client_audio(audio_row, url_prefix):
+        return {
+            'id': audio_row['id'],
+            'scope': audio_row['scope'],
+            'field_key': audio_row['field_key'],
+            'duration_seconds': audio_row['duration_seconds'],
+            'duration_label': format_duration_label(audio_row['duration_seconds']),
+            'mime_type': audio_row['mime_type'],
+            'stream_url': f"{url_prefix}/{audio_row['id']}",
+        }
+
+    def _visible_astrocartography_audio_keys(draft_data, scope):
+        relocated_ids = list(dict.fromkeys((draft_data or {}).get('relocated_location_ids') or []))
+        if scope == 'astrocartography':
+            return {'general_notes'} | {f'city:{loc_id}' for loc_id in relocated_ids}
+        if scope == 'astrocartography_transits':
+            rt_state = normalize_relocated_transits(
+                (draft_data or {}).get('relocated_transits'),
+                relocated_ids=relocated_ids,
+            )
+            cities_map = rt_state.get('cities') or {}
+            return {
+                f'city:{loc_id}'
+                for loc_id in relocated_ids
+                if (cities_map.get(loc_id) or {}).get('include_in_client')
+            }
+        return set()
+
+    def _visible_transit_audio_keys(draft_data):
+        pinned_ids = [
+            str(tid).strip()
+            for tid in ((draft_data or {}).get('pinned_ids') or [])
+            if str(tid).strip()
+        ]
+        return {'general_message'} | {f'transit:{tid}' for tid in pinned_ids}
+
+    def _client_audio_map(chart_id, scope, visible_keys, url_prefix):
+        rows = store.list_audio_notes(chart_id, scopes=(scope,))
+        return {
+            row['field_key']: _serialize_client_audio(row, url_prefix)
+            for row in rows
+            if row['field_key'] in visible_keys
+        }
+
+    def _serve_audio_row(audio):
+        try:
+            path = resolve_audio_path(root, audio['file_name'])
+        except AudioValidationError:
+            abort(404)
+        if not path.is_file():
+            abort(404)
+        return send_file(
+            path,
+            mimetype=audio['mime_type'],
+            conditional=True,
+        )
+
+    @app.route('/cliente/astrocartografia/<token>/audios/<int:audio_id>', methods=['GET', 'HEAD'])
+    def client_astrocartography_audio(token, audio_id):
+        share, draft, _, _ = _load_client_share(token)
+        audio = store.get_audio_note(audio_id)
+        if audio is None or audio['chart_id'] != share['chart_id']:
+            abort(404)
+        if audio['scope'] not in ('astrocartography', 'astrocartography_transits'):
+            abort(404)
+        visible_keys = _visible_astrocartography_audio_keys(draft['data'], audio['scope'])
+        if audio['field_key'] not in visible_keys:
+            abort(404)
+        return _serve_audio_row(audio)
+
+    @app.route('/cliente/transitos/<token>/audios/<int:audio_id>', methods=['GET', 'HEAD'])
+    def client_transits_audio(token, audio_id):
+        share, _, _, draft = _load_transit_share(token)
+        audio = store.get_audio_note(audio_id)
+        if audio is None or audio['chart_id'] != share['chart_id']:
+            abort(404)
+        if audio['scope'] != 'transits':
+            abort(404)
+        visible_keys = _visible_transit_audio_keys(draft['data'])
+        if audio['field_key'] not in visible_keys:
+            abort(404)
+        return _serve_audio_row(audio)
 
     return app
 

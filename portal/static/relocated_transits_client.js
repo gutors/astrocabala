@@ -605,12 +605,29 @@
           </div>`
         : '';
 
+    const timingAudioHtml =
+      curated.timing_audio && curated.timing_audio.stream_url
+        ? `<div class="client-audio-note" data-client-audio-key="city:${escapeHtml(curated.location_id)}">
+            <div class="client-audio-note-head">
+              <span class="client-audio-note-label">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3 12h2"></path><path d="M7 8v8"></path><path d="M11 4v16"></path><path d="M15 8v8"></path><path d="M19 10v4"></path>
+                </svg>
+                Áudio do astrólogo
+              </span>
+              <span class="client-audio-note-duration">${escapeHtml(curated.timing_audio.duration_label || '00:00')}</span>
+            </div>
+            <audio controls preload="metadata" src="${escapeHtml(curated.timing_audio.stream_url)}"></audio>
+          </div>`
+        : '';
+
     band.innerHTML = `
       <div class="crt-guidance-top">
         <h2>Orientação do astrólogo para ${escapeHtml(curated.city_label)}</h2>
         <span class="rt-pill rt-pill-accent rt-tabular">Referência da consulta: ${escapeHtml(curated.date_br)}</span>
       </div>
       <p class="crt-guidance-body">${escapeHtml(curated.timing_note || curated.verdict.client_summary)}</p>
+      ${timingAudioHtml}
       <div class="crt-guidance-meta">
         <span>${natalDesc}</span>
       </div>

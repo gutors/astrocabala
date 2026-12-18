@@ -709,5 +709,237 @@ class AudioNotesManagementTests(unittest.TestCase):
             self.assertIn('audios/sample.mp3', names)
 
 
+class ClientAudioPlaybackTests(unittest.TestCase):
+    def setUp(self):
+        self._env_backup = {k: os.environ.get(k) for k in PRODUCTION_ENV}
+        os.environ.update(PRODUCTION_ENV)
+        self._temp = tempfile.TemporaryDirectory()
+        self.root = Path(self._temp.name)
+        repo_data = Path(__file__).resolve().parent.parent / 'data'
+        for asset in ('ephe', 'catalog.sqlite', 'maps'):
+            src = repo_data / asset
+            if src.exists():
+                os.symlink(src, self.root / asset)
+
+    def tearDown(self):
+        self._temp.cleanup()
+        for key, value in self._env_backup.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+
+    def make_app(self):
+        config = AuthConfig(
+            cf_access_team_domain='https://rotainterna.cloudflareaccess.com',
+            cf_access_aud='aud-tag',
+            admin_emails=(ADMIN_EMAIL,),
+        )
+        app = create_app(self.root, auth_config=config, cf_verifier=FakeCloudflareVerifier())
+        app.testing = True
+        return app
+
+    def seed_real_chart(self, owner_email, name='Ana Cliente'):
+        from datetime import datetime
+        from portal.locations import search
+        from portal.service import calculate_exact
+
+        store = Storage(self.root / 'atendimentos.sqlite')
+        owner = store.get_user_by_email(owner_email)
+        if owner is None:
+            owner_id = store.create_user(owner_email, owner_email, 'astrologer')
+        else:
+            owner_id = owner['id']
+        birth_location = search(self.root / 'catalog.sqlite', 'São Paulo')[0]
+        chart_data = calculate_exact(
+            datetime(1990, 5, 15, 14, 30),
+            birth_location,
+            ephemeris_path=self.root / 'ephe',
+        )
+        appt_id = store.create_appointment(
+            {
+                'name': name,
+                'birth_label': '15/05/1990 14:30',
+                'location_label': 'São Paulo, SP',
+            },
+            owner_user_id=owner_id,
+        )
+        chart_id = store.save_chart(appt_id, chart_data)
+        return store, chart_id
+
+    def save_disk_audio(self, store, chart_id, scope, field_key, payload=b'ID3-CLIENT-AUDIO', duration=65):
+        from portal.audio import save_audio_file
+
+        file_name = save_audio_file(self.root, payload, 'mp3')
+        row, _ = store.upsert_audio_note(
+            chart_id,
+            scope,
+            field_key,
+            file_name=file_name,
+            mime_type='audio/mpeg',
+            duration_seconds=duration,
+            size_bytes=len(payload),
+        )
+        return row
+
+    def test_criterion_14_15_16_astrocartography_and_relocated_transits_client_audio(self):
+        app = self.make_app()
+        store, chart_a = self.seed_real_chart(ASTRO_EMAIL, name='Ana A')
+        _, chart_b = self.seed_real_chart('outra@rotainterna.com.br', name='Bia B')
+
+        from portal.locations import search
+
+        lisbon_id = search(self.root / 'catalog.sqlite', 'Lisbon')[0]['id']
+        tokyo_id = search(self.root / 'catalog.sqlite', 'Tokyo')[0]['id']
+
+        # Draft com 2 cidades: lisboa visível em trânsitos, tokyo oculta em trânsitos
+        draft_id = store.save_astrocartography_draft(
+            chart_a,
+            {
+                'method': 'in_mundo',
+                'bodies': ['sun', 'moon', 'venus', 'jupiter'],
+                'relocated_location_ids': [lisbon_id, tokyo_id],
+                'notes': 'Síntese geral de astrocartografia.',
+                'relocated_transits': {
+                    'global_date': '2026-06-15',
+                    'include_fast': False,
+                    'cities': {
+                        lisbon_id: {
+                            'include_in_client': True,
+                            'timing_note': 'Excelente janela em Lisboa.',
+                        },
+                        tokyo_id: {
+                            'include_in_client': False,
+                            'timing_note': 'Nota oculta para Tóquio.',
+                        },
+                    },
+                },
+            },
+        )
+        share_a = store.upsert_astrocartography_share(chart_a, draft_id)
+        token_a = share_a['token']
+
+        # Áudios em chart A e chart B
+        audio_general = self.save_disk_audio(store, chart_a, 'astrocartography', 'general_notes', b'GENERAL-AUDIO-BYTES', 75)
+        audio_city_lisboa = self.save_disk_audio(store, chart_a, 'astrocartography', f'city:{lisbon_id}', b'LISBOA-AUDIO-BYTES', 40)
+        audio_rt_visible = self.save_disk_audio(store, chart_a, 'astrocartography_transits', f'city:{lisbon_id}', b'RT-LISBOA-BYTES', 55)
+        audio_rt_hidden = self.save_disk_audio(store, chart_a, 'astrocartography_transits', f'city:{tokyo_id}', b'RT-HIDDEN-BYTES', 30)
+        audio_wrong_scope = self.save_disk_audio(store, chart_a, 'transits', 'general_message', b'TRANSITS-ONLY', 25)
+        audio_other_chart = self.save_disk_audio(store, chart_b, 'astrocartography', 'general_notes', b'OTHER-CHART', 20)
+
+        client = app.test_client()
+
+        # Criterion 14: página pública de astrocartografia renderiza players onde há áudio e não cria placeholder em Tóquio
+        page = client.get(f'/cliente/astrocartografia/{token_a}', base_url=BASE_URL)
+        self.assertEqual(page.status_code, 200)
+        html = page.data.decode('utf-8')
+        self.assertIn(f'/cliente/astrocartografia/{token_a}/audios/{audio_general["id"]}', html)
+        self.assertIn('01:15', html)
+        self.assertIn(f'/cliente/astrocartografia/{token_a}/audios/{audio_city_lisboa["id"]}', html)
+        self.assertNotIn(f'data-client-audio-key="city:{tokyo_id}"', html)
+
+        # Criterion 14: página pública de trânsitos relocados renderiza player da cidade visível
+        rt_page = client.get(f'/cliente/astrocartografia/{token_a}/transitos', base_url=BASE_URL)
+        self.assertEqual(rt_page.status_code, 200)
+        rt_html = rt_page.data.decode('utf-8')
+        self.assertIn(f'/cliente/astrocartografia/{token_a}/audios/{audio_rt_visible["id"]}', rt_html)
+        self.assertIn('00:55', rt_html)
+        self.assertNotIn(f'/audios/{audio_rt_hidden["id"]}', rt_html)
+
+        # Criterion 15: GET, HEAD e Range 206 públicos com Accept-Ranges: bytes
+        stream_url = f'/cliente/astrocartografia/{token_a}/audios/{audio_general["id"]}'
+        head_resp = client.head(stream_url, base_url=BASE_URL)
+        self.assertEqual(head_resp.status_code, 200)
+        self.assertEqual(head_resp.headers.get('Accept-Ranges'), 'bytes')
+
+        range_resp = client.get(stream_url, base_url=BASE_URL, headers={'Range': 'bytes=0-6'})
+        self.assertEqual(range_resp.status_code, 206)
+        self.assertEqual(range_resp.data, b'GENERAL')
+
+        # Criterion 16: isolamento estrito (outro mapa, outro escopo, item oculto, token inválido -> 404)
+        self.assertEqual(
+            client.get(f'/cliente/astrocartografia/{token_a}/audios/{audio_other_chart["id"]}', base_url=BASE_URL).status_code,
+            404,
+        )
+        self.assertEqual(
+            client.get(f'/cliente/astrocartografia/{token_a}/audios/{audio_wrong_scope["id"]}', base_url=BASE_URL).status_code,
+            404,
+        )
+        self.assertEqual(
+            client.get(f'/cliente/astrocartografia/{token_a}/audios/{audio_rt_hidden["id"]}', base_url=BASE_URL).status_code,
+            404,
+        )
+        self.assertEqual(
+            client.get(f'/cliente/astrocartografia/token-invalido/audios/{audio_general["id"]}', base_url=BASE_URL).status_code,
+            404,
+        )
+
+    def test_criterion_14_15_16_transits_client_audio_and_pdf_only_blocking(self):
+        app = self.make_app()
+        store, chart_a = self.seed_real_chart(ASTRO_EMAIL, name='Carlos Trânsitos')
+        _, chart_b = self.seed_real_chart('outra@rotainterna.com.br', name='Outro')
+
+        draft_id = store.save_transit_draft(
+            chart_a,
+            {
+                'reference_date': '2026-06-15',
+                'pinned_ids': ['saturn_conjunction_sun'],
+                'pdf_ids': ['saturn_conjunction_sun', 'jupiter_trine_moon'],
+                'notes': {'saturn_conjunction_sun': 'Nota visível ao cliente.'},
+                'general_message': 'Síntese geral do ciclo.',
+            },
+        )
+        share_a = store.upsert_transit_share(chart_a, draft_id)
+        token_a = share_a['token']
+
+        audio_general = self.save_disk_audio(store, chart_a, 'transits', 'general_message', b'TRANSIT-GENERAL', 90)
+        audio_pinned = self.save_disk_audio(store, chart_a, 'transits', 'transit:saturn_conjunction_sun', b'PINNED-AUDIO', 35)
+        audio_pdf_only = self.save_disk_audio(store, chart_a, 'transits', 'transit:jupiter_trine_moon', b'PDF-ONLY-AUDIO', 50)
+        audio_wrong_scope = self.save_disk_audio(store, chart_a, 'astrocartography', 'general_notes', b'ASTRO-SCOPE', 20)
+        audio_other_chart = self.save_disk_audio(store, chart_b, 'transits', 'general_message', b'OTHER-CHART', 20)
+
+        client = app.test_client()
+
+        # Página de trânsitos do cliente renderiza player da síntese geral
+        page = client.get(f'/cliente/transitos/{token_a}', base_url=BASE_URL)
+        self.assertEqual(page.status_code, 200)
+        html = page.data.decode('utf-8')
+        self.assertIn(f'/cliente/transitos/{token_a}/audios/{audio_general["id"]}', html)
+        self.assertIn('01:30', html)
+        self.assertNotIn(f'/audios/{audio_pdf_only["id"]}', html)
+
+        # GET/HEAD e Range 206 para áudios visíveis (general_message e transit fixado)
+        for visible_audio, expected_prefix in (
+            (audio_general, b'TRANSIT'),
+            (audio_pinned, b'PINNED-'),
+        ):
+            url = f'/cliente/transitos/{token_a}/audios/{visible_audio["id"]}'
+            head = client.head(url, base_url=BASE_URL)
+            self.assertEqual(head.status_code, 200)
+            self.assertEqual(head.headers.get('Accept-Ranges'), 'bytes')
+
+            part = client.get(url, base_url=BASE_URL, headers={'Range': 'bytes=0-6'})
+            self.assertEqual(part.status_code, 206)
+            self.assertEqual(part.data, expected_prefix)
+
+        # Bloqueio 404 para PDF-only (não fixado para cliente), outro escopo, outro mapa, token inválido
+        self.assertEqual(
+            client.get(f'/cliente/transitos/{token_a}/audios/{audio_pdf_only["id"]}', base_url=BASE_URL).status_code,
+            404,
+        )
+        self.assertEqual(
+            client.get(f'/cliente/transitos/{token_a}/audios/{audio_wrong_scope["id"]}', base_url=BASE_URL).status_code,
+            404,
+        )
+        self.assertEqual(
+            client.get(f'/cliente/transitos/{token_a}/audios/{audio_other_chart["id"]}', base_url=BASE_URL).status_code,
+            404,
+        )
+        self.assertEqual(
+            client.get(f'/cliente/transitos/token-invalido/audios/{audio_general["id"]}', base_url=BASE_URL).status_code,
+            404,
+        )
+
+
 if __name__ == '__main__':
     unittest.main()
