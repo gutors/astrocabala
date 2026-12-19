@@ -47,6 +47,7 @@ jobs:
     needs: test
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     permissions:
       id-token: write
@@ -75,18 +76,30 @@ jobs:
 
           echo "SSM Command ID: ${COMMAND_ID}"
 
-          set +e
-          aws ssm wait command-executed \
-            --command-id "${COMMAND_ID}" \
-            --instance-id "${EC2_INSTANCE_ID}"
-          WAIT_EXIT=$?
-          set -e
+          TIMEOUT_SECONDS=600
+          POLL_INTERVAL=10
+          ELAPSED=0
+          STATUS="Pending"
 
-          STATUS=$(aws ssm get-command-invocation \
-            --command-id "${COMMAND_ID}" \
-            --instance-id "${EC2_INSTANCE_ID}" \
-            --query "Status" \
-            --output text)
+          while [[ "${ELAPSED}" -lt "${TIMEOUT_SECONDS}" ]]; do
+            STATUS=$(aws ssm get-command-invocation \
+              --command-id "${COMMAND_ID}" \
+              --instance-id "${EC2_INSTANCE_ID}" \
+              --query "Status" \
+              --output text 2>/dev/null || echo "Pending")
+
+            echo "[${ELAPSED}s] SSM Status: ${STATUS}"
+
+            case "${STATUS}" in
+              Pending|InProgress|Delayed)
+                sleep "${POLL_INTERVAL}"
+                ELAPSED=$((ELAPSED + POLL_INTERVAL))
+                ;;
+              *)
+                break
+                ;;
+            esac
+          done
 
           echo "=== SSM Status: ${STATUS} ==="
           echo "=== STDOUT ==="
@@ -103,7 +116,7 @@ jobs:
             --query "StandardErrorContent" \
             --output text
 
-          if [[ "${WAIT_EXIT}" -ne 0 || "${STATUS}" != "Success" ]]; then
+          if [[ "${STATUS}" != "Success" ]]; then
             echo "Deploy falhou com status: ${STATUS}" >&2
             exit 1
           fi
