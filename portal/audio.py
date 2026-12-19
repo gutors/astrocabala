@@ -1,6 +1,7 @@
 """Validação, transcrição via Gemini e utilitários de áudio do portal."""
 
 import base64
+import logging
 import math
 import os
 import re
@@ -219,14 +220,13 @@ def is_transcribe_interactions_model(model_name):
     return str(model_name or '').strip().lower().startswith('gemini-transcribe')
 
 
-def _extract_interactions_transcript(data):
-    """Extrai o texto transcrito da resposta JSON da API Interactions."""
-    direct_text = str(data.get('output_text') or '').strip()
-    if direct_text:
-        return direct_text
+LOGGER = logging.getLogger(__name__)
 
+
+def _collect_text_items(items):
+    """Extrai blocos de texto de listas 'outputs' ou 'steps' da Interactions API."""
     texts = []
-    for item in data.get('outputs') or []:
+    for item in items or []:
         if not isinstance(item, dict):
             continue
         if item.get('text'):
@@ -239,6 +239,18 @@ def _extract_interactions_transcript(data):
                     texts.append(str(part['text']).strip())
         elif isinstance(content, dict) and content.get('text'):
             texts.append(str(content['text']).strip())
+    return texts
+
+
+def _extract_interactions_transcript(data):
+    """Extrai o texto transcrito da resposta JSON da API Interactions."""
+    direct_text = str(data.get('output_text') or '').strip()
+    if direct_text:
+        return direct_text
+
+    texts = _collect_text_items(data.get('outputs'))
+    if not texts:
+        texts = _collect_text_items(data.get('steps'))
     return '\n'.join(t for t in texts if t).strip()
 
 
@@ -366,6 +378,12 @@ def transcribe_audio(
         transcript = _extract_generate_content_transcript(data)
 
     if not transcript:
+        LOGGER.warning(
+            'Transcrição Gemini vazia (model=%s, status=%s, keys=%s)',
+            resolved_model,
+            data.get('status') if isinstance(data, dict) else None,
+            sorted(data.keys()) if isinstance(data, dict) else type(data).__name__,
+        )
         raise TranscriptionUpstreamError(
             'Não foi possível identificar fala clara neste áudio.'
         )

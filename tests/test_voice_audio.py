@@ -135,6 +135,36 @@ class AudioModuleUnitTests(unittest.TestCase):
         self.assertIn('Sefirot', t_cfg['custom_vocabulary'])
         self.assertIn('Shem HaMephorash', t_cfg['custom_vocabulary'])
 
+        # Também extrai corretamente o formato REST com `steps[].content[].text`
+        def fake_post_steps(url, headers=None, json=None, timeout=None):
+            return FakeResponse(
+                200,
+                {
+                    'id': 'interaction_xyz',
+                    'status': 'completed',
+                    'model': 'gemini-transcribe-1',
+                    'steps': [
+                        {
+                            'step_type': 'model_output',
+                            'content': [
+                                {
+                                    'type': 'text',
+                                    'text': 'Observação sobre o Mapa Relocado.',
+                                }
+                            ],
+                        }
+                    ],
+                },
+            )
+
+        steps_text = transcribe_audio(
+            b'audio-bytes',
+            'audio/mp4',
+            api_key='secret-gemini-key',
+            http_post=fake_post_steps,
+        )
+        self.assertEqual(steps_text, 'Observação sobre o Mapa Relocado.')
+
     def test_transcribe_audio_calls_gemini_with_glossary_and_api_key(self):
         captured = {}
 
