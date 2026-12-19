@@ -26,6 +26,8 @@
     12: 'Bastidores e mundo interno',
   };
 
+  const MAJOR_WHEEL_ASPECTS = new Set(['conjunction', 'square', 'trine', 'opposition']);
+
   const LIVE_ASPECTS = [
     { key: 'conjunction', angle: 0, glyph: '☌', name: 'Conjunção', nature: 'portal', outerOrb: 3.0, fastOrb: 2.0 },
     { key: 'sextile', angle: 60, glyph: '⚹', name: 'Sextil', nature: 'harmonic', outerOrb: 2.0, fastOrb: 1.5 },
@@ -335,6 +337,9 @@
 
     let aspectLines = '';
     transitData.aspects.forEach((item) => {
+      if (!MAJOR_WHEEL_ASPECTS.has(item.aspect_key)) {
+        return;
+      }
       const isSel = selected && selected.id === item.id;
       const tp = polar(cx, cy, 127, item.transit_longitude, ascLon);
       const np = polar(cx, cy, 94, item.natal_longitude, ascLon);

@@ -126,6 +126,8 @@
   const inspectorActionsEl = document.getElementById('astro-inspector-actions');
   const radarHeadingEl = document.getElementById('astro-radar-heading');
   const radarLocationEl = document.getElementById('astro-radar-location');
+  const radarModeNoteEl = document.getElementById('astro-radar-mode-note');
+  const radarColDistanceEl = document.getElementById('astro-radar-col-distance');
   const radarTableWrapEl = document.getElementById('astro-radar-table-wrap');
   const radarBodyEl = document.getElementById('astro-radar-body');
   const radarNoteEl = document.getElementById('astro-radar-note');
@@ -1211,6 +1213,22 @@
     }
 
     const cities = payload.cities || [];
+    const mode = payload.mode || 'lines';
+    if (radarColDistanceEl) {
+      radarColDistanceEl.textContent = mode === 'location' ? 'Distância do local' : 'Distância';
+    }
+    if (radarModeNoteEl) {
+      if (mode === 'location' && cities.length > 0) {
+        radarModeNoteEl.hidden = false;
+        radarModeNoteEl.textContent =
+          'Nenhuma linha ativa dentro de ' +
+          radius +
+          ' km neste local — exibindo cidades (pop. \u2265 100.000) mais próximas do local selecionado.';
+      } else {
+        radarModeNoteEl.hidden = true;
+        radarModeNoteEl.textContent = '';
+      }
+    }
     if (cities.length === 0) {
       radarTableWrapEl.style.display = 'none';
       radarEmptyEl.style.display = '';
@@ -1284,6 +1302,9 @@
       params.set('lon', String(normalizeLon(targetScope.lon)));
       if (targetScope.label) {
         params.set('label', targetScope.label);
+      }
+      if (targetScope.locationId) {
+        params.set('location_id', targetScope.locationId);
       }
     } else if (targetScope.type === 'region') {
       params.set('region', targetScope.region);
@@ -1405,11 +1426,14 @@
         : fallbackTitle && fallbackTitle !== 'Ponto clicado no mapa'
           ? fallbackTitle
           : 'Ponto Local';
+      const resolvedLocationId = loc && loc.id ? loc.id : locationId || null;
+      syncRelocatedSelection(resolvedLocationId);
       refreshRadar({
         type: 'point',
         lat: payload.latitude,
         lon: payload.longitude,
         label: pointLabel,
+        locationId: resolvedLocationId,
       });
     }
   }
@@ -1669,11 +1693,56 @@
 
   const mapLegendBtnEl = document.getElementById('astro-map-legend-btn');
   const mapLegendBoxEl = document.getElementById('astro-map-legend-box');
+  const mapLegendCloseEl = document.getElementById('astro-map-legend-close');
   if (mapLegendBtnEl && mapLegendBoxEl) {
-    mapLegendBtnEl.addEventListener('click', () => {
+    const closeAstroMapLegend = () => {
+      mapLegendBoxEl.hidden = true;
+      mapLegendBtnEl.setAttribute('aria-expanded', 'false');
+    };
+    mapLegendBtnEl.addEventListener('click', (ev) => {
+      ev.stopPropagation();
       const willOpen = mapLegendBoxEl.hidden;
       mapLegendBoxEl.hidden = !willOpen;
       mapLegendBtnEl.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    });
+    if (mapLegendCloseEl) {
+      mapLegendCloseEl.addEventListener('click', closeAstroMapLegend);
+    }
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape' && !mapLegendBoxEl.hidden) {
+        closeAstroMapLegend();
+      }
+    });
+  }
+
+  const sectInfoBtnEl = document.getElementById('studio-sect-info-btn');
+  const sectInfoPopoverEl = document.getElementById('studio-sect-info-popover');
+  const sectInfoCloseEl = document.getElementById('studio-sect-info-close');
+  if (sectInfoBtnEl && sectInfoPopoverEl) {
+    const closeSectInfo = () => {
+      sectInfoPopoverEl.hidden = true;
+      sectInfoBtnEl.setAttribute('aria-expanded', 'false');
+    };
+    sectInfoBtnEl.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const willOpen = sectInfoPopoverEl.hidden;
+      if (willOpen) {
+        const natalDetails = sectInfoBtnEl.closest('details');
+        if (natalDetails && !natalDetails.open) {
+          natalDetails.open = true;
+        }
+      }
+      sectInfoPopoverEl.hidden = !willOpen;
+      sectInfoBtnEl.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    });
+    if (sectInfoCloseEl) {
+      sectInfoCloseEl.addEventListener('click', closeSectInfo);
+    }
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape' && !sectInfoPopoverEl.hidden) {
+        closeSectInfo();
+      }
     });
   }
 
@@ -1830,6 +1899,57 @@
         '</ul>' +
         '</div>'
       : '';
+    const timing = place.timing || null;
+    const timingId = place.timing_id || 'saved_' + String(place.id);
+    const clientToken = mapData.client_token || '';
+    const timingHtml =
+      timing && timing.verdict
+        ? '<div class="client-compact-timing">' +
+          '<span class="client-compact-timing-title">Momento do Céu em ' +
+          escapeHtml(place.name || '') +
+          '</span>' +
+          '<div class="client-compact-timing-row">' +
+          '<span class="client-compact-timing-date">' +
+          escapeHtml(timing.month_year || '') +
+          '</span>' +
+          '<div class="client-timing-status-wrap">' +
+          '<span class="rt-pill rt-pill-' +
+          escapeHtml(timing.verdict.status || 'neutral') +
+          '">' +
+          escapeHtml(timing.verdict.pill_label || 'Neutro') +
+          '</span>' +
+          '<button type="button" class="client-timing-info-btn" aria-label="Entender o status ' +
+          escapeHtml(timing.verdict.pill_label || '') +
+          '" aria-expanded="false" aria-controls="timing-info-' +
+          escapeHtml(timingId) +
+          '" data-timing-info-trigger="timing-info-' +
+          escapeHtml(timingId) +
+          '">i</button>' +
+          '</div>' +
+          '</div>' +
+          '<div class="client-timing-popover" id="timing-info-' +
+          escapeHtml(timingId) +
+          '" role="region" aria-label="Explicação do status do céu" hidden>' +
+          '<p class="client-timing-popover-title"><strong>' +
+          escapeHtml(timing.verdict.pill_label || '') +
+          '</strong> · Momento do céu em ' +
+          escapeHtml(timing.month_year || '') +
+          '</p>' +
+          '<p class="client-timing-popover-text">' +
+          escapeHtml(timing.verdict.client_summary || '') +
+          '</p>' +
+          '<button type="button" class="client-timing-popover-link" data-open-guide-section="guide-momento-do-ceu">Ver detalhes no guia →</button>' +
+          '</div>' +
+          '</div>'
+        : '';
+    const timingBtnHtml =
+      timing && clientToken
+        ? '<a class="rt-btn rt-btn-primary rt-btn-sm" href="/cliente/astrocartografia/' +
+          encodeURIComponent(clientToken) +
+          '/transitos#' +
+          encodeURIComponent(timingId) +
+          '" style="flex:1 1 auto">Ver momento do céu →</a>'
+        : '';
     return (
       '<article class="client-city-card" data-saved-place-id="' +
       escapeHtml(String(place.id)) +
@@ -1845,6 +1965,7 @@
       horizonBadgeHtml +
       '</div>' +
       linesHtml +
+      timingHtml +
       '<div class="client-city-footer client-saved-footer">' +
       '<button type="button" class="client-focus-btn" data-saved-focus="' +
       escapeHtml(String(place.id)) +
@@ -1855,6 +1976,7 @@
       '</svg>' +
       'Ver no mapa' +
       '</button>' +
+      timingBtnHtml +
       '<button type="button" class="client-remove-btn" data-saved-remove="' +
       escapeHtml(String(place.id)) +
       '">' +
@@ -2121,10 +2243,9 @@
   bindDrawer('open-astrologer-guide', 'close-astrologer-guide', 'astrologer-guide-drawer');
   bindDrawer('open-client-guide', 'close-client-guide', 'client-guide-drawer');
 
-  // Client timing status info popovers ("i" button) and jump to guide section
-  const timingInfoButtons = Array.from(document.querySelectorAll('[data-timing-info-trigger]'));
+  // Client timing status info popovers ("i" button) and jump to guide section (delegated for dynamic saved places)
   const closeAllTimingPopovers = (exceptId) => {
-    timingInfoButtons.forEach((btn) => {
+    document.querySelectorAll('[data-timing-info-trigger]').forEach((btn) => {
       const targetId = btn.getAttribute('data-timing-info-trigger');
       const popover = targetId ? document.getElementById(targetId) : null;
       if (targetId && targetId === exceptId) {
@@ -2136,36 +2257,25 @@
       }
     });
   };
-  if (timingInfoButtons.length) {
-    timingInfoButtons.forEach((btn) => {
-      btn.addEventListener('click', (ev) => {
-        ev.stopPropagation();
-        const targetId = btn.getAttribute('data-timing-info-trigger');
-        const popover = targetId ? document.getElementById(targetId) : null;
-        if (!popover) {
-          return;
-        }
-        const willOpen = popover.hidden;
-        closeAllTimingPopovers(willOpen ? targetId : null);
-        popover.hidden = !willOpen;
-        btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
-      });
-    });
-    document.addEventListener('click', (ev) => {
-      if (!ev.target.closest('.client-compact-timing')) {
-        closeAllTimingPopovers(null);
+  document.addEventListener('click', (ev) => {
+    const infoBtn = ev.target.closest('[data-timing-info-trigger]');
+    if (infoBtn) {
+      ev.stopPropagation();
+      const targetId = infoBtn.getAttribute('data-timing-info-trigger');
+      const popover = targetId ? document.getElementById(targetId) : null;
+      if (!popover) {
+        return;
       }
-    });
-    document.addEventListener('keydown', (ev) => {
-      if (ev.key === 'Escape') {
-        closeAllTimingPopovers(null);
-      }
-    });
-  }
+      const willOpen = popover.hidden;
+      closeAllTimingPopovers(willOpen ? targetId : null);
+      popover.hidden = !willOpen;
+      infoBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+      return;
+    }
 
-  document.querySelectorAll('[data-open-guide-section]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const sectionId = btn.getAttribute('data-open-guide-section');
+    const guideBtn = ev.target.closest('[data-open-guide-section]');
+    if (guideBtn) {
+      const sectionId = guideBtn.getAttribute('data-open-guide-section');
       const backdrop = document.getElementById('client-guide-drawer');
       closeAllTimingPopovers(null);
       if (!backdrop) {
@@ -2178,7 +2288,17 @@
           target.scrollIntoView({ behavior: 'smooth', block: 'start' });
         });
       }
-    });
+      return;
+    }
+
+    if (!ev.target.closest('.client-compact-timing')) {
+      closeAllTimingPopovers(null);
+    }
+  });
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape') {
+      closeAllTimingPopovers(null);
+    }
   });
 
   // Client map legend popover ("i" button next to local search: ASC, DSC, MC, IC & Zenith)
@@ -2477,11 +2597,29 @@
   const clearAllRegionsBtn = document.getElementById('pdf-regions-clear-all');
   if (pdfForm) {
     const regionBoxes = Array.from(pdfForm.querySelectorAll('input[name="regions"]'));
+    const regionsSummaryEl = document.getElementById('pdf-regions-summary');
+    const updateRegionsSummary = () => {
+      if (!regionsSummaryEl) {
+        return;
+      }
+      const checkedCount = regionBoxes.filter((box) => box.checked).length;
+      if (checkedCount === 0) {
+        regionsSummaryEl.textContent = 'Nenhum continente marcado (usando apenas o zoom das cidades)';
+      } else if (checkedCount === 1) {
+        regionsSummaryEl.textContent = '1 continente marcado';
+      } else {
+        regionsSummaryEl.textContent = `${checkedCount} continentes marcados`;
+      }
+    };
+    regionBoxes.forEach((box) => {
+      box.addEventListener('change', updateRegionsSummary);
+    });
     if (selectAllRegionsBtn && regionBoxes.length) {
       selectAllRegionsBtn.addEventListener('click', () => {
         regionBoxes.forEach((box) => {
           box.checked = true;
         });
+        updateRegionsSummary();
       });
     }
     if (clearAllRegionsBtn && regionBoxes.length) {
@@ -2489,6 +2627,7 @@
         regionBoxes.forEach((box) => {
           box.checked = false;
         });
+        updateRegionsSummary();
       });
     }
 
@@ -2534,6 +2673,80 @@
         updateBodiesSummary();
       });
     }
+  }
+
+  // Relocated Charts selection (mobile segmented tabs + desktop card click -> sync Radar)
+  const relocatedTabBtns = Array.from(document.querySelectorAll('[data-relocated-tab]'));
+  const relocatedCards = Array.from(document.querySelectorAll('[data-relocated-card]'));
+
+  function syncRelocatedSelection(targetId) {
+    if (!relocatedCards.length) {
+      return;
+    }
+    const hasMatch = Boolean(
+      targetId && relocatedCards.some((card) => card.getAttribute('data-relocated-card') === targetId)
+    );
+    relocatedCards.forEach((card) => {
+      const active = hasMatch && card.getAttribute('data-relocated-card') === targetId;
+      card.classList.toggle('is-selected', active);
+      if (hasMatch) {
+        card.classList.toggle('is-active-mobile', active);
+      }
+    });
+    if (hasMatch && relocatedTabBtns.length) {
+      relocatedTabBtns.forEach((item) => {
+        const active = item.getAttribute('data-relocated-tab') === targetId;
+        item.classList.toggle('is-active', active);
+        item.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+    }
+  }
+
+  function selectRelocatedCity(targetId) {
+    if (!targetId) {
+      return;
+    }
+    syncRelocatedSelection(targetId);
+    const card = relocatedCards.find((item) => item.getAttribute('data-relocated-card') === targetId);
+    const relPoint = (mapData.relocated_points || []).find((item) => item.id === targetId);
+    const lat = card
+      ? Number(card.getAttribute('data-relocated-lat'))
+      : relPoint
+        ? Number(relPoint.latitude)
+        : NaN;
+    const lon = card
+      ? Number(card.getAttribute('data-relocated-lon'))
+      : relPoint
+        ? Number(relPoint.longitude)
+        : NaN;
+    const label =
+      (card && card.getAttribute('data-relocated-label')) ||
+      (relPoint && relPoint.name) ||
+      '';
+    if (Number.isFinite(lat) && Number.isFinite(lon)) {
+      inspectPoint(lat, lon, targetId, label, { updateRadar: true });
+    }
+  }
+
+  if (relocatedTabBtns.length && relocatedCards.length) {
+    relocatedTabBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const targetId = btn.getAttribute('data-relocated-tab');
+        selectRelocatedCity(targetId);
+      });
+    });
+  }
+
+  if (relocatedCards.length) {
+    relocatedCards.forEach((card) => {
+      card.addEventListener('click', (ev) => {
+        if (ev.target.closest('form, button, a, input, select, textarea')) {
+          return;
+        }
+        const targetId = card.getAttribute('data-relocated-card');
+        selectRelocatedCity(targetId);
+      });
+    });
   }
 
   // Click city name in Radar table to fly on map (delegated for dynamic updates)

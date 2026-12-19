@@ -389,6 +389,44 @@
             </ul>
           </div>
           {% endif %}
+          {% if place.timing %}
+          <div class="client-compact-timing">
+            <span class="client-compact-timing-title">Momento do Céu em {{ place.name }}</span>
+            <div class="client-compact-timing-row">
+              <span class="client-compact-timing-date">{{ place.timing.month_year }}</span>
+              <div class="client-timing-status-wrap">
+                <span class="rt-pill rt-pill-{{ place.timing.verdict.status }}">{{ place.timing.verdict.pill_label }}</span>
+                <button
+                  type="button"
+                  class="client-timing-info-btn"
+                  aria-label="Entender o status {{ place.timing.verdict.pill_label }}"
+                  aria-expanded="false"
+                  aria-controls="timing-info-{{ place.timing_id }}"
+                  data-timing-info-trigger="timing-info-{{ place.timing_id }}"
+                >i</button>
+              </div>
+            </div>
+            <div
+              class="client-timing-popover"
+              id="timing-info-{{ place.timing_id }}"
+              role="region"
+              aria-label="Explicação do status do céu"
+              hidden
+            >
+              <p class="client-timing-popover-title">
+                <strong>{{ place.timing.verdict.pill_label }}</strong> · Momento do céu em {{ place.timing.month_year }}
+              </p>
+              <p class="client-timing-popover-text">{{ place.timing.verdict.client_summary }}</p>
+              <button
+                type="button"
+                class="client-timing-popover-link"
+                data-open-guide-section="guide-momento-do-ceu"
+              >
+                Ver detalhes no guia →
+              </button>
+            </div>
+          </div>
+          {% endif %}
           <div class="client-city-footer client-saved-footer">
             <button
               type="button"
@@ -401,6 +439,15 @@
               </svg>
               Ver no mapa
             </button>
+            {% if place.timing %}
+            <a
+              class="rt-btn rt-btn-primary rt-btn-sm"
+              href="/cliente/astrocartografia/{{ client_token }}/transitos#{{ place.timing_id }}"
+              style="flex:1 1 auto"
+            >
+              Ver momento do céu →
+            </a>
+            {% endif %}
             <button
               type="button"
               class="client-remove-btn"

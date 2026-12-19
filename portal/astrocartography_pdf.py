@@ -1,5 +1,6 @@
 """Renderização HTML (A4 landscape) e exportação PDF offline da Astrocartografia."""
 
+import math
 import re
 from html import escape
 from pathlib import Path
@@ -16,12 +17,13 @@ from portal.astrocartography import (
     calculate_astrocartography,
     calculate_relocated_chart,
     find_nearby_cities,
+    find_radar_cities,
     inspect_city_lines,
     resolve_relocated_locations,
     validate_region,
     validate_regions,
 )
-from portal.astrocartography_interpretations import describe_line
+from portal.astrocartography_interpretations import describe_line, intensity_label
 from portal.astrocartography_methodology import (
     ENERGY_PROFILES,
     GOALS,
@@ -32,7 +34,7 @@ from portal.astrocartography_methodology import (
 )
 from portal.astrocartography_svg import BODY_COLORS, render_map_svg
 from portal.branding import report_banner_html, report_branding_css, report_colophon_html
-from portal.glyphs import planet_icon
+from portal.glyphs import PLANET_CODEPOINTS, planet_icon, zodiac_icon
 from portal.pdf import _safe_fetch
 from portal.relocated_transits import (
     evaluate_relocated_transits,
@@ -60,10 +62,25 @@ def _body_legend_html(bodies):
     return ''.join(items)
 
 
-def _radar_table_html(nearby_cities):
+def _radar_table_html(nearby_cities, *, mode='lines'):
     if not nearby_cities:
         return '<p class="meta">Nenhuma cidade com população &ge; 100.000 encontrada dentro do raio selecionado.</p>'
     rows = []
+    if mode == 'location':
+        for city in nearby_cities[:14]:
+            region_country = ', '.join(filter(None, (city.get('region'), city.get('country'))))
+            rows.append(
+                f'<tr>'
+                f'<td>{escape(city["name"])}</td>'
+                f'<td>{escape(region_country)}</td>'
+                f'<td class="num">{city["distance_km"]:.1f} km</td>'
+                f'</tr>'
+            )
+        return (
+            '<table><thead><tr><th>Cidade</th><th>Região / País</th>'
+            '<th class="num">Distância do local</th></tr></thead>'
+            f'<tbody>{"".join(rows)}</tbody></table>'
+        )
     for city in nearby_cities[:14]:
         region_country = ', '.join(filter(None, (city.get('region'), city.get('country'))))
         rows.append(
@@ -178,6 +195,54 @@ def _curation_page_html(
     )
 
 
+ELEMENT_COLORS = {
+    'fire': '#ae352d',
+    'earth': '#1b6644',
+    'air': '#725204',
+    'water': '#205c96',
+    'neutral': '#465e58',
+}
+
+
+def _zodiac_svg(sign_glyph, element):
+    clean = str(sign_glyph or '').replace('\ufe0e', '').strip()
+    if not clean:
+        return ''
+    color = ELEMENT_COLORS.get(element, '#465e58')
+    try:
+        return zodiac_icon(clean, color)
+    except KeyError:
+        return escape(clean)
+
+
+def _planet_svg(body_key):
+    if body_key in PLANET_CODEPOINTS:
+        return planet_icon(body_key, '#183e33')
+    return ''
+
+
+def _sign_badge_html(sign_info, fallback_label):
+    if not sign_info:
+        return f'<span>{escape(fallback_label)}</span>'
+    element = sign_info.get('element') or 'neutral'
+    icon = _zodiac_svg(sign_info.get('sign_glyph'), element)
+    return (
+        f'<span class="sign-badge is-{escape(element)}">'
+        f'<span class="sign-sym">{icon}</span>'
+        f'<span>{escape(sign_info["sign_name"])}</span>'
+        f'<span class="sign-deg">{escape(sign_info["degree"])}</span>'
+        '</span>'
+    )
+
+
+def _format_coords_pt(lat, lon):
+    lat_dir = 'N' if float(lat) >= 0 else 'S'
+    lon_dir = 'L' if float(lon) >= 0 else 'O'
+    lat_str = f'{abs(float(lat)):.3f}'.replace('.', ',')
+    lon_str = f'{abs(float(lon)):.3f}'.replace('.', ',')
+    return f'{lat_str}° {lat_dir}, {lon_str}° {lon_dir}'
+
+
 def _relocated_pages_html(relocated_charts, person_name, curated_by_id):
     pages = []
     for item in relocated_charts:
@@ -198,40 +263,297 @@ def _relocated_pages_html(relocated_charts, person_name, curated_by_id):
                 '</div>'
             )
 
-        nearest = ''.join(
-            f'<li>{escape(human_line_label(line["body"], line["angle"]))} '
-            f'<span class="dist">({escape(line["line_label"])} · {line["distance_km"]:.1f} km)</span></li>'
-            for line in item['nearest_lines'][:5]
-        )
-        positions = ''.join(
-            f'<div><strong>{escape(pos["label"])}:</strong> {escape(pos["formatted"])}</div>'
-            for pos in item['positions']
-        )
-        houses = ''.join(
-            f'<div><strong>Casa {idx}:</strong> {escape(cusp)}</div>'
-            for idx, cusp in enumerate(item['houses_formatted'], start=1)
-        )
+        nearest_rows = []
+        for line in (item.get('nearest_lines') or [])[:5]:
+            strong_cls = ' is-strong' if float(line['distance_km']) <= 250.0 else ''
+            raw_intensity = intensity_label(line['distance_km'])
+            short_intensity = (
+                raw_intensity.split('(')[0].replace('Influência ', '').strip().capitalize()
+                if raw_intensity
+                else ''
+            )
+            intensity_suffix = f' · {escape(short_intensity)}' if short_intensity else ''
+            nearest_rows.append(
+                f'<li class="relocated-line-row{strong_cls}">'
+                f'<span class="relocated-line-dist">{line["distance_km"]:.1f} km{intensity_suffix}</span>'
+                f'<strong>{escape(line["line_label"])}</strong> '
+                f'<span class="line-human">· {escape(human_line_label(line["body"], line["angle"]))}</span>'
+                '</li>'
+            )
+        if nearest_rows:
+            nearest_block = f'<ul class="nearest-list">{"".join(nearest_rows)}</ul>'
+        else:
+            nearest_block = '<p class="meta" style="margin-bottom:2.5mm">Nenhuma linha ativa dentro de 1000 km.</p>'
+
+        positions_rows = []
+        for pos in item['positions']:
+            p_icon = _planet_svg(pos.get('key'))
+            p_icon_html = f'<span class="planet-sym">{p_icon}</span> ' if p_icon else ''
+            el = pos.get('element') or 'neutral'
+            z_icon = _zodiac_svg(pos.get('sign_glyph'), el)
+            retro = ' ℞' if pos.get('retrograde') else ''
+            if pos.get('sign_name') and pos.get('degree'):
+                sign_html = (
+                    f'<span class="sign-text is-{escape(el)}">'
+                    f'<span class="sign-sym">{z_icon}</span> '
+                    f'{escape(pos["sign_name"])} {escape(pos["degree"])}{retro}'
+                    '</span>'
+                )
+            else:
+                sign_html = escape(pos['formatted'])
+            positions_rows.append(
+                '<div class="position-row">'
+                f'<strong>{p_icon_html}{escape(pos["label"])}:</strong> {sign_html}'
+                '</div>'
+            )
+
+        house_axes = item.get('house_axes') or []
+        if house_axes:
+            houses_rows = []
+            for axis in house_axes:
+                tag = f' <span class="axis-tag">({escape(axis["angle_tag"])})</span>' if axis.get('angle_tag') else ''
+                el_a = axis.get('sign_a_element') or 'neutral'
+                el_b = axis.get('sign_b_element') or 'neutral'
+                icon_a = _zodiac_svg(axis.get('sign_a_glyph'), el_a)
+                icon_b = _zodiac_svg(axis.get('sign_b_glyph'), el_b)
+                houses_rows.append(
+                    '<div class="house-axis-row">'
+                    f'<strong>{escape(axis["axis_label"])}{tag}:</strong> '
+                    '<span class="house-axis-signs">'
+                    f'<span class="sign-text is-{escape(el_a)}"><span class="sign-sym">{icon_a}</span> {escape(axis["sign_a"])}</span>'
+                    ' <span class="axis-sep">/</span> '
+                    f'<span class="sign-text is-{escape(el_b)}"><span class="sign-sym">{icon_b}</span> {escape(axis["sign_b"])}</span>'
+                    f' <span class="axis-deg">· {escape(axis["degree"])}</span>'
+                    '</span>'
+                    '</div>'
+                )
+            houses_heading = 'Eixos das casas'
+        else:
+            houses_rows = [
+                f'<div class="house-axis-row"><strong>Casa {idx}:</strong> {escape(cusp)}</div>'
+                for idx, cusp in enumerate(item['houses_formatted'], start=1)
+            ]
+            houses_heading = 'Cúspides das casas'
+
+        asc_badge = _sign_badge_html(item.get('ascendant_info'), item['ascendant_label'])
+        mc_badge = _sign_badge_html(item.get('midheaven_info'), item['midheaven_label'])
+        coords_pt = _format_coords_pt(loc['latitude'], loc['longitude'])
+
         pages.append(
             '<section class="page page-break">'
             '<header>'
             f'<div><h2>Mapa relocado · {escape(loc_title)}</h2>'
-            f'<p class="meta">Mesmo instante UTC do nascimento calculado para {loc["latitude"]:.3f}°, {loc["longitude"]:.3f}°</p></div>'
+            f'<p class="meta">Mesmo instante UTC do nascimento · Coordenadas: {escape(coords_pt)}</p></div>'
             f'<div class="conventions">Astrocartografia de {escape(person_name)}</div>'
             '</header>'
             f'{cur_block}'
             '<div class="relocated-grid">'
-            f'<div class="wheel-box">{item["wheel_svg"]}</div>'
-            '<div>'
+            f'<div class="wheel-col"><div class="wheel-box">{item["wheel_svg"]}</div></div>'
+            '<div class="info-col">'
             '<div class="angles-highlight">'
-            f'<strong>Ascendente relocado:</strong> {escape(item["ascendant_label"])} &nbsp;·&nbsp; '
-            f'<strong>Meio do Céu relocado:</strong> {escape(item["midheaven_label"])}'
+            f'<div class="angle-row"><strong>Ascendente relocado:</strong> {asc_badge}</div>'
+            f'<div class="angle-row"><strong>Meio do Céu relocado:</strong> {mc_badge}</div>'
             '</div>'
-            '<h3>Linhas astrocartográficas mais próximas</h3>'
-            f'<ul class="nearest-list">{nearest}</ul>'
+            '<h3>Linhas mais próximas (até 1000 km)</h3>'
+            f'{nearest_block}'
             '<div class="compact-lists">'
-            f'<div><h3>Posições</h3>{positions}</div>'
-            f'<div><h3>Cúspides das casas</h3>{houses}</div>'
+            f'<div class="compact-col"><h3>Posições</h3><div class="positions-list">{"".join(positions_rows)}</div></div>'
+            f'<div class="compact-col"><h3>{houses_heading}</h3><div class="house-axes-list">{"".join(houses_rows)}</div></div>'
             '</div>'
+            '</div>'
+            '</div>'
+            '</section>'
+        )
+    return ''.join(pages)
+
+
+CITY_CROP_CLUSTER_KM = 1200.0
+CITY_CROP_ASPECT = 760.0 / 440.0
+
+
+def _haversine_km(lat1, lon1, lat2, lon2):
+    """Distância geodésica aproximada em km entre duas coordenadas."""
+    r = 6371.0
+    phi1 = math.radians(float(lat1))
+    phi2 = math.radians(float(lat2))
+    dphi = math.radians(float(lat2) - float(lat1))
+    dlambda = math.radians(float(lon2) - float(lon1))
+    a = (
+        math.sin(dphi / 2.0) ** 2
+        + math.cos(phi1) * math.cos(phi2) * (math.sin(dlambda / 2.0) ** 2)
+    )
+    return 2.0 * r * math.atan2(math.sqrt(a), math.sqrt(max(0.0, 1.0 - a)))
+
+
+def _format_cluster_title(cities):
+    """Formata título legível para um recorte de 1 ou mais cidades agrupadas."""
+    if len(cities) == 1:
+        city = cities[0]
+        name = str(city.get('name') or '').strip()
+        region = str(city.get('region') or '').strip()
+        country = str(city.get('country') or '').strip()
+        parts = [name]
+        if region and region.lower() != name.lower():
+            parts.append(region)
+        elif country and country.lower() != name.lower():
+            parts.append(country)
+        return ', '.join(parts)
+    names = [city['name'] for city in cities]
+    if len(names) == 2:
+        return f'{names[0]} e {names[1]}'
+    return ', '.join(names[:-1]) + f' e {names[-1]}'
+
+
+def _cluster_bbox(cities):
+    """Calcula recorte (lon_min, lon_max, lat_min, lat_max) centrado no grupo de cidades."""
+    lats = [float(city['latitude']) for city in cities]
+    lons = [float(city['longitude']) for city in cities]
+    min_lat, max_lat = min(lats), max(lats)
+    min_lon, max_lon = min(lons), max(lons)
+
+    mid_lat = (min_lat + max_lat) / 2.0
+    mid_lon = (min_lon + max_lon) / 2.0
+
+    pad_lat = max(7.5, (max_lat - min_lat) * 0.45)
+    pad_lon = max(13.0, (max_lon - min_lon) * 0.45)
+
+    lat_span = max(16.0, (max_lat - min_lat) + 2.0 * pad_lat)
+    lon_span = max(28.0, (max_lon - min_lon) + 2.0 * pad_lon)
+
+    if (lon_span / lat_span) < CITY_CROP_ASPECT:
+        lon_span = lat_span * CITY_CROP_ASPECT
+    else:
+        lat_span = lon_span / CITY_CROP_ASPECT
+
+    lon_min = max(-180.0, mid_lon - lon_span / 2.0)
+    lon_max = min(180.0, mid_lon + lon_span / 2.0)
+    lat_min = max(-82.0, mid_lat - lat_span / 2.0)
+    lat_max = min(82.0, mid_lat + lat_span / 2.0)
+    return (
+        round(lon_min, 2),
+        round(lon_max, 2),
+        round(lat_min, 2),
+        round(lat_max, 2),
+    )
+
+
+def build_city_regional_crops(relocated_locations, *, cluster_km=CITY_CROP_CLUSTER_KM):
+    """Agrupa cidades próximas (<= cluster_km) e calcula o recorte regional de cada grupo."""
+    locations = list(relocated_locations or [])
+    if not locations:
+        return []
+
+    visited = [False] * len(locations)
+    crops = []
+    for idx in range(len(locations)):
+        if visited[idx]:
+            continue
+        queue = [idx]
+        visited[idx] = True
+        cluster_indices = []
+        while queue:
+            current = queue.pop(0)
+            cluster_indices.append(current)
+            c_lat = locations[current]['latitude']
+            c_lon = locations[current]['longitude']
+            for other in range(len(locations)):
+                if visited[other]:
+                    continue
+                dist = _haversine_km(
+                    c_lat,
+                    c_lon,
+                    locations[other]['latitude'],
+                    locations[other]['longitude'],
+                )
+                if dist <= cluster_km:
+                    visited[other] = True
+                    queue.append(other)
+        cluster_indices.sort()
+        cluster_cities = [locations[i] for i in cluster_indices]
+        crops.append({
+            'title': _format_cluster_title(cluster_cities),
+            'cities': cluster_cities,
+            'bbox': _cluster_bbox(cluster_cities),
+        })
+    return crops
+
+
+def _city_crop_pages_html(
+    astro_data,
+    relocated_locations,
+    maps_dir,
+    catalog_path,
+    *,
+    radius_km,
+    birth_loc,
+    person_name,
+):
+    """Renderiza páginas de recorte regional com zoom automático nas cidades selecionadas."""
+    crops = build_city_regional_crops(relocated_locations)
+    if not crops:
+        return ''
+    pages = []
+    for idx, crop in enumerate(crops):
+        reference_points = [
+            (city['latitude'], city['longitude'])
+            for city in crop['cities']
+        ]
+        exclude_ids = {city['id'] for city in crop['cities']}
+        nearby_cities, radar_mode = find_radar_cities(
+            astro_data,
+            catalog_path,
+            radius_km=radius_km,
+            country=None,
+            bbox=crop['bbox'],
+            reference_points=reference_points,
+            exclude_ids=exclude_ids,
+            fallback_limit=14,
+        )
+        regional_svg = render_map_svg(
+            astro_data,
+            maps_dir,
+            bbox=crop['bbox'],
+            scale='50m',
+            width=760,
+            height=440,
+            birth_point=birth_loc,
+            relocated_points=relocated_locations,
+            radar_points=nearby_cities[:14],
+            title=f"Recorte regional · {crop['title']}",
+            clip_id=f'pdf-clip-city-crop-{idx}',
+        )
+        city_count_note = (
+            'Zoom automático centrado na cidade selecionada'
+            if len(crop['cities']) == 1
+            else f'Zoom automático agrupando {len(crop["cities"])} cidades selecionadas próximas'
+        )
+        if radar_mode == 'location':
+            radar_heading = 'Cidades próximas ao local selecionado'
+            radar_subnote = (
+                f'<p class="meta" style="margin:0 0 2mm">'
+                f'Sem linha ativa no raio de {radius_km} km — cidades com população &ge; 100.000 mais próximas.'
+                f'</p>'
+            )
+        else:
+            radar_heading = 'Radar de cidades próximas às linhas'
+            radar_subnote = ''
+        pages.append(
+            '<section class="page page-break">'
+            '<header>'
+            '<div>'
+            f'<h2>Recorte regional · {escape(crop["title"])}</h2>'
+            f'<p class="meta">{city_count_note} · Raio do radar: {radius_km} km (população &ge; 100.000)</p>'
+            '</div>'
+            f'<div class="conventions">Astrocartografia de {escape(person_name)}</div>'
+            '</header>'
+            '<div class="two-col">'
+            '<div>'
+            f'<div class="regional-map">{regional_svg}</div>'
+            '</div>'
+            '<div>'
+            f'<h3>{radar_heading}</h3>'
+            f'{radar_subnote}'
+            f'{_radar_table_html(nearby_cities, mode=radar_mode)}'
             '</div>'
             '</div>'
             '</section>'
@@ -257,6 +579,13 @@ def _regional_pages_html(
     pages = []
     for idx, region_key in enumerate(selected_regions):
         region_info = REGIONS[region_key]
+        nearby_cities = find_nearby_cities(
+            astro_data,
+            catalog_path,
+            radius_km=radius_km,
+            country=country,
+            bbox=None if country else region_info['bbox'],
+        )
         regional_svg = render_map_svg(
             astro_data,
             maps_dir,
@@ -266,15 +595,9 @@ def _regional_pages_html(
             height=440,
             birth_point=birth_loc,
             relocated_points=relocated_locations,
+            radar_points=nearby_cities[:14],
             title=f"Recorte regional · {region_info['label']}",
             clip_id=f'pdf-clip-region-{idx}',
-        )
-        nearby_cities = find_nearby_cities(
-            astro_data,
-            catalog_path,
-            radius_km=radius_km,
-            country=country,
-            bbox=None if country else region_info['bbox'],
         )
         pages.append(
             '<section class="page page-break">'
@@ -470,7 +793,21 @@ def render_astrocartography_pdf(
         notes,
         client_share_url=client_share_url,
     )
-    regional_pages = _regional_pages_html(
+    include_city_crops = bool(draft_data.get('include_city_crops', False))
+    city_crop_pages = (
+        _city_crop_pages_html(
+            astro_data,
+            relocated_locations,
+            maps_dir,
+            catalog_path,
+            radius_km=radius_km,
+            birth_loc=birth_loc,
+            person_name=appointment['name'],
+        )
+        if include_city_crops
+        else ''
+    )
+    regional_pages = city_crop_pages + _regional_pages_html(
         astro_data,
         selected_regions,
         maps_dir,

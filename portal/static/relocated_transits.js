@@ -20,6 +20,31 @@
   const ephemerisTrack = boot.ephemeris_track || null;
   const TODAY_ISO =
     (ephemerisTrack && ephemerisTrack.anchor_iso) || new Date().toISOString().slice(0, 10);
+  const MAX_DAYS =
+    ephemerisTrack && Number.isFinite(ephemerisTrack.days_after)
+      ? Number(ephemerisTrack.days_after)
+      : 730;
+  const MIN_TRACK_DAYS =
+    ephemerisTrack && Number.isFinite(ephemerisTrack.days_before)
+      ? -Number(ephemerisTrack.days_before)
+      : -365;
+
+  const ANGLE_FULL_LABELS = {
+    ASC: 'Ascendente (Casa 1)',
+    DSC: 'Descendente (Casa 7)',
+    MC: 'Meio do Céu (Casa 10)',
+    IC: 'Fundo do Céu (Casa 4)',
+  };
+
+  const OUTER_TONE = {
+    jupiter: 'harmonic',
+    saturn: 'tense',
+    uranus: 'tense',
+    neptune: 'portal',
+    pluto: 'portal',
+  };
+
+  const timelineCache = {};
 
   // Paleta exata do anel externo da mandala natal (portal/wheel.py e portal/static/transits.js)
   const ZODIAC_RING = [
@@ -54,7 +79,6 @@
 
   const LIVE_ASPECTS = [
     { key: 'conjunction', angle: 0, glyph: '☌', name: 'Conjunção', nature: 'portal', outerOrb: 3.0, fastOrb: 2.0 },
-    { key: 'sextile', angle: 60, glyph: '⚹', name: 'Sextil', nature: 'harmonic', outerOrb: 2.0, fastOrb: 1.5 },
     { key: 'square', angle: 90, glyph: '□', name: 'Quadratura', nature: 'tense', outerOrb: 3.0, fastOrb: 2.0 },
     { key: 'trine', angle: 120, glyph: '△', name: 'Trígono', nature: 'harmonic', outerOrb: 3.0, fastOrb: 2.0 },
     { key: 'opposition', angle: 180, glyph: '☍', name: 'Oposição', nature: 'tense', outerOrb: 3.0, fastOrb: 2.0 },
@@ -252,6 +276,186 @@
     return state.globalDate;
   }
 
+  function normDeg(deg) {
+    return ((Number(deg) % 360) + 360) % 360;
+  }
+
+  function shortestDiff(a, b) {
+    const d = Math.abs(normDeg(a) - normDeg(b));
+    return d > 180 ? 360 - d : d;
+  }
+
+  function evaluateQuickStatusAtOffset(city, dayOffset) {
+    if (!city || !city.houses_available || !Array.isArray(city.cusps) || city.cusps.length !== 12) {
+      return { status: 'unavailable', pillLabel: 'Indisponível' };
+    }
+    const cusps = city.cusps;
+    const angles = city.angles || {
+      ASC: cusps[0],
+      IC: cusps[3],
+      DSC: cusps[6],
+      MC: cusps[9],
+    };
+    const goalHouse = Number(city.goal_house || 10);
+    const goalAngle = city.goal_angle || 'MC';
+
+    const outerKeys = ['jupiter', 'saturn', 'uranus', 'neptune', 'pluto'];
+    let hasTenseOuterGoal = false;
+    let hasHarmonic = false;
+    let hasCaution = false;
+
+    outerKeys.forEach((pKey) => {
+      const interp = interpolateLongitude(pKey, dayOffset);
+      if (!interp) {
+        return;
+      }
+      const tone = OUTER_TONE[pKey] || 'neutral';
+      const hNum = houseForLongitudeJs(interp.longitude, cusps);
+
+      if (hNum === goalHouse) {
+        if (pKey === 'jupiter') {
+          hasHarmonic = true;
+        }
+        if (pKey === 'saturn' || pKey === 'uranus' || pKey === 'pluto') {
+          hasCaution = true;
+        }
+      }
+
+      ['ASC', 'DSC', 'MC', 'IC'].forEach((aKey) => {
+        if (angles[aKey] === undefined) {
+          return;
+        }
+        const sep = shortestDiff(interp.longitude, angles[aKey]);
+        if (sep <= 2.0) {
+          const hitsGoal = aKey === goalAngle;
+          if (tone === 'tense' && hitsGoal) {
+            hasTenseOuterGoal = true;
+          }
+          if (tone === 'harmonic' || pKey === 'jupiter') {
+            hasHarmonic = true;
+          }
+          if (tone === 'tense' || tone === 'portal') {
+            hasCaution = true;
+          }
+        }
+      });
+    });
+
+    if (hasTenseOuterGoal) {
+      return { status: 'caution', pillLabel: 'Atenção' };
+    }
+    if (hasHarmonic) {
+      return { status: 'harmonic', pillLabel: 'Favorável' };
+    }
+    if (hasCaution) {
+      return { status: 'caution', pillLabel: 'Atenção' };
+    }
+    return { status: 'neutral', pillLabel: 'Neutro' };
+  }
+
+  function getTwoYearTimeline(city) {
+    if (!city) {
+      return [];
+    }
+    const locId = city.location_id;
+    if (timelineCache[locId]) {
+      return timelineCache[locId];
+    }
+    const blocks = [];
+    const baseParts = TODAY_ISO.split('-').map(Number);
+    for (let m = 0; m < 24; m += 1) {
+      const dt = new Date(Date.UTC(baseParts[0], baseParts[1] - 1 + m, baseParts[2]));
+      const iso = dt.toISOString().slice(0, 10);
+      const offset = Math.max(0, Math.min(MAX_DAYS, diffDaysIso(iso, TODAY_ISO)));
+      const quick = evaluateQuickStatusAtOffset(city, offset);
+      blocks.push({
+        monthIndex: m,
+        iso,
+        offset,
+        monthYear: formatMonthYear(iso),
+        status: quick.status,
+        pillLabel: quick.pillLabel,
+      });
+    }
+    timelineCache[locId] = blocks;
+    return blocks;
+  }
+
+  function renderClimateStrip(city, activeIso) {
+    const stripEl = document.getElementById('studio-climate-strip');
+    if (!stripEl || !city) {
+      return;
+    }
+
+    const activeOffsetRaw = diffDaysIso(activeIso, TODAY_ISO);
+    const activeInRange = activeOffsetRaw >= 0 && activeOffsetRaw <= MAX_DAYS;
+
+    const timeline = getTwoYearTimeline(city);
+    let closestIdx = -1;
+    let closestDist = Infinity;
+
+    timeline.forEach((block, idx) => {
+      if (activeInRange) {
+        const dCur = Math.abs(block.offset - activeOffsetRaw);
+        if (dCur < closestDist) {
+          closestDist = dCur;
+          closestIdx = idx;
+        }
+      }
+    });
+
+    stripEl.innerHTML = timeline
+      .map((block, idx) => {
+        const isCur = idx === closestIdx;
+        const label = `${block.monthYear}: ${block.pillLabel}`;
+        return `
+          <button
+            type="button"
+            class="crt-climate-cell is-${escapeHtml(block.status)}${isCur ? ' is-current' : ''}"
+            data-studio-month-iso="${escapeHtml(block.iso)}"
+            title="${escapeHtml(label)}"
+            aria-label="${escapeHtml(label)}"
+          ></button>
+        `;
+      })
+      .join('');
+  }
+
+  function formatFocusAnglePill(city) {
+    if (!city || !city.houses_available) {
+      return '';
+    }
+    const goalAngle = city.goal_angle || 'MC';
+    const angles = city.angles || {};
+    if (angles[goalAngle] === undefined) {
+      return '';
+    }
+    const norm = normDeg(angles[goalAngle]);
+    const signIndex = Math.floor(norm / 30);
+    const sign = ZODIAC_RING[signIndex];
+    const inSign = norm % 30;
+    let totalMin = Math.round(inSign * 60);
+    if (totalMin >= 1800) {
+      totalMin = 1799;
+    }
+    const deg = String(Math.floor(totalMin / 60)).padStart(2, '0');
+    const min = String(totalMin % 60).padStart(2, '0');
+    const fullAngleLabel = ANGLE_FULL_LABELS[goalAngle] || goalAngle;
+    const titleText = `Foco da cidade: ${fullAngleLabel} em ${sign.name} ${deg}°${min}′ (${sign.element})`;
+
+    return `
+      <span
+        class="rt-focus-angle-pill rt-tabular"
+        style="background:${sign.fill};color:${sign.ink};border-color:${sign.ink}40;"
+        title="${escapeHtml(titleText)}"
+      >
+        <strong class="rt-focus-angle-code">${escapeHtml(goalAngle)}</strong>
+        <span class="rt-focus-angle-glyph" aria-hidden="true">${sign.glyph}</span>
+        <span>${deg}°${min}′</span>
+      </span>
+    `;
+  }
+
   function syncActiveDateControlsUI(overrideIso) {
     const city = getSelectedCity();
     const isCustom = Boolean(city && city.use_custom_date);
@@ -259,10 +463,9 @@
 
     const bar = document.getElementById('studio-timing-control-bar');
     const modeHint = document.getElementById('timing-mode-hint');
-    const dateLabelText = document.getElementById('timing-date-label-text');
     const dateInput = document.getElementById('global-date-input');
     const slider = document.getElementById('global-date-slider');
-    const sliderLabel = document.getElementById('global-slider-label');
+    const resetBtn = document.getElementById('reset-all-custom-dates');
 
     if (bar) {
       bar.classList.toggle('is-custom', isCustom);
@@ -273,32 +476,24 @@
     });
     if (modeHint) {
       if (isCustom && city) {
-        modeHint.textContent = `Data personalizada de ${city.city_label} · Global: ${formatDateBR(state.globalDate)}`;
+        modeHint.textContent = `Global: ${formatDateBR(state.globalDate)}`;
       } else {
-        modeHint.textContent = `Aplicando a data global (${formatDateBR(state.globalDate)}) às cidades sem data própria`;
+        modeHint.textContent = `Data global (${formatDateBR(state.globalDate)})`;
       }
     }
-    if (dateLabelText) {
-      dateLabelText.textContent = isCustom ? 'Data personalizada:' : 'Data da análise:';
+    if (resetBtn) {
+      const anyCustom = state.cities.some((c) => c.use_custom_date);
+      resetBtn.hidden = !anyCustom;
     }
     if (dateInput) {
       dateInput.value = activeIso;
-    }
-    if (sliderLabel) {
-      sliderLabel.textContent = formatOffsetReadout(activeIso);
     }
     const diff = diffDaysIso(activeIso, TODAY_ISO);
     if (slider) {
       const clamped = Math.max(Number(slider.min), Math.min(Number(slider.max), diff));
       slider.value = String(clamped);
     }
-    document.querySelectorAll('[data-global-preset]').forEach((chip) => {
-      const chipOffset =
-        chip.dataset.dateOffset !== undefined ? Number(chip.dataset.dateOffset) : null;
-      const isMatch =
-        chipOffset !== null ? chipOffset === diff : chip.dataset.globalPreset === activeIso;
-      chip.classList.toggle('is-active', isMatch);
-    });
+    renderClimateStrip(city, activeIso);
   }
 
   function computeLiveNatalAspects(city) {
@@ -471,11 +666,7 @@
   function renderBiWheelOnly(city) {
     const svgBox = document.getElementById('rt-biwheel-svg-box');
     const inspectBox = document.getElementById('rt-biwheel-inspect-box');
-    const datePill = document.getElementById('rt-biwheel-date-pill');
 
-    if (datePill) {
-      datePill.textContent = city.date_br || formatDateBR(city.iso_date);
-    }
     if (!svgBox || !city.houses_available) {
       return;
     }
@@ -651,7 +842,13 @@
           : '';
         inspectBox.innerHTML = `
           ${bridgeHtml}
-          <h5>${escapeHtml(a.transit_glyph)} ${escapeHtml(a.transit_name)} (${escapeHtml(a.transit_sign)}${rx}) ${escapeHtml(a.aspect_glyph)} ${escapeHtml(a.natal_name)} natal</h5>
+          <h5 class="rt-inspect-heading">
+            <span class="rt-inspect-glyph" title="${escapeHtml(a.transit_name)}">${escapeHtml(a.transit_glyph)}</span>
+            <span class="rt-inspect-sign">(${escapeHtml(a.transit_sign)}${rx})</span>
+            <span class="rt-inspect-aspect" title="${escapeHtml(a.aspect_name)}">${escapeHtml(a.aspect_glyph)}</span>
+            <span class="rt-inspect-glyph" title="${escapeHtml(a.natal_name)} natal">${escapeHtml(a.natal_glyph)}</span>
+            <span class="rt-inspect-natal-tag">natal</span>
+          </h5>
           <p class="rt-tabular">Orbe ${a.orb}° · ${escapeHtml(a.transit_house_short || '')}${a.natal_house_short ? ` → ${escapeHtml(a.natal_house_short)}` : ''}${escapeHtml(angleNote)}</p>
         `;
       } else if (focus.selectedHit) {
@@ -659,7 +856,11 @@
         const rx = h.retrograde ? ' ℞' : '';
         inspectBox.innerHTML = `
           ${bridgeHtml}
-          <h5>${escapeHtml(h.planet_glyph)} ${escapeHtml(h.planet_name)}${rx} ${escapeHtml(h.aspect_glyph)} ${escapeHtml(h.angle_short)} relocado</h5>
+          <h5 class="rt-inspect-heading">
+            <span class="rt-inspect-glyph" title="${escapeHtml(h.planet_name)}">${escapeHtml(h.planet_glyph)}</span>${rx}
+            <span class="rt-inspect-aspect" title="${escapeHtml(h.aspect_label)}">${escapeHtml(h.aspect_glyph)}</span>
+            <span>${escapeHtml(h.angle_short)} relocado</span>
+          </h5>
           <p class="rt-tabular">Orbe ${escapeHtml(h.orb_br)}° · ${escapeHtml(h.window_hint)}</p>
         `;
       } else if (focus.selectedPlanet) {
@@ -668,7 +869,10 @@
         const hTopic = focus.transitHouseNum ? HOUSE_TOPICS_SHORT[focus.transitHouseNum] : '';
         inspectBox.innerHTML = `
           ${bridgeHtml}
-          <h5>${escapeHtml(p.glyph)} ${escapeHtml(p.name)} (${escapeHtml(p.sign_formatted || formatDegreeJs(p.longitude))}${rx})</h5>
+          <h5 class="rt-inspect-heading">
+            <span class="rt-inspect-glyph" title="${escapeHtml(p.name)}">${escapeHtml(p.glyph)}</span>
+            <span class="rt-inspect-sign">(${escapeHtml(p.sign_formatted || formatDegreeJs(p.longitude))}${rx})</span>
+          </h5>
           <p>${hTopic ? `Transitando a área de ${escapeHtml(hTopic.toLowerCase())} neste destino.` : 'Clique em outro planeta na roda para inspecionar sua casa relocada.'}</p>
         `;
       } else {
@@ -871,37 +1075,6 @@
       .join('');
   }
 
-  function renderCityTabs() {
-    const tabsEl = document.getElementById('studio-city-tabs');
-    const resetBtn = document.getElementById('reset-all-custom-dates');
-    if (!tabsEl) {
-      return;
-    }
-
-    const anyCustom = state.cities.some((c) => c.use_custom_date);
-    if (resetBtn) {
-      resetBtn.hidden = !anyCustom;
-    }
-
-    tabsEl.innerHTML = state.cities
-      .map((city) => {
-        const active = city.location_id === state.selectedCityId;
-        return `
-          <button
-            type="button"
-            class="city-tab-btn${active ? ' is-active' : ''}"
-            role="tab"
-            aria-selected="${active ? 'true' : 'false'}"
-            data-select-city="${escapeHtml(city.location_id)}"
-          >
-            <span class="city-tab-dot is-${escapeHtml(city.verdict.status)}" aria-hidden="true"></span>
-            <span>${escapeHtml(city.city_label)}</span>
-          </button>
-        `;
-      })
-      .join('');
-  }
-
   function bindTextareaCornerResize(root) {
     const wraps = root.querySelectorAll('.textarea-wrap');
     wraps.forEach((wrap) => {
@@ -956,9 +1129,22 @@
     const angleHits = city.angle_hits || [];
     const includedCount = angleHits.filter((h) => !excludedSet.has(h.id)).length;
 
-    const natalLinePill =
-      city.natal_lines && city.natal_lines.length > 0
-        ? `<span class="rt-pill rt-pill-${escapeHtml(city.natal_profile_tone)}">Natal: ${escapeHtml(city.natal_lines[0])}</span>`
+    const nearbyLines = Array.isArray(city.natal_lines) ? city.natal_lines : [];
+    const nearbyLinesHtml =
+      nearbyLines.length > 0
+        ? `
+          <div class="city-nearby-lines">
+            <span class="city-nearby-lines-label">Linhas planetárias próximas:</span>
+            <div class="city-meta-pills">
+              ${nearbyLines
+                .map((line, idx) => {
+                  const pillTone = idx === 0 ? city.natal_profile_tone || 'neutral' : 'neutral';
+                  return `<span class="rt-pill rt-pill-${escapeHtml(pillTone)}">${escapeHtml(line)}</span>`;
+                })
+                .join('')}
+            </div>
+          </div>
+        `
         : '';
 
     const verdictIconSvg =
@@ -968,31 +1154,14 @@
 
     let wheelColumnHtml;
     if (city.houses_available) {
-      const anglesList = [
-        { key: 'ASC', label: 'ASC (Casa 1)' },
-        { key: 'DSC', label: 'DSC (Casa 7)' },
-        { key: 'MC', label: 'MC (Casa 10)' },
-        { key: 'IC', label: 'IC (Casa 4)' },
-      ];
-      const anglesStripHtml = anglesList
-        .map((a) => {
-          const isGoal = a.key === city.goal_angle;
-          const formatted = (city.angles_formatted && city.angles_formatted[a.key]) || '—';
-          return `
-            <div class="angle-datum${isGoal ? ' is-goal-angle' : ''}">
-              <strong>${escapeHtml(a.label)}${isGoal ? ' · Foco' : ''}</strong>
-              <span>${escapeHtml(formatted)}</span>
-            </div>
-          `;
-        })
-        .join('');
+      const focusAnglePillHtml = formatFocusAnglePill(city);
 
       wheelColumnHtml = `
         <div class="wheel-column">
           <div class="biwheel-frame">
             <div class="rt-biwheel-head">
               <h4>Bimandala · Ponte das Casas</h4>
-              <span class="rt-pill rt-pill-natal rt-tabular" id="rt-biwheel-date-pill">${escapeHtml(city.date_br)}</span>
+              ${focusAnglePillHtml}
             </div>
             <div class="rt-biwheel-box" id="rt-biwheel-svg-box"></div>
             <div class="biwheel-legend">
@@ -1007,9 +1176,6 @@
               }
             </div>
             <div class="rt-biwheel-inspect" id="rt-biwheel-inspect-box"></div>
-          </div>
-          <div class="relocated-angles-strip">
-            ${anglesStripHtml}
           </div>
         </div>
       `;
@@ -1099,19 +1265,21 @@
     }
 
     const clientLinkBtn = state.clientShareUrl
-      ? `<a class="rt-btn rt-btn-secondary rt-btn-sm" href="${escapeHtml(state.clientShareUrl)}" target="_blank" rel="noopener">Conferir na Visão do Cliente</a>`
+      ? `<a class="rt-btn rt-btn-secondary rt-btn-sm" href="${escapeHtml(state.clientShareUrl)}" target="_blank" rel="noopener">Visão do Cliente</a>`
       : '';
 
     if (headerEl) {
       headerEl.innerHTML = `
         <div class="city-header-band">
           <div class="city-title-group">
-            <h3>${escapeHtml(city.city_label)}${city.country ? ` · ${escapeHtml(city.country)}` : ''}</h3>
-            <div class="city-meta-pills">
-              <span class="rt-pill rt-pill-accent">${escapeHtml(city.goal_label)}</span>
-              <span class="rt-pill rt-pill-neutral">${escapeHtml(city.horizon_label)}</span>
-              ${natalLinePill}
+            <div class="city-title-row">
+              <h3>${escapeHtml(city.city_label)}${city.country ? ` · ${escapeHtml(city.country)}` : ''}</h3>
+              <div class="city-meta-pills">
+                <span class="rt-pill rt-pill-accent">${escapeHtml(city.goal_label)}</span>
+                <span class="rt-pill rt-pill-neutral">${escapeHtml(city.horizon_label)}</span>
+              </div>
             </div>
+            ${nearbyLinesHtml}
           </div>
         </div>
       `;
@@ -1183,7 +1351,7 @@
               <div class="curation-footer-actions">
                 ${clientLinkBtn}
                 <button type="button" class="rt-btn rt-btn-primary rt-btn-sm" id="save-relocated-transits-btn">
-                  Salvar curadoria temporal
+                  Salvar Curadoria
                 </button>
               </div>
             </div>
@@ -1201,7 +1369,6 @@
     syncActiveDateControlsUI();
     renderGlobalSkyStrip();
     renderCompareTable();
-    renderCityTabs();
     renderCityDetail();
   }
 
@@ -1343,32 +1510,66 @@
       const freshBtn = document.getElementById('save-relocated-transits-btn');
       if (freshBtn) {
         freshBtn.disabled = false;
-        freshBtn.textContent = 'Salvar curadoria temporal';
+        freshBtn.textContent = 'Salvar Curadoria';
       }
+    }
+  }
+
+  function applyTargetIsoDate(targetIso) {
+    const city = getSelectedCity();
+    state.highlightedKey = null;
+    state.selectedNatalKey = null;
+    const diff = diffDaysIso(targetIso, TODAY_ISO);
+    if (diff >= MIN_TRACK_DAYS && diff <= MAX_DAYS) {
+      previewScrubDate(diff);
+    } else if (city && city.use_custom_date) {
+      city.custom_date = targetIso;
+      syncActiveDateControlsUI(targetIso);
+    } else {
+      state.globalDate = targetIso;
+      syncActiveDateControlsUI(targetIso);
+    }
+    if (city && city.use_custom_date) {
+      scheduleRefresh(city.location_id, 0);
+    } else {
+      scheduleRefresh(null, 0);
     }
   }
 
   document.addEventListener('click', (event) => {
     const target = event.target;
 
-    const presetBtn = target.closest('[data-global-preset]');
-    if (presetBtn) {
-      const targetIso =
-        presetBtn.dataset.dateOffset !== undefined
-          ? addDaysIso(TODAY_ISO, Number(presetBtn.dataset.dateOffset))
-          : presetBtn.dataset.globalPreset;
-      const city = getSelectedCity();
-      state.highlightedKey = null;
-      state.selectedNatalKey = null;
-      if (city && city.use_custom_date) {
-        city.custom_date = targetIso;
-        syncActiveDateControlsUI(targetIso);
-        scheduleRefresh(city.location_id, 0);
-      } else {
-        state.globalDate = targetIso;
-        syncActiveDateControlsUI(targetIso);
-        scheduleRefresh(null, 0);
+    const monthBtn = target.closest('[data-studio-month-iso]');
+    if (monthBtn) {
+      const targetIso = monthBtn.getAttribute('data-studio-month-iso');
+      if (targetIso) {
+        applyTargetIsoDate(targetIso);
       }
+      return;
+    }
+
+    if (target.closest('#studio-btn-prev-month')) {
+      const city = getSelectedCity();
+      const curIso = getActiveControlDate(city);
+      const nextIso = addDaysIso(curIso, -30);
+      if (nextIso >= '1900-01-01') {
+        applyTargetIsoDate(nextIso);
+      }
+      return;
+    }
+
+    if (target.closest('#studio-btn-next-month')) {
+      const city = getSelectedCity();
+      const curIso = getActiveControlDate(city);
+      const nextIso = addDaysIso(curIso, 30);
+      if (nextIso <= '2100-12-31') {
+        applyTargetIsoDate(nextIso);
+      }
+      return;
+    }
+
+    if (target.closest('#studio-btn-today')) {
+      applyTargetIsoDate(TODAY_ISO);
       return;
     }
 

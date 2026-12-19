@@ -25,6 +25,7 @@ from portal.astrocartography import (
     ALL_BODIES,
     ANGLE_LABELS,
     BODY_LABELS,
+    BODY_SYMBOLS,
     DEFAULT_BODIES,
     DEFAULT_RADIUS_KM,
     DEFAULT_REGION,
@@ -35,6 +36,7 @@ from portal.astrocartography import (
     calculate_astrocartography,
     calculate_relocated_chart,
     find_nearby_cities,
+    find_radar_cities,
     inspect_city_lines,
     inspect_latitude_crossings,
     inspect_point_lines,
@@ -70,7 +72,11 @@ from portal.astrocartography_methodology import (
     serialize_goals_for_client,
 )
 from ephemvis.wheel import PLANET_GLYPHS, font_face_css
-from portal.astrocartography_pdf import export_astrocartography_pdf, render_astrocartography_pdf
+from portal.astrocartography_pdf import (
+    build_city_regional_crops,
+    export_astrocartography_pdf,
+    render_astrocartography_pdf,
+)
 from portal.astrocartography_svg import ANGLE_STYLES, BODY_COLORS, load_map_data
 from portal.glyphs import planet_icon
 from portal.civil_time import pinned_zone, utc_candidates
@@ -1460,6 +1466,11 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
         remove_relocated_id = request.args.get('remove_relocated_id', '').strip()
         if remove_relocated_id:
             relocated_ids = [item for item in relocated_ids if item != remove_relocated_id]
+        include_city_crops = (
+            bool(draft_data['include_city_crops'])
+            if active_draft and 'include_city_crops' in draft_data
+            else True
+        )
         notes = draft_data.get('notes', '') if active_draft else ''
 
         try:
@@ -1473,6 +1484,7 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
 
             relocated_locations = resolve_relocated_locations(root / 'catalog.sqlite', relocated_ids)
             relocated_ids = [loc['id'] for loc in relocated_locations]
+            city_regional_crops = build_city_regional_crops(relocated_locations)
 
             astro_data = calculate_astrocartography(
                 chart,
@@ -1568,10 +1580,13 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             method_descriptions=METHOD_DESCRIPTIONS,
             all_bodies=ALL_BODIES,
             body_labels=BODY_LABELS,
+            body_symbols=BODY_SYMBOLS,
             selected_bodies=selected_bodies,
             region=region,
             selected_regions=selected_regions,
             regions=REGIONS,
+            include_city_crops=include_city_crops,
+            city_regional_crops=city_regional_crops,
             radius_km=radius_km,
             country=country or '',
             inspect_location_id=inspect_location_id or '',
@@ -1870,6 +1885,7 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
         notes = request.form.get('notes', '')
         raw_radius = request.form.get('radius_km', str(DEFAULT_RADIUS_KM)).strip()
         relocated_ids = [item.strip() for item in request.form.getlist('relocated_location_ids') if item.strip()]
+        include_city_crops = request.form.get('include_city_crops') == '1'
         generate_share = request.form.get('generate_share') == '1'
 
         try:
@@ -1893,6 +1909,7 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
                 'method': method,
                 'region': region,
                 'regions': selected_regions,
+                'include_city_crops': include_city_crops,
                 'bodies': bodies,
                 'radius_km': radius_km,
                 'country': country,
@@ -1951,6 +1968,7 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
         method = request.form.get('method', '').strip() or base.get('method', 'in_mundo')
         region = request.form.get('region', '').strip() or base.get('region', DEFAULT_REGION)
         regions = list(base.get('regions') or [])
+        include_city_crops = bool(base.get('include_city_crops', True))
         bodies = list(dict.fromkeys(base.get('bodies') or DEFAULT_BODIES))
         radius_km = int(base.get('radius_km', DEFAULT_RADIUS_KM))
         country = str(base.get('country') or '')
@@ -1975,6 +1993,7 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
                 'method': method,
                 'region': region,
                 'regions': regions,
+                'include_city_crops': include_city_crops,
                 'bodies': bodies,
                 'radius_km': radius_km,
                 'country': country,
@@ -2361,38 +2380,14 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
         country = request.args.get('country', '').strip() or None
         region = request.args.get('region', DEFAULT_REGION).strip() or DEFAULT_REGION
         label = request.args.get('label', '').strip()
+        location_id = request.args.get('location_id', '').strip() or None
 
         try:
             radius_km = int(request.args.get('radius_km', str(DEFAULT_RADIUS_KM)).strip())
             validate_radius_km(radius_km)
 
-            if not selected_bodies or (angles_applied and not raw_angles):
-                cities = []
-                title_scope = label or (REGIONS[region]['label'] if region in REGIONS else 'Mundo')
-                return jsonify({
-                    'title_scope': title_scope,
-                    'radius_km': radius_km,
-                    'total': 0,
-                    'cities': cities,
-                })
-
-            astro_data = calculate_astrocartography(
-                chart,
-                root / 'ephe',
-                method=method,
-                bodies=selected_bodies,
-            )
-            if raw_angles:
-                allowed_angles = set(raw_angles)
-                astro_data = {
-                    **astro_data,
-                    'lines': [
-                        line
-                        for line in astro_data['lines']
-                        if line['angle'] in allowed_angles
-                    ],
-                }
-
+            reference_points = None
+            exclude_ids = None
             if 'lat' in request.args and 'lon' in request.args:
                 lat = float(request.args['lat'])
                 lon = normalize_longitude(float(request.args['lon']))
@@ -2408,6 +2403,8 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
                 )
                 title_scope = f'Arredores de {label}' if label else f'Arredores de {lat:.2f}°, {lon:.2f}°'
                 country_filter = None
+                reference_points = [(lat, lon)]
+                exclude_ids = {location_id} if location_id else None
             elif country:
                 bbox = None
                 title_scope = f'País: {country}'
@@ -2422,16 +2419,40 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
                 title_scope = REGIONS[region]['label']
                 country_filter = None
 
-            nearby = find_nearby_cities(
+            if not selected_bodies or (angles_applied and not raw_angles):
+                astro_data = {'lines': []}
+            else:
+                astro_data = calculate_astrocartography(
+                    chart,
+                    root / 'ephe',
+                    method=method,
+                    bodies=selected_bodies,
+                )
+                if raw_angles:
+                    allowed_angles = set(raw_angles)
+                    astro_data = {
+                        **astro_data,
+                        'lines': [
+                            line
+                            for line in astro_data['lines']
+                            if line['angle'] in allowed_angles
+                        ],
+                    }
+
+            nearby, mode = find_radar_cities(
                 astro_data,
                 root / 'catalog.sqlite',
                 radius_km=radius_km,
                 country=country_filter,
                 bbox=bbox,
+                reference_points=reference_points,
+                exclude_ids=exclude_ids,
+                fallback_limit=80,
             )
             return jsonify({
                 'title_scope': title_scope,
                 'radius_km': radius_km,
+                'mode': mode,
                 'total': len(nearby),
                 'cities': nearby[:80],
             })
@@ -2465,7 +2486,58 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             abort(404)
         return share, draft, chart, appointment
 
-    def _serialize_client_saved_place(row, astro_data):
+    def _saved_place_to_location(row):
+        loc_id = row.get('location_id')
+        region = ''
+        country = ''
+        if loc_id:
+            try:
+                catalog_loc = get_location(root / 'catalog.sqlite', loc_id)
+                region = catalog_loc.get('region') or ''
+                country = catalog_loc.get('country') or ''
+            except KeyError:
+                pass
+        return {
+            'id': f"saved_{row['id']}",
+            'name': row['name'],
+            'region': region,
+            'country': country,
+            'latitude': float(row['latitude']),
+            'longitude': float(row['longitude']),
+        }
+
+    def _evaluate_saved_place_transit(chart, row, astro_data, *, date_iso=None, include_fast=True):
+        if not chart or chart.get('uncertainty'):
+            return None
+        loc = _saved_place_to_location(row)
+        target_iso = date_iso or today_iso()
+        curated_city = {
+            'location_id': loc['id'],
+            'goal': row.get('goal_id') or 'carreira',
+            'horizon': row.get('horizon') or 'moradia',
+            'note': '',
+        }
+        transit_curation = {
+            'include_in_client': True,
+            'excluded_transit_ids': [],
+            'timing_note': '',
+        }
+        evaluated = evaluate_city_relocated_transits(
+            chart,
+            loc,
+            target_iso,
+            root / 'ephe',
+            include_fast=include_fast,
+            curated_city=curated_city,
+            transit_curation=transit_curation,
+            astro_data=astro_data,
+            include_svg=False,
+        )
+        evaluated['is_saved_place'] = True
+        evaluated['saved_place_id'] = row['id']
+        return evaluated
+
+    def _serialize_client_saved_place(row, astro_data, *, chart=None, include_fast=True):
         goal_id = row.get('goal_id') or ''
         goal_info = GOALS_BY_ID.get(goal_id)
         horizon_id = row.get('horizon') or 'moradia'
@@ -2507,8 +2579,26 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
                 'profile': desc['profile'],
                 'profile_label': desc['profile_label'],
             })
+        timing_payload = None
+        if chart and not chart.get('uncertainty'):
+            try:
+                evaluated = _evaluate_saved_place_transit(
+                    chart,
+                    row,
+                    astro_data,
+                    include_fast=include_fast,
+                )
+                if evaluated:
+                    timing_payload = {
+                        'month_year': evaluated['month_year'],
+                        'date_br': evaluated['date_br'],
+                        'verdict': evaluated['verdict'],
+                    }
+            except (ValueError, EphemerisError, FileNotFoundError):
+                timing_payload = None
         return {
             'id': row['id'],
+            'timing_id': f"saved_{row['id']}",
             'name': row['name'],
             'location_id': loc_id,
             'latitude': float(row['latitude']),
@@ -2518,6 +2608,7 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             'horizon': horizon_info['id'],
             'horizon_short_label': horizon_info['short_label'],
             'nearest_lines': nearest_lines,
+            'timing': timing_payload,
             'created_at': row['created_at'],
         }
 
@@ -2568,10 +2659,21 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
                 for city in rt_client['cities']
             }
             has_client_transits = bool(client_transits_by_id)
+        rt_state_norm = normalize_relocated_transits(
+            draft_data.get('relocated_transits'),
+            relocated_ids=[loc['id'] for loc in relocated_locations],
+        )
         saved_places = [
-            _serialize_client_saved_place(row, astro_data)
+            _serialize_client_saved_place(
+                row,
+                astro_data,
+                chart=chart,
+                include_fast=rt_state_norm['include_fast'],
+            )
             for row in store.list_client_saved_places(share['id'])
         ]
+        if any(place.get('timing') for place in saved_places):
+            has_client_transits = True
         birth_loc = chart.get('birth', {}).get('location')
         interactive_map_data = _build_interactive_map_data(
             astro_data,
@@ -2617,10 +2719,15 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
 
     @app.get('/cliente/astrocartografia/<token>/transitos')
     def client_astrocartography_transits(token):
-        _, draft, chart, appointment = _load_client_share(token)
+        share, draft, chart, appointment = _load_client_share(token)
         draft_data = draft['data']
         relocated_ids = list(dict.fromkeys(draft_data.get('relocated_location_ids') or []))
-        if not has_client_visible_transits(draft_data, relocated_ids=relocated_ids):
+        saved_rows = store.list_client_saved_places(share['id'])
+        has_curated_transits = has_client_visible_transits(
+            draft_data,
+            relocated_ids=relocated_ids,
+        )
+        if not has_curated_transits and not saved_rows:
             abort(404)
 
         method = draft_data.get('method', 'in_mundo')
@@ -2639,17 +2746,36 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             method=method,
             bodies=_client_draft_bodies(draft_data),
         )
-        rt_client = evaluate_relocated_transits(
-            chart,
-            relocated_locations,
-            root / 'ephe',
-            curated_by_id=curated_by_id,
-            transit_state=draft_data.get('relocated_transits'),
-            astro_data=astro_data,
-            include_svg=False,
-            only_client_visible=True,
+        visible_cities = []
+        if has_curated_transits and relocated_locations:
+            rt_client = evaluate_relocated_transits(
+                chart,
+                relocated_locations,
+                root / 'ephe',
+                curated_by_id=curated_by_id,
+                transit_state=draft_data.get('relocated_transits'),
+                astro_data=astro_data,
+                include_svg=False,
+                only_client_visible=True,
+            )
+            for city in rt_client['cities']:
+                city['is_saved_place'] = False
+                visible_cities.append(city)
+
+        rt_state_norm = normalize_relocated_transits(
+            draft_data.get('relocated_transits'),
+            relocated_ids=relocated_ids,
         )
-        visible_cities = rt_client['cities']
+        for row in saved_rows:
+            evaluated_saved = _evaluate_saved_place_transit(
+                chart,
+                row,
+                astro_data,
+                include_fast=rt_state_norm['include_fast'],
+            )
+            if evaluated_saved:
+                visible_cities.append(evaluated_saved)
+
         if not visible_cities:
             abort(404)
 
@@ -2702,19 +2828,59 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
 
     @app.get('/api/cliente/astrocartografia/<token>/transitos')
     def api_client_astrocartography_transits(token):
-        _, draft, chart, _ = _load_client_share(token)
+        share, draft, chart, _ = _load_client_share(token)
         draft_data = draft['data']
         relocated_ids = list(dict.fromkeys(draft_data.get('relocated_location_ids') or []))
         location_id = request.args.get('location_id', '').strip()
         raw_date = request.args.get('date', '').strip()
 
-        if not location_id or location_id not in relocated_ids:
+        if not location_id:
             return jsonify({'error': 'Cidade não disponível neste compartilhamento.'}), 404
 
         normalized = normalize_relocated_transits(
             draft_data.get('relocated_transits'),
             relocated_ids=relocated_ids,
         )
+
+        if location_id.startswith('saved_'):
+            raw_saved_id = location_id.split('_', 1)[1]
+            if not raw_saved_id.isdigit():
+                return jsonify({'error': 'Local salvo não encontrado.'}), 404
+            saved_id = int(raw_saved_id)
+            saved_row = next(
+                (r for r in store.list_client_saved_places(share['id']) if r['id'] == saved_id),
+                None,
+            )
+            if not saved_row:
+                return jsonify({'error': 'Local salvo não encontrado.'}), 404
+            try:
+                sim_date = parse_transit_date(raw_date, default_today=False).isoformat()
+            except ValueError as exc:
+                return jsonify({'error': str(exc)}), 400
+            try:
+                method = draft_data.get('method', 'in_mundo')
+                astro_data = calculate_astrocartography(
+                    chart,
+                    root / 'ephe',
+                    method=method,
+                    bodies=_client_draft_bodies(draft_data),
+                )
+                evaluated = _evaluate_saved_place_transit(
+                    chart,
+                    saved_row,
+                    astro_data,
+                    date_iso=sim_date,
+                    include_fast=normalized['include_fast'],
+                )
+                if not evaluated:
+                    return jsonify({'error': 'Trânsitos indisponíveis para este mapa.'}), 400
+                return jsonify(evaluated)
+            except (ValueError, KeyError, EphemerisError, FileNotFoundError) as exc:
+                return jsonify({'error': str(exc)}), 400
+
+        if location_id not in relocated_ids:
+            return jsonify({'error': 'Cidade não disponível neste compartilhamento.'}), 404
+
         city_cfg = normalized['cities'].get(location_id)
         if not city_cfg or not city_cfg.get('include_in_client'):
             return jsonify({'error': 'Trânsitos não habilitados para esta cidade.'}), 404
@@ -2995,8 +3161,17 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             method=method,
             bodies=_client_draft_bodies(draft['data']),
         )
+        rt_state_norm = normalize_relocated_transits(
+            draft['data'].get('relocated_transits'),
+            relocated_ids=list(dict.fromkeys(draft['data'].get('relocated_location_ids') or [])),
+        )
         return jsonify({
-            'place': _serialize_client_saved_place(saved_row, astro_data),
+            'place': _serialize_client_saved_place(
+                saved_row,
+                astro_data,
+                chart=chart,
+                include_fast=rt_state_norm['include_fast'],
+            ),
         }), 201
 
     @app.delete('/api/cliente/astrocartografia/<token>/locais-salvos/<int:place_id>')
@@ -3170,7 +3345,7 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
 
     @app.get('/cliente/transitos/<token>')
     def client_transits(token):
-        _, saved, appointment, draft = _load_transit_share(token)
+        share, saved, appointment, draft = _load_transit_share(token)
         draft_data = draft['data'] or {}
         ref_date = request.args.get('date', '').strip() or None
 

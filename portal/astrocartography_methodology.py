@@ -442,7 +442,7 @@ ASTROLOGER_GUIDE = {
                 'Nas cidades escolhidas, onde caem o Ascendente, as casas e os demais planetas — '
                 'o conjunto do mapa relocado faz sentido para o objetivo do cliente?'
             ),
-            'tool': 'Curadoria e Mapas Relocados (comparação de até 4 cidades)',
+            'tool': 'Mapas Relocados (comparação de até 4 cidades)',
             'when': 'Validação final antes de fechar a recomendação',
         },
     ],
@@ -748,6 +748,33 @@ def build_natal_context(chart):
             'Sol acima do horizonte (Casas 7 a 12): Júpiter tende a expressar seu melhor potencial '
             'de expansão; Saturno tende a agir de forma mais estruturante do que Marte.'
         )
+        sect_lead = (
+            f"{_planet_symbol('sun')} Sol acima do horizonte (Casas 7 a 12)"
+        )
+        sect_planets = [
+            {
+                'key': 'jupiter',
+                'symbol': _planet_symbol('jupiter'),
+                'label': BODY_LABELS['jupiter'],
+                'tag': 'Principal benéfico',
+                'tone': 'positive',
+                'text': (
+                    'Expressa seu melhor potencial de expansão, fluidez e oportunidades '
+                    f"(em destaque mesmo frente a {_planet_symbol('venus')} Vênus)."
+                ),
+            },
+            {
+                'key': 'saturn',
+                'symbol': _planet_symbol('saturn'),
+                'label': BODY_LABELS['saturn'],
+                'tag': 'Mais estruturante',
+                'tone': 'balanced',
+                'text': (
+                    'Tende a agir de forma mais construtiva e estável do que '
+                    f"{_planet_symbol('mars')} Marte, cujas linhas podem ser mais intensas ou reativas."
+                ),
+            },
+        ]
         favored_bodies = ['jupiter', 'saturn']
     elif is_diurnal is False:
         sect = 'nocturnal'
@@ -756,11 +783,40 @@ def build_natal_context(chart):
             'Sol abaixo do horizonte (Casas 1 a 6): Vênus tende a expressar seu melhor potencial '
             'de harmonia e atração; Marte tende a agir de forma mais produtiva do que Saturno.'
         )
+        sect_lead = (
+            f"{_planet_symbol('sun')} Sol abaixo do horizonte (Casas 1 a 6)"
+        )
+        sect_planets = [
+            {
+                'key': 'venus',
+                'symbol': _planet_symbol('venus'),
+                'label': BODY_LABELS['venus'],
+                'tag': 'Principal benéfico',
+                'tone': 'positive',
+                'text': (
+                    'Expressa seu melhor potencial de harmonia, bem-estar e atração '
+                    f"(em destaque mesmo frente a {_planet_symbol('jupiter')} Júpiter)."
+                ),
+            },
+            {
+                'key': 'mars',
+                'symbol': _planet_symbol('mars'),
+                'label': BODY_LABELS['mars'],
+                'tag': 'Mais produtivo',
+                'tone': 'balanced',
+                'text': (
+                    'Tende a agir de forma mais direcionada e realizadora do que '
+                    f"{_planet_symbol('saturn')} Saturno, cujas linhas podem ser mais exigentes ou pesadas."
+                ),
+            },
+        ]
         favored_bodies = ['venus', 'mars']
     else:
         sect = 'unknown'
         sect_label = 'Seita indisponível'
         sect_summary = 'Sem cúspides de casas disponíveis para determinar a seita do mapa natal.'
+        sect_lead = sect_summary
+        sect_planets = []
         favored_bodies = []
 
     aspects_by_body = {body: [] for body in ALL_BODIES}
@@ -844,6 +900,8 @@ def build_natal_context(chart):
         'sect': sect,
         'sect_label': sect_label,
         'sect_summary': sect_summary,
+        'sect_lead': sect_lead,
+        'sect_planets': sect_planets,
         'sun_house': sun_house,
         'favored_bodies': favored_bodies,
         'bodies': bodies_summary,

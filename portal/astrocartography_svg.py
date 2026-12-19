@@ -121,6 +121,34 @@ def _label_anchor(points, bbox):
     return inside[len(inside) // 2]
 
 
+def _boxes_overlap(box_a, box_b):
+    return not (
+        box_a[2] < box_b[0]
+        or box_a[0] > box_b[2]
+        or box_a[3] < box_b[1]
+        or box_a[1] > box_b[3]
+    )
+
+
+def _place_radar_label(x, y, label_text, width, height, placed_boxes):
+    est_w = max(26.0, len(label_text) * 5.2 + 6.0)
+    est_h = 11.5
+    candidates = (
+        (x + 6.5, y + 3.0, (x + 4.0, y - 7.5, x + 6.5 + est_w, y + 5.0)),
+        (x - 6.5 - est_w, y + 3.0, (x - 7.5 - est_w, y - 7.5, x - 4.0, y + 5.0)),
+        (x - est_w / 2.0, y - 7.0, (x - est_w / 2.0 - 2.0, y - 7.0 - est_h, x + est_w / 2.0 + 2.0, y - 4.5)),
+        (x - est_w / 2.0, y + 13.0, (x - est_w / 2.0 - 2.0, y + 3.5, x + est_w / 2.0 + 2.0, y + 3.5 + est_h)),
+    )
+    for tx, ty, box in candidates:
+        if box[0] < 4.0 or box[2] > width - 4.0 or box[1] < 4.0 or box[3] > height - 4.0:
+            continue
+        if any(_boxes_overlap(box, existing) for existing in placed_boxes):
+            continue
+        placed_boxes.append(box)
+        return tx, ty
+    return None
+
+
 def render_map_svg(
     astro_data,
     maps_dir,
@@ -131,6 +159,7 @@ def render_map_svg(
     height=460,
     birth_point=None,
     relocated_points=None,
+    radar_points=None,
     title='Mapa astrocartográfico mundial',
     clip_id='map-clip',
 ):
@@ -225,13 +254,25 @@ def render_map_svg(
             )
 
     marker_elements = []
+    placed_boxes = []
+    priority_ids = set()
+    priority_coords = []
+
     if birth_point:
         blat, blon = birth_point['latitude'], birth_point['longitude']
+        if birth_point.get('id'):
+            priority_ids.add(str(birth_point['id']))
+        priority_coords.append((float(blat), float(blon)))
         if lon_min <= blon <= lon_max and lat_min <= blat <= lat_max:
             bx, by = _project(blat, blon, bbox, width, height)
-            bname = escape(birth_point.get('name', 'Nascimento'))
+            bname_raw = str(birth_point.get('name', 'Nascimento'))
+            bname = escape(bname_raw)
+            est_w = max(28.0, len(bname_raw) * 5.8 + 6.0)
+            placed_boxes.append((bx - 6.0, by - 7.0, bx + 7.0 + est_w, by + 7.0))
             marker_elements.append(
                 f'<g class="birth-marker">'
+                f'<rect x="{bx + 5.0:.1f}" y="{by - 6.8:.1f}" width="{est_w:.1f}" height="12.5" rx="2.5" '
+                f'fill="#f7f5ec" fill-opacity="0.88"/>'
                 f'<circle cx="{bx:.1f}" cy="{by:.1f}" r="4.5" fill="#183e33" stroke="#ffffff" stroke-width="1.5"/>'
                 f'<text x="{bx + 7:.1f}" y="{by + 3:.1f}" font-size="10" font-weight="700" '
                 f'font-family="system-ui, sans-serif" fill="#183e33">{bname}</text>'
@@ -240,16 +281,62 @@ def render_map_svg(
 
     for rel in relocated_points or []:
         rlat, rlon = rel['latitude'], rel['longitude']
+        if rel.get('id'):
+            priority_ids.add(str(rel['id']))
+        priority_coords.append((float(rlat), float(rlon)))
         if lon_min <= rlon <= lon_max and lat_min <= rlat <= lat_max:
             rx, ry = _project(rlat, rlon, bbox, width, height)
-            rname = escape(rel['name'])
+            rname_raw = str(rel['name'])
+            rname = escape(rname_raw)
+            est_w = max(28.0, len(rname_raw) * 5.8 + 6.0)
+            placed_boxes.append((rx - 6.0, ry - 7.0, rx + 7.0 + est_w, ry + 7.0))
             marker_elements.append(
                 f'<g class="relocated-marker">'
+                f'<rect x="{rx + 5.0:.1f}" y="{ry - 6.8:.1f}" width="{est_w:.1f}" height="12.5" rx="2.5" '
+                f'fill="#f7f5ec" fill-opacity="0.88"/>'
                 f'<circle cx="{rx:.1f}" cy="{ry:.1f}" r="4.5" fill="#b77b18" stroke="#ffffff" stroke-width="1.5"/>'
                 f'<text x="{rx + 7:.1f}" y="{ry + 3:.1f}" font-size="10" font-weight="700" '
                 f'font-family="system-ui, sans-serif" fill="#7c4f07">{rname}</text>'
                 f'</g>'
             )
+
+    radar_dot_elements = []
+    radar_label_elements = []
+    seen_radar_ids = set()
+    for city in radar_points or []:
+        cid = str(city.get('id') or '')
+        if cid and (cid in priority_ids or cid in seen_radar_ids):
+            continue
+        clat = float(city['latitude'])
+        clon = float(city['longitude'])
+        if not (lon_min <= clon <= lon_max and lat_min <= clat <= lat_max):
+            continue
+        if any(abs(clat - plat) < 0.02 and abs(clon - plon) < 0.02 for plat, plon in priority_coords):
+            continue
+        if cid:
+            seen_radar_ids.add(cid)
+        cx, cy = _project(clat, clon, bbox, width, height)
+        cname_raw = str(city.get('name') or '')
+        cname = escape(cname_raw)
+        radar_dot_elements.append(
+            f'<g class="radar-marker" data-city-id="{escape(cid)}">'
+            f'<title>{cname}</title>'
+            f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="3.1" fill="#234e6f" stroke="#ffffff" stroke-width="1.1"/>'
+            f'</g>'
+        )
+        label_pos = _place_radar_label(cx, cy, cname_raw, width, height, placed_boxes) if cname_raw else None
+        if label_pos is not None:
+            tx, ty = label_pos
+            label_w = max(22.0, len(cname_raw) * 4.9 + 5.0)
+            radar_label_elements.append(
+                f'<g class="radar-label" data-city-id="{escape(cid)}">'
+                f'<rect x="{tx - 2.0:.1f}" y="{ty - 8.2:.1f}" width="{label_w:.1f}" height="10.8" rx="2" '
+                f'fill="#f7f5ec" fill-opacity="0.88"/>'
+                f'<text x="{tx:.1f}" y="{ty:.1f}" font-size="8.5" font-weight="600" '
+                f'font-family="system-ui, sans-serif" fill="#1d3d57">{cname}</text>'
+                f'</g>'
+            )
+    radar_marker_elements = radar_dot_elements + radar_label_elements
 
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
@@ -262,6 +349,7 @@ def render_map_svg(
         f'{"".join(line_elements)}'
         f'{"".join(zenith_elements)}'
         f'{"".join(label_elements)}'
+        f'{"".join(radar_marker_elements)}'
         f'{"".join(marker_elements)}'
         f'</g>'
         f'</svg>'

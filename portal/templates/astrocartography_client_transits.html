@@ -61,7 +61,11 @@
           <span class="rt-pill rt-pill-{{ city.verdict.status }}">{{ city.verdict.pill_label }}</span>
         </div>
         <span class="crt-dest-card-meta">
-          {{ city.goal_short }} · Consulta: {{ city.month_year }}
+          {% if city.is_saved_place %}
+            Local salvo · {{ city.goal_short }} · {{ city.month_year }}
+          {% else %}
+            {{ city.goal_short }} · Consulta: {{ city.month_year }}
+          {% endif %}
         </span>
       </button>
       {% endfor %}
@@ -69,9 +73,19 @@
 
     <section class="crt-guidance-band" id="crt-guidance-band" aria-label="Orientação do astrólogo">
       <div class="crt-guidance-top">
-        <h2>Orientação do astrólogo para {{ first_city.city_label }}</h2>
+        <h2>
+          {% if first_city.is_saved_place %}
+            Local salvo · {{ first_city.city_label }}
+          {% else %}
+            Orientação do astrólogo para {{ first_city.city_label }}
+          {% endif %}
+        </h2>
         <span class="rt-pill rt-pill-accent rt-tabular">
-          Referência da consulta: {{ first_city.date_br }}
+          {% if first_city.is_saved_place %}
+            Referência: {{ first_city.date_br }}
+          {% else %}
+            Referência da consulta: {{ first_city.date_br }}
+          {% endif %}
         </span>
       </div>
       <p class="crt-guidance-body">
@@ -135,6 +149,10 @@
               <span class="crt-status-dot is-caution" aria-hidden="true"></span>
               Atenção
             </span>
+            <span class="crt-climate-legend-item">
+              <span class="crt-consult-square" aria-hidden="true"></span>
+              Data da consulta
+            </span>
           </span>
         </div>
 
@@ -146,9 +164,6 @@
         ></div>
 
         <div class="crt-ruler-track-wrap">
-          <div class="crt-ruler-consult-marker" id="crt-consult-marker" title="Data da consulta" hidden>
-            <span class="crt-ruler-consult-dot"></span>
-          </div>
           <input
             type="range"
             id="crt-date-slider"

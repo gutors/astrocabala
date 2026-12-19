@@ -605,6 +605,13 @@
           </div>`
         : '';
 
+    const headingText = curated.is_saved_place
+      ? `Local salvo · ${escapeHtml(curated.city_label)}`
+      : `Orientação do astrólogo para ${escapeHtml(curated.city_label)}`;
+    const refLabel = curated.is_saved_place
+      ? `Referência: ${escapeHtml(curated.date_br)}`
+      : `Referência da consulta: ${escapeHtml(curated.date_br)}`;
+
     const timingAudioHtml =
       curated.timing_audio && curated.timing_audio.stream_url
         ? `<div class="client-audio-note" data-client-audio-key="city:${escapeHtml(curated.location_id)}">
@@ -623,8 +630,8 @@
 
     band.innerHTML = `
       <div class="crt-guidance-top">
-        <h2>Orientação do astrólogo para ${escapeHtml(curated.city_label)}</h2>
-        <span class="rt-pill rt-pill-accent rt-tabular">Referência da consulta: ${escapeHtml(curated.date_br)}</span>
+        <h2>${headingText}</h2>
+        <span class="rt-pill rt-pill-accent rt-tabular">${refLabel}</span>
       </div>
       <p class="crt-guidance-body">${escapeHtml(curated.timing_note || curated.verdict.client_summary)}</p>
       ${timingAudioHtml}
@@ -646,7 +653,6 @@
   function renderTimelineAndControls(curated, currentData) {
     const titleEl = document.getElementById('crt-explorer-title');
     const stripEl = document.getElementById('crt-climate-strip');
-    const markerEl = document.getElementById('crt-consult-marker');
     const resetBtn = document.getElementById('crt-btn-reset-consult');
 
     if (titleEl) {
@@ -663,15 +669,6 @@
     }
 
     const consultOffsetRaw = diffDaysIso(curated.iso_date, TODAY_ISO);
-    if (markerEl) {
-      if (consultOffsetRaw >= 0 && consultOffsetRaw <= MAX_DAYS) {
-        markerEl.style.left = `${((consultOffsetRaw / MAX_DAYS) * 100).toFixed(2)}%`;
-        markerEl.hidden = false;
-      } else {
-        markerEl.hidden = true;
-      }
-    }
-
     const timeline = getTwoYearTimeline(curated);
     let closestIdx = 0;
     let closestDist = Infinity;
@@ -699,7 +696,7 @@
           const isCur = idx === closestIdx;
           const isCon = idx === consultIdx;
           const label = isCon
-            ? `${block.monthYear}: ${block.pillLabel} (mês da consulta)`
+            ? `${block.monthYear}: ${block.pillLabel} (data da consulta: ${curated.date_br})`
             : `${block.monthYear}: ${block.pillLabel}`;
           return `
             <button

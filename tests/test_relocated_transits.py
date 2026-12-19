@@ -341,13 +341,14 @@ class RelocatedTransitsS1RoutesTests(unittest.TestCase):
         )
         client = self.app.test_client()
 
-        # S1-1: Gancho na página principal de Astrocartografia
+        # S1-1: Gancho na página principal de Astrocartografia (botão único + resumo claro por cidade)
         main_resp = client.get(f'/mapas/{self.chart_id}/astrocartografia')
         self.assertEqual(main_resp.status_code, 200)
         main_html = main_resp.get_data(as_text=True)
         self.assertIn('Trânsitos nos Relocados', main_html)
-        self.assertIn('Avaliar trânsitos locais', main_html)
-        self.assertIn(f'/mapas/{self.chart_id}/astrocartografia/transitos?cidade={self.city_id}', main_html)
+        self.assertIn('Analisar trânsitos das cidades', main_html)
+        self.assertIn(f'/mapas/{self.chart_id}/astrocartografia/transitos', main_html)
+        self.assertNotIn('Avaliar trânsitos locais', main_html)
 
         # S1-2: Subpágina inicia com global_date=hoje e include_fast=True
         sub_resp = client.get(f'/mapas/{self.chart_id}/astrocartografia/transitos?cidade={self.city_id}')
@@ -904,6 +905,76 @@ class RelocatedTransitsS3ClientTests(unittest.TestCase):
         self.assertEqual(
             client.get(f'/api/cliente/astrocartografia/{token}/transitos?location_id={self.city_a}&date=invalid').status_code,
             400,
+        )
+
+    @unittest.skipUnless(EPHE_DIR.exists() and CATALOG_PATH.exists(), 'Dados locais indisponíveis')
+    def test_s3_saved_places_expose_timing_card_and_transits_simulation(self):
+        draft_id = self.store.save_astrocartography_draft(
+            self.chart_id,
+            {
+                'method': 'in_mundo',
+                'region': 'south_america',
+                'regions': ['south_america'],
+                'bodies': ['sun', 'moon', 'mercury', 'venus', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto'],
+                'radius_km': 150,
+                'country': '',
+                'relocated_location_ids': [self.city_a],
+                'curated_cities': [
+                    {'location_id': self.city_a, 'goal': 'lar', 'horizon': 'moradia', 'note': 'Lar A'},
+                ],
+                'notes': '',
+            },
+        )
+        share = self.store.upsert_astrocartography_share(self.chart_id, draft_id)
+        token = share['token']
+        client = self.app.test_client()
+
+        # Cliente salva um local livre (Lisboa) via API
+        save_resp = client.post(
+            f'/api/cliente/astrocartografia/{token}/locais-salvos',
+            json={
+                'location_id': self.city_b,
+                'goal_id': 'carreira',
+                'horizon': 'moradia',
+            },
+        )
+        self.assertEqual(save_resp.status_code, 201)
+        saved_place = save_resp.get_json()['place']
+        timing_id = saved_place['timing_id']
+        self.assertTrue(timing_id.startswith('saved_'))
+        self.assertIsNotNone(saved_place.get('timing'))
+        self.assertIn('verdict', saved_place['timing'])
+
+        # Página principal do cliente exibe card de Momento do Céu e botão para o local salvo
+        main_resp = client.get(f'/cliente/astrocartografia/{token}')
+        self.assertEqual(main_resp.status_code, 200)
+        main_html = main_resp.get_data(as_text=True)
+        self.assertIn(f'/cliente/astrocartografia/{token}/transitos#{timing_id}', main_html)
+        self.assertIn(f'timing-info-{timing_id}', main_html)
+
+        # Subpágina de trânsitos carrega o local salvo
+        sub_resp = client.get(f'/cliente/astrocartografia/{token}/transitos')
+        self.assertEqual(sub_resp.status_code, 200)
+        sub_html = sub_resp.get_data(as_text=True)
+        self.assertIn(f'data-crt-city-id="{timing_id}"', sub_html)
+        self.assertIn('Local salvo', sub_html)
+
+        # API de simulação aceita o local salvo e calcula outra data
+        sim_resp = client.get(
+            f'/api/cliente/astrocartografia/{token}/transitos?location_id={timing_id}&date=2027-06-15'
+        )
+        self.assertEqual(sim_resp.status_code, 200)
+        sim_json = sim_resp.get_json()
+        self.assertEqual(sim_json['location_id'], timing_id)
+        self.assertEqual(sim_json['iso_date'], '2027-06-15')
+        self.assertTrue(sim_json['is_saved_place'])
+
+        # ID inexistente de local salvo -> 404
+        self.assertEqual(
+            client.get(
+                f'/api/cliente/astrocartografia/{token}/transitos?location_id=saved_99999&date=2027-06-15'
+            ).status_code,
+            404,
         )
 
 

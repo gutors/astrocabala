@@ -20,13 +20,6 @@
     <p class="lead">{{ appointment.birth_label }} · {{ appointment.location_label }}</p>
   </div>
   <div class="studio-head-actions">
-    <a class="button studio-icon-btn" href="/mapas/{{ chart_id }}/astrocartografia/transitos">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <circle cx="12" cy="12" r="9"></circle>
-        <path d="M12 7v5l3 2"></path>
-      </svg>
-      Trânsitos nos Relocados
-    </a>
     <button type="button" class="button secondary studio-icon-btn" id="open-astrologer-guide">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
@@ -34,6 +27,13 @@
       </svg>
       Guia do Astrólogo
     </button>
+    <a class="button studio-icon-btn" href="/mapas/{{ chart_id }}/astrocartografia/transitos">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="9"></circle>
+        <path d="M12 7v5l3 2"></path>
+      </svg>
+      Trânsitos nos Relocados
+    </a>
     {% if client_share_url %}
     <button
       type="button"
@@ -83,11 +83,74 @@
         <span class="profile-pill is-{{ 'fluxo' if natal_context.sect == 'diurnal' else 'transformacao' }}">
           {{ natal_context.sect_label }}
         </span>
+        <button
+          type="button"
+          class="astro-info-btn"
+          id="studio-sect-info-btn"
+          aria-label="Entender a diferença entre Mapa Diurno e Mapa Noturno"
+          aria-expanded="false"
+          aria-controls="studio-sect-info-popover"
+          title="Qual a diferença entre Mapa Diurno e Mapa Noturno?"
+        >i</button>
       </div>
       <span class="astro-radar-toggle-label" aria-hidden="true"></span>
     </summary>
     <div class="studio-natal-body">
+      <div
+        class="astro-info-popover studio-sect-popover"
+        id="studio-sect-info-popover"
+        role="region"
+        aria-label="Diferença entre Mapa Diurno e Mapa Noturno"
+        hidden
+      >
+        <div class="astro-info-popover-head">
+          <strong>Diferença entre Mapa Diurno e Mapa Noturno (Seita)</strong>
+          <button
+            type="button"
+            class="astro-info-popover-close"
+            id="studio-sect-info-close"
+            aria-label="Fechar explicação"
+          >×</button>
+        </div>
+        <ul class="astro-info-popover-list">
+          <li>
+            <strong>Mapa Diurno (<span class="studio-natal-sym is-inline">☉</span> Sol acima do horizonte · Casas 7 a 12):</strong>
+            <span class="studio-natal-sym is-inline">♃</span> <strong>Júpiter</strong> tende a expressar seu melhor potencial de expansão e fluidez;
+            <span class="studio-natal-sym is-inline">♄</span> <strong>Saturno</strong> tende a agir de forma mais estruturante e construtiva do que
+            <span class="studio-natal-sym is-inline">♂</span> <strong>Marte</strong>.
+          </li>
+          <li>
+            <strong>Mapa Noturno (<span class="studio-natal-sym is-inline">☉</span> Sol abaixo do horizonte · Casas 1 a 6):</strong>
+            <span class="studio-natal-sym is-inline">♀</span> <strong>Vênus</strong> tende a expressar seu melhor potencial de harmonia e atração;
+            <span class="studio-natal-sym is-inline">♂</span> <strong>Marte</strong> tende a agir de forma mais produtiva e direcionada do que
+            <span class="studio-natal-sym is-inline">♄</span> <strong>Saturno</strong>.
+          </li>
+          <li>
+            <strong>Na prática da AstroCartoGrafia:</strong>
+            ajuda a calibrar quais linhas benéficas tendem a fluir com mais naturalidade e quais linhas exigentes tendem a ser mais construtivas ou mais intensas para esta pessoa.
+          </li>
+        </ul>
+      </div>
+
+      {% if natal_context.sect_planets %}
+      <div class="studio-sect-box">
+        <p class="studio-sect-lead">{{ natal_context.sect_lead }}</p>
+        <ul class="studio-sect-planets-list">
+          {% for sp in natal_context.sect_planets %}
+          <li class="studio-sect-planet-row is-{{ sp.tone }}">
+            <span class="studio-sect-planet-name">
+              <span class="studio-natal-sym">{{ sp.symbol }}</span>
+              <strong>{{ sp.label }}</strong>
+              <span class="studio-sect-planet-tag">{{ sp.tag }}</span>
+            </span>
+            <span class="studio-sect-planet-desc">{{ sp.text }}</span>
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% else %}
       <p class="studio-sect-note">{{ natal_context.sect_summary }}</p>
+      {% endif %}
 
       <div class="studio-natal-overview">
         <div class="studio-natal-wheel-stage">
@@ -207,7 +270,7 @@
 
 <section class="panel" style="margin-bottom:24px" id="mapa-interativo">
   <div class="studio-map-header">
-    <h2>Mapa astrocartográfico</h2>
+    <h2>Mapa AstroCartoGráfico</h2>
   </div>
 
   <div class="studio-layer1-bar">
@@ -258,31 +321,60 @@
       </div>
       <button
         type="button"
-        class="astro-inspector-info-btn astro-map-legend-btn"
+        class="astro-info-btn astro-map-legend-btn"
         id="astro-map-legend-btn"
-        aria-label="Legenda dos marcadores do mapa"
+        aria-label="Entender os marcadores e linhas do mapa"
         aria-expanded="false"
         aria-controls="astro-map-legend-box"
-        title="Legenda dos marcadores do mapa"
-      >
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="10"/>
-          <line x1="12" y1="16" x2="12" y2="12"/>
-          <line x1="12" y1="8" x2="12.01" y2="8"/>
-        </svg>
-      </button>
+        title="O que significam os marcadores e linhas no mapa?"
+      >i</button>
     </div>
-    <p class="astro-map-legend-box hint" id="astro-map-legend-box" hidden>
-      Os círculos com o símbolo do astro sobre a linha <strong>MC</strong> marcam o <strong>Zênite</strong>.
-      O ponto verde-floresta marca a cidade natal, os pontos dourados marcam as cidades fixadas na curadoria (até {{ max_relocated_cities }}) e os losangos bicolores destacam os <strong>Parans</strong> ativos na faixa de latitude do local inspecionado.
-    </p>
+    <div
+      class="astro-info-popover astro-map-legend-box"
+      id="astro-map-legend-box"
+      role="region"
+      aria-label="Legenda dos marcadores e linhas do mapa"
+      hidden
+    >
+      <div class="astro-info-popover-head">
+        <strong>O que significam os marcadores e linhas no mapa</strong>
+        <button
+          type="button"
+          class="astro-info-popover-close"
+          id="astro-map-legend-close"
+          aria-label="Fechar legenda"
+        >×</button>
+      </div>
+      <ul class="astro-info-popover-list">
+        <li>
+          <strong>Zênite (círculo com o símbolo do astro sobre a linha MC):</strong>
+          ponto exato onde o planeta estava diretamente acima daquele lugar no nascimento — marca o pico máximo de intensidade da linha MC.
+        </li>
+        <li>
+          <strong>Cidade natal (ponto verde-floresta):</strong>
+          referência do local de nascimento no mapa.
+        </li>
+        <li>
+          <strong>Cidades fixadas na curadoria (pontos dourados):</strong>
+          destinos selecionados para entrega ao cliente (até {{ max_relocated_cities }} cidades).
+        </li>
+        <li>
+          <strong>Parans (losangos bicolores):</strong>
+          cruzamentos planetários ativos na mesma faixa de latitude do local inspecionado.
+        </li>
+        <li>
+          <strong>Linhas angulares (ASC, DSC, MC, IC):</strong>
+          Ascendente (identidade e vitalidade), Descendente (relacionamentos e parcerias), Meio do Céu (carreira e visibilidade) e Fundo do Céu (lar, raízes e base emocional).
+        </li>
+      </ul>
+    </div>
 
     <div class="astro-map-stage">
       <div class="astro-map-viewport-wrap">
         <div
           id="astro-leaflet-map"
           role="region"
-          aria-label="Mapa astrocartográfico"
+          aria-label="Mapa AstroCartoGráfico"
         ></div>
         <div class="astro-map-status">
           <span id="astro-map-base-status">Mapa detalhado (OpenStreetMap)</span>
@@ -324,6 +416,264 @@
   </div>
 </section>
 
+<section class="panel" style="margin-bottom:24px" id="mapas-relocados">
+  <details id="astro-relocated-details" class="astro-radar-details" open>
+    <summary class="astro-radar-summary">
+      <div class="studio-natal-summary-head">
+        <h2>Mapas Relocados</h2>
+        <span class="studio-count-pill">{{ relocated_ids | length }}/{{ max_relocated_cities }} cidades</span>
+      </div>
+      <span class="astro-radar-toggle-label" aria-hidden="true"></span>
+    </summary>
+
+    <div style="margin-top:10px">
+      <div class="studio-relocated-head-bar">
+        <p class="hint" style="margin:0">
+          Selecione até <strong>{{ max_relocated_cities }} cidades</strong> para entregar ao cliente (no PDF e na Visão do Cliente).
+        </p>
+        {% if relocated_charts %}
+        <a class="button studio-icon-btn studio-relocated-transits-cta" href="/mapas/{{ chart_id }}/astrocartografia/transitos">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"></circle>
+            <path d="M12 7v5l3 2"></path>
+          </svg>
+          Analisar trânsitos das cidades →
+        </a>
+        {% endif %}
+      </div>
+
+      {% if relocated_ids | length < max_relocated_cities %}
+      <form
+        method="post"
+        action="/mapas/{{ chart_id }}/astrocartografia/cidades"
+        id="relocated-add-form"
+        style="margin-bottom:20px"
+      >
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="action" value="add">
+        <input type="hidden" name="method" value="{{ method }}">
+        <input type="hidden" name="region" value="{{ region }}">
+        <input type="hidden" name="redirect_anchor" value="mapas-relocados">
+        <input type="hidden" name="location_id" id="relocated-selected-id" value="">
+
+        <label for="relocated-search">Adicionar cidade à curadoria e relocação</label>
+        <div class="astro-map-search astro-relocated-search">
+          <input
+            type="search"
+            id="relocated-search"
+            autocomplete="off"
+            placeholder="Digite pelo menos duas letras e clique na cidade para adicionar..."
+            aria-label="Buscar cidade para curadoria e relocação"
+          >
+          <div id="relocated-search-results" class="astro-map-search-results"></div>
+        </div>
+      </form>
+      {% else %}
+      <p class="studio-alert is-warn">Limite de {{ max_relocated_cities }} cidades selecionadas atingido. Remova uma cidade abaixo para trocar.</p>
+      {% endif %}
+
+      {% if relocated_charts %}
+      {% if relocated_charts | length > 1 %}
+      <div class="studio-relocated-mobile-tabs" role="tablist" aria-label="Escolher cidade no celular">
+        {% for item in relocated_charts %}
+        {% set rt_tab = relocated_transits_by_id.get(item.location.id) %}
+        {% set tab_status = rt_tab.verdict.status if rt_tab else 'neutral' %}
+        <button
+          type="button"
+          class="studio-relocated-tab-btn{% if loop.first %} is-active{% endif %}"
+          data-relocated-tab="{{ item.location.id }}"
+          aria-pressed="{{ 'true' if loop.first else 'false' }}"
+        >
+          <span class="studio-relocated-tab-name">{{ item.location.name }}</span>
+          <span
+            class="studio-relocated-tab-dot is-{{ tab_status }}"
+            aria-hidden="true"
+            title="{{ rt_tab.verdict.pill_label if rt_tab else 'Neutro' }}"
+          ></span>
+        </button>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      <div class="studio-relocated-grid">
+        {% for item in relocated_charts %}
+        {% set rt_city = relocated_transits_by_id.get(item.location.id) %}
+        {% set subtitle_parts = [item.location.region, item.location.country] | select | list %}
+        {% set full_relocated_label = ([item.location.name] + subtitle_parts) | join(' · ') %}
+        <article
+          class="studio-relocated-card{% if loop.first %} is-active-mobile{% endif %}"
+          data-relocated-card="{{ item.location.id }}"
+          data-relocated-lat="{{ item.location.latitude }}"
+          data-relocated-lon="{{ item.location.longitude }}"
+          data-relocated-label="{{ full_relocated_label }}"
+        >
+          <div class="studio-relocated-card-head">
+            <div class="studio-relocated-card-title">
+              <h3>{{ item.location.name }}</h3>
+              {% if subtitle_parts %}
+              <div class="studio-relocated-card-sub">{{ subtitle_parts | join(' · ') }}</div>
+              {% endif %}
+            </div>
+            <form method="post" action="/mapas/{{ chart_id }}/astrocartografia/cidades" style="margin:0">
+              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <input type="hidden" name="action" value="remove">
+              <input type="hidden" name="location_id" value="{{ item.location.id }}">
+              <input type="hidden" name="redirect_anchor" value="mapas-relocados">
+              <button type="submit" class="studio-relocated-remove-btn">Remover</button>
+            </form>
+          </div>
+
+          <div class="studio-relocated-card-body">
+            {% if item.nearest_lines %}
+            <div class="studio-relocated-lines-stack">
+              {% for line in item.nearest_lines[:4] %}
+              {% set short_intensity = line.intensity.split('(')[0] | replace('Influência ', '') | trim | capitalize if line.intensity else '' %}
+              <div class="studio-relocated-line-row{% if line.distance_km <= 250 %} is-strong{% endif %}">
+                <strong>{{ line.line_label }}</strong>
+                <span class="studio-relocated-line-meta">
+                  {{ '%.0f'|format(line.distance_km) }} km{% if short_intensity %} · {{ short_intensity }}{% endif %}
+                </span>
+              </div>
+              {% endfor %}
+            </div>
+            {% else %}
+            <p class="studio-relocated-lines-empty">Nenhuma linha ativa até 1000 km neste local.</p>
+            {% endif %}
+          </div>
+
+          <div class="studio-relocated-card-footer">
+            {% if rt_city %}
+            {% set st = rt_city.verdict.status %}
+            {% if st == 'harmonic' %}
+              {% set transit_phrase = 'Trânsito favorável' %}
+            {% elif st == 'caution' %}
+              {% set transit_phrase = 'Trânsito de atenção' %}
+            {% elif st == 'unavailable' %}
+              {% set transit_phrase = 'Latitude polar' %}
+            {% else %}
+              {% set transit_phrase = 'Trânsito neutro' %}
+            {% endif %}
+            <div class="studio-relocated-transit-meta">
+              <span class="studio-transit-badge is-{{ st }}">
+                <span class="studio-transit-dot" aria-hidden="true"></span>
+                {{ transit_phrase }} · {{ rt_city.date_br }}
+              </span>
+              {% if rt_city.use_custom_date %}
+              <span class="studio-transit-date-note">(data própria)</span>
+              {% endif %}
+              {% if not rt_city.include_in_client %}
+              <span class="studio-transit-hidden-tag">Oculto ao cliente</span>
+              {% endif %}
+            </div>
+            {% endif %}
+
+            <details class="astro-radar-details studio-relocated-details studio-relocated-card-details">
+              <summary class="astro-radar-summary studio-relocated-summary">
+                <span class="studio-relocated-summary-label">Mapa relocado</span>
+                <span class="astro-radar-toggle-label" aria-hidden="true"></span>
+              </summary>
+
+              <div class="astro-relocated-layout">
+                <div class="astro-relocated-wheel">
+                  {{ item.wheel_svg | safe }}
+                </div>
+                <div class="astro-relocated-info">
+                  <div class="studio-relocated-angles-box">
+                    <div class="studio-angle-detail-row">
+                      <strong>Ascendente relocado:</strong>
+                      {% if item.ascendant_info %}
+                      <span class="studio-sign-badge is-{{ item.ascendant_info.element }}">
+                        <span class="studio-sign-sym" aria-hidden="true">{{ item.ascendant_info.sign_glyph }}</span>
+                        <span>{{ item.ascendant_info.sign_name }}</span>
+                        <span class="studio-sign-deg">{{ item.ascendant_info.degree }}</span>
+                      </span>
+                      {% else %}
+                      <span>{{ item.ascendant_label }}</span>
+                      {% endif %}
+                    </div>
+                    <div class="studio-angle-detail-row">
+                      <strong>Meio do Céu relocado:</strong>
+                      {% if item.midheaven_info %}
+                      <span class="studio-sign-badge is-{{ item.midheaven_info.element }}">
+                        <span class="studio-sign-sym" aria-hidden="true">{{ item.midheaven_info.sign_glyph }}</span>
+                        <span>{{ item.midheaven_info.sign_name }}</span>
+                        <span class="studio-sign-deg">{{ item.midheaven_info.degree }}</span>
+                      </span>
+                      {% else %}
+                      <span>{{ item.midheaven_label }}</span>
+                      {% endif %}
+                    </div>
+                  </div>
+                  <h4>Linhas mais próximas (até 1000 km)</h4>
+                  {% if item.nearest_lines %}
+                  <ul class="studio-relocated-lines-list">
+                    {% for line in item.nearest_lines %}
+                    <li>
+                      <strong>{{ line.line_label }}</strong> — {{ '%.1f'|format(line.distance_km) }} km
+                      {% if line.intensity %}
+                      <span class="muted">· {{ line.intensity }}</span>
+                      {% endif %}
+                    </li>
+                    {% endfor %}
+                  </ul>
+                  {% else %}
+                  <p class="hint" style="margin:0 0 8px">Nenhuma linha ativa dentro de 1000 km.</p>
+                  {% endif %}
+                  <h4>Posições e eixos das casas</h4>
+                  <div class="astro-relocated-lists">
+                    <div class="studio-positions-list">
+                      {% for pos in item.positions %}
+                      <div class="studio-position-row">
+                        <strong>
+                          {% if pos.symbol %}<span class="studio-natal-sym is-inline">{{ pos.symbol }}</span> {% endif %}{{ pos.label }}:
+                        </strong>
+                        <span class="studio-sign-text is-{{ pos.element }}">
+                          <span class="studio-sign-sym" aria-hidden="true">{{ pos.sign_glyph }}</span>
+                          {{ pos.sign_name }} {{ pos.degree }}{% if pos.retrograde %} ℞{% endif %}
+                        </span>
+                      </div>
+                      {% endfor %}
+                    </div>
+                    <div class="studio-house-axes-list">
+                      {% if item.house_axes %}
+                      {% for axis in item.house_axes %}
+                      <div class="studio-house-axis-row">
+                        <strong>{{ axis.axis_label }}{% if axis.angle_tag %} <span class="muted">({{ axis.angle_tag }})</span>{% endif %}:</strong>
+                        <span class="studio-house-axis-signs">
+                          <span class="studio-sign-text is-{{ axis.sign_a_element }}">
+                            <span class="studio-sign-sym" aria-hidden="true">{{ axis.sign_a_glyph }}</span>
+                            {{ axis.sign_a }}
+                          </span>
+                          <span class="muted">/</span>
+                          <span class="studio-sign-text is-{{ axis.sign_b_element }}">
+                            <span class="studio-sign-sym" aria-hidden="true">{{ axis.sign_b_glyph }}</span>
+                            {{ axis.sign_b }}
+                          </span>
+                          <span class="muted">· {{ axis.degree }}</span>
+                        </span>
+                      </div>
+                      {% endfor %}
+                      {% else %}
+                      {% for cusp in item.houses_formatted %}
+                      <div><strong>Casa {{ loop.index }}:</strong> {{ cusp }}</div>
+                      {% endfor %}
+                      {% endif %}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </details>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="hint">Nenhuma cidade adicionada à curadoria ainda. Clique em uma cidade no mapa ou use a busca acima.</p>
+      {% endif %}
+    </div>
+  </details>
+</section>
+
 <section class="panel astro-radar-panel" style="margin-bottom:24px" id="radar-cidades" aria-live="polite">
   <details id="astro-radar-details" class="astro-radar-details">
     <summary class="astro-radar-summary">
@@ -336,8 +686,9 @@
         {% if country %}{{ country }}{% else %}{{ regions[region].label }}{% endif %}
       </p>
       <p class="hint" style="margin-top:4px;margin-bottom:0">
-        Clique em qualquer lugar do mapa para atualizar o radar de cidades próximas às linhas ativas.
+        Clique em qualquer lugar do mapa ou selecione uma cidade nos Mapas Relocados para atualizar o radar.
       </p>
+      <p id="astro-radar-mode-note" class="astro-radar-mode-note" hidden></p>
 
       <details class="studio-curation-box astro-radar-details studio-radar-filters-details" id="radar-filters-details">
         <summary class="astro-radar-summary studio-curation-summary">
@@ -396,8 +747,8 @@
             <tr>
               <th>Cidade</th>
               <th>Região / País</th>
-              <th>Linha mais próxima</th>
-              <th class="is-num">Distância</th>
+              <th id="astro-radar-col-line">Linha mais próxima</th>
+              <th id="astro-radar-col-distance" class="is-num">Distância</th>
             </tr>
           </thead>
           <tbody id="astro-radar-body">
@@ -437,169 +788,6 @@
       >
         Nenhuma cidade com população &ge; 100.000 encontrada dentro de {{ radius_km }} km para os astros e filtros atuais.
       </p>
-    </div>
-  </details>
-</section>
-
-<section class="panel" style="margin-bottom:24px" id="mapas-relocados">
-  <details id="astro-relocated-details" class="astro-radar-details" open>
-    <summary class="astro-radar-summary">
-      <div class="studio-natal-summary-head">
-        <h2>Curadoria e Mapas Relocados</h2>
-        <span class="studio-count-pill">{{ relocated_ids | length }}/{{ max_relocated_cities }} cidades</span>
-      </div>
-      <span class="astro-radar-toggle-label" aria-hidden="true"></span>
-    </summary>
-
-    <div style="margin-top:10px">
-      <div class="studio-relocated-head-bar">
-        <p class="hint" style="margin:0">
-          Selecione até <strong>{{ max_relocated_cities }} cidades</strong> para entregar ao cliente (no PDF e na Visão do Cliente).
-        </p>
-        {% if relocated_charts %}
-        <a class="rt-btn rt-btn-secondary rt-btn-sm" href="/mapas/{{ chart_id }}/astrocartografia/transitos">
-          Comparar todas em Trânsitos →
-        </a>
-        {% endif %}
-      </div>
-
-      {% if relocated_ids | length < max_relocated_cities %}
-      <form
-        method="post"
-        action="/mapas/{{ chart_id }}/astrocartografia/cidades"
-        id="relocated-add-form"
-        style="margin-bottom:20px"
-      >
-        <input type="hidden" name="csrf" value="{{ csrf }}">
-        <input type="hidden" name="action" value="add">
-        <input type="hidden" name="method" value="{{ method }}">
-        <input type="hidden" name="region" value="{{ region }}">
-        <input type="hidden" name="redirect_anchor" value="mapas-relocados">
-        <input type="hidden" name="location_id" id="relocated-selected-id" value="">
-
-        <label for="relocated-search">Adicionar cidade à curadoria e relocação</label>
-        <div class="astro-map-search astro-relocated-search">
-          <input
-            type="search"
-            id="relocated-search"
-            autocomplete="off"
-            placeholder="Digite pelo menos duas letras e clique na cidade para adicionar..."
-            aria-label="Buscar cidade para curadoria e relocação"
-          >
-          <div id="relocated-search-results" class="astro-map-search-results"></div>
-        </div>
-      </form>
-      {% else %}
-      <p class="studio-alert is-warn">Limite de {{ max_relocated_cities }} cidades selecionadas atingido. Remova uma cidade abaixo para trocar.</p>
-      {% endif %}
-
-      {% for item in relocated_charts %}
-      <article class="studio-relocated-entry">
-        <div class="studio-relocated-entry-head">
-          <h3>
-            {{ item.location.name }}{% if item.location.region %}, {{ item.location.region }}{% endif %}{% if item.location.country %} · {{ item.location.country }}{% endif %}
-          </h3>
-          <form method="post" action="/mapas/{{ chart_id }}/astrocartografia/cidades" style="margin:0">
-            <input type="hidden" name="csrf" value="{{ csrf }}">
-            <input type="hidden" name="action" value="remove">
-            <input type="hidden" name="location_id" value="{{ item.location.id }}">
-            <input type="hidden" name="redirect_anchor" value="mapas-relocados">
-            <button type="submit" class="secondary studio-remove-city-btn">Remover cidade</button>
-          </form>
-        </div>
-
-        {% set rt_city = relocated_transits_by_id.get(item.location.id) %}
-        {% if rt_city %}
-        <div class="parent-city-timing-hook">
-          <div class="parent-city-timing-meta">
-            <span class="rt-pill rt-pill-{{ rt_city.verdict.status }}">{{ rt_city.verdict.pill_label }}</span>
-            <span>{{ rt_city.date_br }}{% if rt_city.use_custom_date %} (própria){% else %} (global){% endif %}</span>
-            {% if rt_city.houses_available %}
-              {% if rt_city.angle_hits %}
-                {% set top_hit = rt_city.angle_hits[0] %}
-                <span class="rt-pill rt-pill-{{ top_hit.nature }}">
-                  {{ top_hit.planet_glyph }} {{ top_hit.aspect_glyph }} {{ top_hit.angle_short }} ({{ top_hit.orb_br }}°)
-                </span>
-              {% else %}
-                <span class="rt-pill rt-pill-neutral">Sem conjunção nos ângulos</span>
-              {% endif %}
-            {% else %}
-              <span class="rt-pill rt-pill-unavailable">Latitude polar</span>
-            {% endif %}
-            {% if not rt_city.include_in_client %}
-            <span class="rt-pill rt-pill-neutral">Oculto ao cliente</span>
-            {% endif %}
-          </div>
-          <a
-            class="rt-btn rt-btn-secondary rt-btn-sm"
-            href="/mapas/{{ chart_id }}/astrocartografia/transitos?cidade={{ item.location.id }}"
-          >
-            Avaliar trânsitos locais →
-          </a>
-        </div>
-        {% endif %}
-
-        <details class="astro-radar-details studio-relocated-details">
-          <summary class="astro-radar-summary studio-relocated-summary">
-            <span class="studio-relocated-summary-text">
-              Ver detalhes do mapa relocado · ASC {{ item.ascendant_label }} · MC {{ item.midheaven_label }}
-            </span>
-            <span class="astro-radar-toggle-label" aria-hidden="true"></span>
-          </summary>
-
-          <div class="astro-relocated-layout">
-            <div class="astro-relocated-wheel">
-              {{ item.wheel_svg | safe }}
-            </div>
-            <div class="astro-relocated-info">
-              <p style="margin-top:0">
-                <strong>Ascendente relocado:</strong> {{ item.ascendant_label }}<br>
-                <strong>Meio do Céu relocado:</strong> {{ item.midheaven_label }}
-              </p>
-              <h4>Linhas mais próximas (até 1000 km)</h4>
-              {% if item.nearest_lines %}
-              <ul class="studio-relocated-lines-list">
-                {% for line in item.nearest_lines %}
-                <li>
-                  <strong>{{ line.line_label }}</strong> — {{ '%.1f'|format(line.distance_km) }} km
-                  {% if line.intensity %}
-                  <span class="muted">· {{ line.intensity }}</span>
-                  {% endif %}
-                </li>
-                {% endfor %}
-              </ul>
-              {% else %}
-              <p class="hint" style="margin:0 0 8px">Nenhuma linha ativa dentro de 1000 km.</p>
-              {% endif %}
-              <h4>Posições e eixos das casas</h4>
-              <div class="astro-relocated-lists">
-                <div>
-                  {% for pos in item.positions %}
-                  <div><strong>{{ pos.label }}:</strong> {{ pos.formatted }}</div>
-                  {% endfor %}
-                </div>
-                <div class="studio-house-axes-list">
-                  {% if item.house_axes %}
-                  {% for axis in item.house_axes %}
-                  <div class="studio-house-axis-row">
-                    <strong>{{ axis.axis_label }}{% if axis.angle_tag %} <span class="muted">({{ axis.angle_tag }})</span>{% endif %}:</strong>
-                    <span>{{ axis.sign_a }} / {{ axis.sign_b }} · {{ axis.degree }}</span>
-                  </div>
-                  {% endfor %}
-                  {% else %}
-                  {% for cusp in item.houses_formatted %}
-                  <div><strong>Casa {{ loop.index }}:</strong> {{ cusp }}</div>
-                  {% endfor %}
-                  {% endif %}
-                </div>
-              </div>
-            </div>
-          </div>
-        </details>
-      </article>
-      {% else %}
-      <p class="hint">Nenhuma cidade adicionada à curadoria ainda. Clique em uma cidade no mapa ou use a busca acima.</p>
-      {% endfor %}
     </div>
   </details>
 </section>
@@ -692,7 +880,7 @@
           <details class="studio-curation-box astro-radar-details studio-bodies-details" id="pdf-bodies-details">
             <summary class="astro-radar-summary studio-curation-summary">
               <div class="studio-bodies-head">
-                <h3 style="margin:0">Astros no mapa</h3>
+                <h3 style="margin:0">Astros no Mapa AstroCartoGráfico</h3>
                 <span class="hint studio-bodies-summary" id="pdf-bodies-summary">
                   {% if selected_planets | length == planet_keys | length and not selected_nodes %}
                   Padrão: 10 planetas (clique para alterar ou incluir nodos)
@@ -712,7 +900,7 @@
             <div class="studio-bodies-body">
               <div class="studio-bodies-toolbar">
                 <p class="hint" style="margin:0">
-                  Os 10 planetas vêm marcados por padrão. Ajuste aqui se quiser ocultar planetas ou incluir os nodos.
+                  Define quais linhas aparecem no <strong>Mapa AstroCartoGráfico</strong> (nesta tela, na Visão do Cliente, no Radar e no PDF). Não altera o Mapa Natal nem os Mapas Relocados.
                 </p>
                 <button type="button" class="astro-radar-focus" id="pdf-bodies-reset-default">
                   Restaurar padrão
@@ -729,7 +917,7 @@
                       data-body-label="{{ body_labels[body_key] }}"
                       name="bodies" value="{{ body_key }}" {% if body_key in selected_bodies %}checked{% endif %}
                     >
-                    {{ body_labels[body_key] }}
+                    {% if body_symbols.get(body_key) %}<span class="studio-natal-sym is-inline">{{ body_symbols[body_key] }}</span> {% endif %}{{ body_labels[body_key] }}
                   </label>
                   {% endfor %}
                 </div>
@@ -745,7 +933,7 @@
                       data-body-label="{{ body_labels[body_key] }}"
                       name="bodies" value="{{ body_key }}" {% if body_key in selected_bodies %}checked{% endif %}
                     >
-                    {{ body_labels[body_key] }}
+                    {% if body_symbols.get(body_key) %}<span class="studio-natal-sym is-inline">{{ body_symbols[body_key] }}</span> {% endif %}{{ body_labels[body_key] }}
                   </label>
                   {% endfor %}
                 </div>
@@ -753,34 +941,82 @@
             </div>
           </details>
         </div>
-        <div>
-          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap">
-            <h3 style="margin:0 0 4px">Recortes regionais no PDF (opcional)</h3>
-            <div style="display:flex;gap:10px">
-              <button type="button" class="astro-radar-focus" id="pdf-regions-select-all">
-                Todos
-              </button>
-              <button type="button" class="astro-radar-focus" id="pdf-regions-clear-all">
-                Nenhum
-              </button>
-            </div>
-          </div>
-          <p class="hint" style="margin-top:0;margin-bottom:8px">
-            Escolha de 0 até 4 recortes. Se nenhum for marcado, o PDF traz Mapa Mundial + Mini-Guia + Curadoria + Cidades Relocadas.
-          </p>
-          <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px" id="pdf-regions-group">
-            {% for region_key, region_info in regions.items() %}
-            <label style="font-weight:500">
+        <div class="studio-pdf-regions-col">
+          <div class="studio-city-crops-card">
+            <label class="studio-city-crops-toggle">
               <input
                 type="checkbox"
-                name="regions"
-                value="{{ region_key }}"
-                {% if region_key in selected_regions %}checked{% endif %}
+                name="include_city_crops"
+                value="1"
+                id="pdf-include-city-crops"
+                {% if include_city_crops %}checked{% endif %}
               >
-              {{ region_info.label }}
+              <span>
+                <strong>Recortes aproximados das cidades selecionadas no PDF</strong>
+                <span class="hint studio-city-crops-desc">
+                  Gera zoom regional centrado nas cidades da curadoria (agrupando cidades próximas na mesma página para não repetir mapas).
+                </span>
+              </span>
             </label>
-            {% endfor %}
+            {% if city_regional_crops %}
+            <p class="studio-city-crops-preview">
+              <strong>{{ city_regional_crops | length }} {% if city_regional_crops | length == 1 %}recorte automático{% else %}recortes automáticos{% endif %}:</strong>
+              {% for crop in city_regional_crops %}{{ crop.title }}{% if not loop.last %} · {% endif %}{% endfor %}
+            </p>
+            {% else %}
+            <p class="hint studio-city-crops-preview">
+              Adicione cidades na curadoria acima para gerar recortes aproximados automaticamente.
+            </p>
+            {% endif %}
           </div>
+
+          <details
+            class="studio-curation-box astro-radar-details studio-bodies-details studio-manual-regions-details"
+            id="pdf-manual-regions-details"
+            {% if selected_regions %}open{% endif %}
+          >
+            <summary class="astro-radar-summary studio-curation-summary">
+              <div class="studio-bodies-head">
+                <h3 style="margin:0">Recortes continentais manuais (opcional)</h3>
+                <span class="hint studio-bodies-summary" id="pdf-regions-summary">
+                  {% if selected_regions %}
+                  {{ selected_regions | length }} {% if selected_regions | length == 1 %}continente marcado{% else %}continentes marcados{% endif %}
+                  {% else %}
+                  Nenhum continente marcado (usando apenas o zoom das cidades)
+                  {% endif %}
+                </span>
+              </div>
+              <span class="astro-radar-toggle-label" aria-hidden="true"></span>
+            </summary>
+            <div class="studio-bodies-body">
+              <div class="studio-bodies-toolbar">
+                <p class="hint" style="margin:0">
+                  Marque apenas se quiser acrescentar também recortes de continentes inteiros ao PDF.
+                </p>
+                <div style="display:flex;gap:10px;flex-shrink:0">
+                  <button type="button" class="astro-radar-focus" id="pdf-regions-select-all">
+                    Todos
+                  </button>
+                  <button type="button" class="astro-radar-focus" id="pdf-regions-clear-all">
+                    Nenhum
+                  </button>
+                </div>
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px" id="pdf-regions-group">
+                {% for region_key, region_info in regions.items() %}
+                <label style="font-weight:500">
+                  <input
+                    type="checkbox"
+                    name="regions"
+                    value="{{ region_key }}"
+                    {% if region_key in selected_regions %}checked{% endif %}
+                  >
+                  {{ region_info.label }}
+                </label>
+                {% endfor %}
+              </div>
+            </div>
+          </details>
         </div>
       </div>
     </div>

@@ -47,13 +47,42 @@
   th { text-align: left; border-bottom: 1.5px solid #9ab0a6; padding: 1.4mm 1.5mm; color: #183e33; }
   td { border-bottom: 1px solid #e1e9e5; padding: 1.2mm 1.5mm; }
   td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
-  .relocated-grid { display: grid; grid-template-columns: 94mm 1fr; gap: 5.5mm; align-items: start; }
-  .wheel-box { width: 92mm; height: 92mm; }
+  .relocated-grid { display: table; width: 100%; table-layout: fixed; }
+  .relocated-grid > .wheel-col { display: table-cell; width: 92mm; vertical-align: top; padding-right: 5mm; }
+  .relocated-grid > .info-col { display: table-cell; vertical-align: top; }
+  .wheel-box { width: 87mm; height: 87mm; }
   .wheel-box svg { display: block; width: 100%; height: 100%; }
-  .angles-highlight { background: #f5f8f6; padding: 2.2mm 3mm; border: 1px solid #d2ded8; border-radius: 1.5mm; margin-bottom: 2.5mm; font-size: 9pt; }
-  .compact-lists { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; font-size: 8pt; }
-  .nearest-list { list-style: none; padding: 0; margin-bottom: 2.5mm; font-size: 8.2pt; }
-  .nearest-list li { padding: 0.55mm 0; border-bottom: 1px solid #e7eeea; }
+  .angles-highlight { background: #f5f8f6; padding: 2mm 3mm; border: 1px solid #d2ded8; border-radius: 1.8mm; margin-bottom: 2.2mm; font-size: 8.4pt; line-height: 1.45; }
+  .angle-row { display: inline-block; margin-right: 5mm; white-space: nowrap; }
+  .sign-badge { display: inline-block; padding: 0.45mm 2.2mm; border-radius: 3mm; border: 0.7pt solid #c7d5cf; font-size: 8pt; font-weight: 700; white-space: nowrap; vertical-align: middle; }
+  .sign-badge.is-fire { color: #ae352d; background: #fdf2f0; border-color: #f2b0a8; }
+  .sign-badge.is-earth { color: #1b6644; background: #eef8f2; border-color: #c2e3cc; }
+  .sign-badge.is-air { color: #725204; background: #fdf8e6; border-color: #e8cf7a; }
+  .sign-badge.is-water { color: #205c96; background: #eef5fc; border-color: #c2ddf4; }
+  .sign-badge.is-neutral { color: #465e58; background: #f5f8f6; border-color: #c7d5cf; }
+  .sign-deg { font-weight: 600; margin-left: 0.8mm; }
+  .sign-sym, .planet-sym { display: inline; }
+  .sign-sym svg, .planet-sym svg { display: inline-block; width: 0.95em; height: 0.95em; vertical-align: -0.14em; margin-right: 0.4mm; }
+  .sign-text { display: inline; font-weight: 600; white-space: nowrap; }
+  .sign-text.is-fire { color: #ae352d; }
+  .sign-text.is-earth { color: #1b6644; }
+  .sign-text.is-air { color: #725204; }
+  .sign-text.is-water { color: #205c96; }
+  .sign-text.is-neutral { color: #465e58; }
+  .compact-lists { display: table; width: 100%; table-layout: fixed; font-size: 7.7pt; margin-top: 1.5mm; }
+  .compact-lists > .compact-col { display: table-cell; vertical-align: top; }
+  .compact-lists > .compact-col:first-child { width: 45%; padding-right: 4mm; }
+  .compact-lists > .compact-col:last-child { width: 55%; }
+  .positions-list, .house-axes-list { display: block; }
+  .position-row, .house-axis-row { display: block; padding: 0.55mm 0; border-bottom: 1px solid #eef3f0; line-height: 1.3; }
+  .house-axis-signs { display: inline; }
+  .axis-tag, .axis-sep, .axis-deg { color: #5b726c; font-weight: 400; font-size: 7.3pt; }
+  .nearest-list { list-style: none; padding: 0; margin: 0 0 2.2mm 0; font-size: 7.9pt; }
+  .relocated-line-row { display: block; padding: 0.9mm 2mm; margin-bottom: 0.9mm; border-radius: 1.2mm; background: #f5f8f6; border: 0.5pt solid #e2ebe6; }
+  .relocated-line-row.is-strong { background: #e8f3ee; border-color: #c2decb; }
+  .relocated-line-row strong { color: #183e33; }
+  .relocated-line-dist { float: right; color: #5b726c; font-variant-numeric: tabular-nums; }
+  .line-human { color: #3d5650; }
   .pill-harmonic { background: #ebf6f0; color: #1b6644; border-color: #bfe0cf; }
   .pill-caution { background: #fdf8eb; color: #774e0d; border-color: #e4cf9b; }
   .pill-portal { background: #edf4fb; color: #205c96; border-color: #c2d9ee; }

@@ -7,6 +7,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from portal.domain import sign_for_longitude
+from portal.glyphs import PLANET_CODEPOINTS
 from portal.locations import get_location, list_cities_by_population
 from portal.natal import EphemerisError, calculate_instant
 from portal.report import POINT_LABELS
@@ -38,6 +39,25 @@ BODY_LABELS = {
     'pluto': 'Plutão',
     'north_node': 'Nodo Norte',
     'south_node': 'Nodo Sul',
+}
+BODY_SYMBOLS = {
+    body_key: chr(PLANET_CODEPOINTS[body_key])
+    for body_key in ALL_BODIES
+    if body_key in PLANET_CODEPOINTS
+}
+SIGN_META_BY_ID = {
+    'aries': {'glyph': '♈\ufe0e', 'element': 'fire'},
+    'taurus': {'glyph': '♉\ufe0e', 'element': 'earth'},
+    'gemini': {'glyph': '♊\ufe0e', 'element': 'air'},
+    'cancer': {'glyph': '♋\ufe0e', 'element': 'water'},
+    'leo': {'glyph': '♌\ufe0e', 'element': 'fire'},
+    'virgo': {'glyph': '♍\ufe0e', 'element': 'earth'},
+    'libra': {'glyph': '♎\ufe0e', 'element': 'air'},
+    'scorpio': {'glyph': '♏\ufe0e', 'element': 'water'},
+    'sagittarius': {'glyph': '♐\ufe0e', 'element': 'fire'},
+    'capricorn': {'glyph': '♑\ufe0e', 'element': 'earth'},
+    'aquarius': {'glyph': '♒\ufe0e', 'element': 'air'},
+    'pisces': {'glyph': '♓\ufe0e', 'element': 'water'},
 }
 ANGLE_LABELS = {
     'MC': 'Meio do Céu',
@@ -104,6 +124,24 @@ def format_degree_pt(longitude):
     sign_name = _sign_names_pt()[sign_id]
     minutes = min(1799, int((lon % 30.0) * 60 + 0.5))
     return f'{sign_name} {minutes // 60:02d}°{minutes % 60:02d}′'
+
+
+def sign_info_for_longitude(longitude):
+    """Retorna metadados estruturados (signo, símbolo, elemento e grau) para uma longitude."""
+    lon = longitude % 360.0
+    sign_id = sign_for_longitude(lon)
+    sign_name = _sign_names_pt()[sign_id]
+    meta = SIGN_META_BY_ID.get(sign_id, {'glyph': '', 'element': 'neutral'})
+    minutes = min(1799, int((lon % 30.0) * 60 + 0.5))
+    degree = f'{minutes // 60:02d}°{minutes % 60:02d}′'
+    return {
+        'sign_id': sign_id,
+        'sign_name': sign_name,
+        'sign_glyph': meta['glyph'],
+        'element': meta['element'],
+        'degree': degree,
+        'label': f'{sign_name} {degree}',
+    }
 
 
 def normalize_longitude(lon):
@@ -616,6 +654,117 @@ def find_nearby_cities(
     return results
 
 
+def find_closest_cities_to_points(
+    catalog_path,
+    reference_points,
+    *,
+    min_population=100000,
+    country=None,
+    bbox=None,
+    exclude_ids=None,
+    limit=80,
+):
+    """Encontra cidades (pop. >= min_population) mais próximas de um ou mais pontos de referência."""
+    points = [
+        (float(lat), normalize_longitude(float(lon)))
+        for lat, lon in (reference_points or [])
+    ]
+    if not points:
+        return []
+
+    all_cities = list_cities_by_population(
+        catalog_path,
+        min_population=min_population,
+        country=country,
+    )
+    cities = all_cities
+    if bbox is not None:
+        lon_min, lon_max, lat_min, lat_max = bbox
+        in_bbox = [
+            city
+            for city in all_cities
+            if lon_min <= float(city['longitude']) <= lon_max
+            and lat_min <= float(city['latitude']) <= lat_max
+        ]
+        if in_bbox:
+            cities = in_bbox
+
+    excluded = {str(item).strip() for item in (exclude_ids or ()) if str(item).strip()}
+    results = []
+    for city in cities:
+        if str(city['id']) in excluded:
+            continue
+        clat = float(city['latitude'])
+        clon = float(city['longitude'])
+        best_dist = min(
+            haversine_km(clat, clon, ref_lat, ref_lon)
+            for ref_lat, ref_lon in points
+        )
+        if best_dist < 1.0:
+            continue
+        results.append({
+            'id': city['id'],
+            'name': city['name'],
+            'region': city['region'] or '',
+            'country': city['country'] or '',
+            'population': city['population'] or 0,
+            'latitude': clat,
+            'longitude': clon,
+            'body': None,
+            'angle': None,
+            'line_label': 'Sem linha ativa',
+            'distance_km': round(best_dist, 1),
+            'distance_kind': 'location',
+            '_raw_distance': best_dist,
+        })
+
+    results.sort(key=lambda item: (item['_raw_distance'], -item['population'], item['name'], item['region']))
+    for item in results:
+        item.pop('_raw_distance', None)
+    return results[:limit] if limit else results
+
+
+def find_radar_cities(
+    astro_data,
+    catalog_path,
+    *,
+    radius_km=DEFAULT_RADIUS_KM,
+    min_population=100000,
+    country=None,
+    bbox=None,
+    reference_points=None,
+    exclude_ids=None,
+    fallback_limit=80,
+):
+    """Retorna (cidades, modo) do radar: 'lines' quando há linhas ativas próximas, ou 'location' por proximidade."""
+    validate_radius_km(radius_km)
+    if astro_data and astro_data.get('lines'):
+        nearby = find_nearby_cities(
+            astro_data,
+            catalog_path,
+            radius_km=radius_km,
+            min_population=min_population,
+            country=country,
+            bbox=bbox,
+        )
+        if nearby:
+            return nearby, 'lines'
+
+    if reference_points:
+        closest = find_closest_cities_to_points(
+            catalog_path,
+            reference_points,
+            min_population=min_population,
+            country=country,
+            bbox=bbox,
+            exclude_ids=exclude_ids,
+            limit=fallback_limit,
+        )
+        return closest, 'location'
+
+    return [], 'lines'
+
+
 def resolve_relocated_locations(catalog_path, location_ids):
     """Valida e carrega até MAX_RELOCATED_CITIES localidades do catálogo offline."""
     cleaned = [str(item).strip() for item in (location_ids or []) if str(item).strip()]
@@ -651,10 +800,17 @@ def calculate_relocated_chart(chart, location, ephemeris_path, astro_data=None, 
         point = points.get(key)
         if not point:
             continue
+        pos_sign = sign_info_for_longitude(point['longitude'])
         positions.append({
             'key': key,
+            'symbol': BODY_SYMBOLS.get(key, ''),
             'label': label,
             'sign': point['sign'],
+            'sign_name': pos_sign['sign_name'],
+            'sign_glyph': pos_sign['sign_glyph'],
+            'element': pos_sign['element'],
+            'degree': pos_sign['degree'],
+            'retrograde': bool(point.get('retrograde')),
             'formatted': format_degree_pt(point['longitude']) + (' ℞' if point.get('retrograde') else ''),
         })
     houses_list = relocated.get('houses') or []
@@ -666,15 +822,23 @@ def calculate_relocated_chart(chart, location, ephemeris_path, astro_data=None, 
         for idx in range(6):
             lon_a = houses_list[idx] % 360.0
             lon_b = houses_list[idx + 6] % 360.0
-            sign_a = sign_names[sign_for_longitude(lon_a)]
-            sign_b = sign_names[sign_for_longitude(lon_b)]
+            sign_a_id = sign_for_longitude(lon_a)
+            sign_b_id = sign_for_longitude(lon_b)
+            sign_a = sign_names[sign_a_id]
+            sign_b = sign_names[sign_b_id]
+            meta_a = SIGN_META_BY_ID.get(sign_a_id, {'glyph': '', 'element': 'neutral'})
+            meta_b = SIGN_META_BY_ID.get(sign_b_id, {'glyph': '', 'element': 'neutral'})
             minutes = min(1799, int((lon_a % 30.0) * 60 + 0.5))
             deg_label = f'{minutes // 60:02d}°{minutes % 60:02d}′'
             house_axes.append({
                 'axis_label': f'Casas {idx + 1} / {idx + 7}',
                 'angle_tag': axis_tags.get(idx, ''),
                 'sign_a': sign_a,
+                'sign_a_glyph': meta_a['glyph'],
+                'sign_a_element': meta_a['element'],
                 'sign_b': sign_b,
+                'sign_b_glyph': meta_b['glyph'],
+                'sign_b_element': meta_b['element'],
                 'degree': deg_label,
             })
     nearest = (
@@ -692,6 +856,8 @@ def calculate_relocated_chart(chart, location, ephemeris_path, astro_data=None, 
         'chart': relocated,
         'ascendant_label': format_degree_pt(asc['longitude']) if asc else 'Indisponível',
         'midheaven_label': format_degree_pt(mc['longitude']) if mc else 'Indisponível',
+        'ascendant_info': sign_info_for_longitude(asc['longitude']) if asc else None,
+        'midheaven_info': sign_info_for_longitude(mc['longitude']) if mc else None,
         'positions': positions,
         'houses_formatted': houses_formatted,
         'house_axes': house_axes,

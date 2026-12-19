@@ -18,6 +18,7 @@ from portal.astrocartography import (
     calculate_relocated_chart,
     find_line_crossings,
     find_nearby_cities,
+    find_radar_cities,
     inspect_city_lines,
     inspect_latitude_crossings,
     inspect_point_lines,
@@ -26,7 +27,10 @@ from portal.astrocartography import (
     resolve_relocated_locations,
 )
 from portal.astrocartography_interpretations import describe_line, intensity_label
-from portal.astrocartography_pdf import render_astrocartography_pdf
+from portal.astrocartography_pdf import (
+    build_city_regional_crops,
+    render_astrocartography_pdf,
+)
 from portal.astrocartography_svg import render_map_svg
 from portal.locations import get_location, list_cities_in_bbox, search
 from portal.service import calculate_exact
@@ -942,7 +946,7 @@ class AstrocartographyInteractiveMapTests(unittest.TestCase):
         pos_relocated = html.index('id="mapas-relocados"')
         pos_config = html.index('id="configuracoes-pdf"')
         pos_pdf = html.index('Síntese geral e ações de entrega')
-        self.assertTrue(pos_title < pos_map < pos_radar < pos_relocated < pos_config < pos_pdf)
+        self.assertTrue(pos_title < pos_map < pos_relocated < pos_radar < pos_config < pos_pdf)
 
         radar_point = client.get(
             f'/api/mapas/{chart_id}/astrocartografia/radar?lat=-23.55&lon=-46.63&label=São%20Paulo&radius_km=250'
@@ -1212,8 +1216,20 @@ class AstrocartographyDualInterfaceTests(unittest.TestCase):
         self.assertNotIn('Contexto Natal', studio_html)
         self.assertNotIn('Mapa Natal · Camada 2', studio_html)
         self.assertNotIn('Casas Placidus', studio_html)
-        self.assertIn('<h2>Mapa astrocartográfico</h2>', studio_html)
+        self.assertIn('<h2>Mapa AstroCartoGráfico</h2>', studio_html)
         self.assertNotIn('Mapa astrocartográfico interativo', studio_html)
+        self.assertIn('id="studio-sect-info-btn"', studio_html)
+        self.assertIn('id="studio-sect-info-popover"', studio_html)
+        self.assertIn('studio-sect-planet-row', studio_html)
+        self.assertIn('studio-sign-badge', studio_html)
+        self.assertIn('Astros no Mapa AstroCartoGráfico', studio_html)
+        guide_pos = studio_html.index('Guia do Astrólogo')
+        transits_pos = studio_html.index('Trânsitos nos Relocados')
+        copy_pos = studio_html.index('Copiar link do cliente')
+        open_pos = studio_html.index('Abrir Visão do Cliente')
+        self.assertLess(guide_pos, transits_pos)
+        self.assertLess(transits_pos, copy_pos)
+        self.assertLess(copy_pos, open_pos)
         self.assertIn('id="studio-goal-select"', studio_html)
         self.assertIn('id="astro-inspector-info-btn"', studio_html)
         self.assertIn('studio-natal-wheel', studio_html)
@@ -1330,9 +1346,13 @@ class AstrocartographyDualInterfaceTests(unittest.TestCase):
         self.assertEqual(reopened.status_code, 200)
         reopened_html = reopened.get_data(as_text=True)
         self.assertIn(lisbon['name'], reopened_html)
-        self.assertIn('<h2>Curadoria e Mapas Relocados</h2>', reopened_html)
+        self.assertIn('<h2>Mapas Relocados</h2>', reopened_html)
+        self.assertNotIn('Curadoria e Mapas Relocados', reopened_html)
+        self.assertLess(
+            reopened_html.index('id="mapas-relocados"'),
+            reopened_html.index('id="radar-cidades"'),
+        )
         self.assertIn('1/4 cidades', reopened_html)
-        self.assertNotIn('Curadoria e Mapas Relocados · Camada 4', reopened_html)
         self.assertNotIn('1 peso em 4', reopened_html)
 
         # Save a custom note for Lisbon and general notes.
@@ -1699,3 +1719,159 @@ class AstrocartographyDualInterfaceTests(unittest.TestCase):
         # Astrologer curation draft untouched
         draft_after = store.latest_astrocartography_draft(chart_a)['data']
         self.assertEqual(draft_before, draft_after)
+
+    def test_city_regional_crops_clustering_and_pdf_preview(self):
+        sao_paulo = get_location(DATA / 'catalog.sqlite', search(DATA / 'catalog.sqlite', 'São Paulo', limit=1)[0]['id'])
+        rio = get_location(DATA / 'catalog.sqlite', search(DATA / 'catalog.sqlite', 'Rio de Janeiro', limit=1)[0]['id'])
+        lisbon = get_location(DATA / 'catalog.sqlite', search(DATA / 'catalog.sqlite', 'Lisboa', limit=1)[0]['id'])
+
+        crops = build_city_regional_crops([sao_paulo, rio, lisbon])
+        self.assertEqual(len(crops), 2)
+        self.assertIn('São Paulo', crops[0]['title'])
+        self.assertIn('Rio de Janeiro', crops[0]['title'])
+        self.assertEqual(len(crops[0]['cities']), 2)
+        self.assertEqual(len(crops[1]['cities']), 1)
+        self.assertEqual(crops[1]['title'], 'Lisbon, Portugal')
+
+        for crop in crops:
+            lon_min, lon_max, lat_min, lat_max = crop['bbox']
+            for city in crop['cities']:
+                self.assertLessEqual(lon_min, city['longitude'])
+                self.assertGreaterEqual(lon_max, city['longitude'])
+                self.assertLessEqual(lat_min, city['latitude'])
+                self.assertGreaterEqual(lat_max, city['latitude'])
+
+        client, token, _ = self.app_client()
+        chart_id = self.create_case(client, token)
+
+        save_resp = client.post(
+            f'/mapas/{chart_id}/astrocartografia/rascunho',
+            data={
+                'csrf': token,
+                'method': 'in_mundo',
+                'regions_submitted': '1',
+                'include_city_crops': '1',
+                'bodies': ['sun', 'moon', 'venus', 'jupiter'],
+                'radius_km': '150',
+                'relocated_location_ids': [sao_paulo['id'], rio['id'], lisbon['id']],
+            },
+        )
+        self.assertEqual(save_resp.status_code, 302)
+        draft_id = int(re.search(r'draft_id=(\d+)', save_resp.location).group(1))
+
+        studio_html = client.get(save_resp.location).get_data(as_text=True)
+        self.assertIn('id="pdf-include-city-crops"', studio_html)
+        self.assertIn('2 recortes automáticos:', studio_html)
+
+        preview_resp = client.get(f'/astrocartografia/{draft_id}/previa')
+        self.assertEqual(preview_resp.status_code, 200)
+        preview_html = preview_resp.get_data(as_text=True)
+        self.assertIn(f'Recorte regional · {crops[0]["title"]}', preview_html)
+        self.assertIn(f'Recorte regional · {crops[1]["title"]}', preview_html)
+        self.assertNotIn('Recorte regional · Europa', preview_html)
+        self.assertNotIn('Recorte regional · América do Sul / Brasil', preview_html)
+
+    def test_radar_location_fallback_relocated_attributes_and_pdf_radar_markers(self):
+        maragogi = next(
+            item
+            for item in search(DATA / 'catalog.sqlite', 'Maragogi', limit=10)
+            if item['country'] == 'Brasil'
+        )
+        maceio = next(
+            item
+            for item in search(DATA / 'catalog.sqlite', 'Maceió', limit=10)
+            if item['region'] == 'AL' and item['country'] == 'Brasil'
+        )
+
+        # 1) Fallback por proximidade ao local quando não há linha ativa
+        fallback_cities, mode = find_radar_cities(
+            {'lines': []},
+            DATA / 'catalog.sqlite',
+            radius_km=150,
+            bbox=(-49.0, -21.0, -17.0, -1.0),
+            reference_points=[(maragogi['latitude'], maragogi['longitude'])],
+            exclude_ids={maragogi['id']},
+            fallback_limit=14,
+        )
+        self.assertEqual(mode, 'location')
+        self.assertTrue(len(fallback_cities) >= 5)
+        self.assertTrue(all(city['population'] >= 100000 for city in fallback_cities))
+        self.assertTrue(all(city['line_label'] == 'Sem linha ativa' for city in fallback_cities))
+        distances = [city['distance_km'] for city in fallback_cities]
+        self.assertEqual(distances, sorted(distances))
+        self.assertIn('Maceió', [city['name'] for city in fallback_cities[:5]])
+
+        # Excluir a própria cidade selecionada quando ela tem >= 100k habitantes
+        maceio_fallback, maceio_mode = find_radar_cities(
+            {'lines': []},
+            DATA / 'catalog.sqlite',
+            radius_km=150,
+            bbox=(-49.0, -21.0, -17.0, -1.0),
+            reference_points=[(maceio['latitude'], maceio['longitude'])],
+            exclude_ids={maceio['id']},
+            fallback_limit=10,
+        )
+        self.assertEqual(maceio_mode, 'location')
+        self.assertNotIn(maceio['id'], [city['id'] for city in maceio_fallback])
+
+        # 2) SVG renderiza radar-marker sem duplicar relocated_points
+        svg = render_map_svg(
+            {'lines': [], 'zeniths': []},
+            MAPS,
+            bbox=(-49.0, -21.0, -17.0, -1.0),
+            scale='50m',
+            width=760,
+            height=440,
+            relocated_points=[maragogi],
+            radar_points=fallback_cities[:8],
+            clip_id='test-radar-markers',
+        )
+        self.assertIn('class="relocated-marker"', svg)
+        self.assertIn('class="radar-marker"', svg)
+        self.assertIn('Maceió', svg)
+
+        # 3) API /radar retorna fallback quando ponto selecionado não tem linha ativa
+        client, token, _ = self.app_client()
+        chart_id = self.create_case(client, token)
+        radar_fallback_resp = client.get(
+            f'/api/mapas/{chart_id}/astrocartografia/radar'
+            f'?lat={maragogi["latitude"]}&lon={maragogi["longitude"]}'
+            f'&label=Maragogi&location_id={maragogi["id"]}&angles_applied=1'
+        )
+        self.assertEqual(radar_fallback_resp.status_code, 200)
+        radar_payload = radar_fallback_resp.get_json()
+        self.assertEqual(radar_payload['mode'], 'location')
+        self.assertTrue(len(radar_payload['cities']) >= 5)
+        self.assertIn('Maceió', [c['name'] for c in radar_payload['cities'][:5]])
+
+        # 4) Página do astrólogo traz atributos de sincronização nos cards relocados + prévia PDF plota cidades no recorte
+        save_resp = client.post(
+            f'/mapas/{chart_id}/astrocartografia/rascunho',
+            data={
+                'csrf': token,
+                'method': 'in_mundo',
+                'regions_submitted': '1',
+                'include_city_crops': '1',
+                'bodies': ['pluto'],
+                'radius_km': '50',
+                'relocated_location_ids': [maragogi['id']],
+            },
+        )
+        self.assertEqual(save_resp.status_code, 302)
+        draft_id = int(re.search(r'draft_id=(\d+)', save_resp.location).group(1))
+
+        studio_html = client.get(save_resp.location).get_data(as_text=True)
+        self.assertIn(f'data-relocated-card="{maragogi["id"]}"', studio_html)
+        self.assertIn('data-relocated-lat="', studio_html)
+        self.assertIn('data-relocated-lon="', studio_html)
+        self.assertIn('data-relocated-label="', studio_html)
+        self.assertIn('id="astro-radar-mode-note"', studio_html)
+        self.assertIn('id="astro-radar-col-distance"', studio_html)
+
+        preview_resp = client.get(f'/astrocartografia/{draft_id}/previa')
+        self.assertEqual(preview_resp.status_code, 200)
+        preview_html = preview_resp.get_data(as_text=True)
+        self.assertIn('Recorte regional · Maragogi', preview_html)
+        self.assertIn('Cidades próximas ao local selecionado', preview_html)
+        self.assertIn('class="radar-marker"', preview_html)
+        self.assertIn('Maceió', preview_html)
