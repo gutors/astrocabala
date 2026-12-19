@@ -772,11 +772,13 @@ class AudioNotesManagementTests(unittest.TestCase):
 
 class ClientAudioPlaybackTests(unittest.TestCase):
     def setUp(self):
+        repo_data = Path(__file__).resolve().parent.parent / 'data'
+        if not (repo_data / 'catalog.sqlite').exists() or not (repo_data / 'ephe' / 'sepl_18.se1').exists():
+            self.skipTest('Dados locais (catalog.sqlite/ephe) indisponíveis')
         self._env_backup = {k: os.environ.get(k) for k in PRODUCTION_ENV}
         os.environ.update(PRODUCTION_ENV)
         self._temp = tempfile.TemporaryDirectory()
         self.root = Path(self._temp.name)
-        repo_data = Path(__file__).resolve().parent.parent / 'data'
         for asset in ('ephe', 'catalog.sqlite', 'maps'):
             src = repo_data / asset
             if src.exists():
