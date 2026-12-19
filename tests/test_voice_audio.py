@@ -86,6 +86,55 @@ class AudioModuleUnitTests(unittest.TestCase):
         self.assertEqual(mime, 'audio/webm')
         self.assertEqual(duration, 42)
 
+    def test_transcribe_audio_defaults_to_gemini_transcribe_1_interactions_api(self):
+        captured = {}
+
+        def fake_post(url, headers=None, json=None, timeout=None):
+            captured['url'] = url
+            captured['headers'] = headers
+            captured['json'] = json
+            captured['timeout'] = timeout
+            return FakeResponse(
+                200,
+                {
+                    'interaction_id': 'int_123',
+                    'model': 'gemini-transcribe-1',
+                    'outputs': [
+                        {
+                            'content': [
+                                {
+                                    'type': 'text',
+                                    'text': 'Sol em Áries com Tikun forte.',
+                                }
+                            ]
+                        }
+                    ],
+                },
+            )
+
+        text = transcribe_audio(
+            b'audio-bytes',
+            'audio/webm;codecs=opus',
+            api_key='secret-gemini-key',
+            http_post=fake_post,
+        )
+        self.assertEqual(text, 'Sol em Áries com Tikun forte.')
+        self.assertEqual(
+            captured['url'],
+            'https://generativelanguage.googleapis.com/v1beta/interactions',
+        )
+        self.assertEqual(captured['headers']['x-goog-api-key'], 'secret-gemini-key')
+        self.assertEqual(captured['timeout'], 45)
+        self.assertEqual(captured['json']['model'], 'gemini-transcribe-1')
+        self.assertEqual(captured['json']['input'][0]['type'], 'audio')
+        self.assertEqual(captured['json']['input'][0]['mime_type'], 'audio/webm')
+        t_cfg = captured['json']['generation_config']['transcription_config']
+        self.assertEqual(t_cfg['language_codes'], ['pt-BR'])
+        self.assertEqual(t_cfg['mode'], 'smart')
+        self.assertIn('Tikun', t_cfg['custom_vocabulary'])
+        self.assertIn('Sefirot', t_cfg['custom_vocabulary'])
+        self.assertIn('Shem HaMephorash', t_cfg['custom_vocabulary'])
+
     def test_transcribe_audio_calls_gemini_with_glossary_and_api_key(self):
         captured = {}
 
@@ -167,7 +216,7 @@ class DictationEndpointTests(unittest.TestCase):
         self._env_backup = {k: os.environ.get(k) for k in self._env_keys}
         os.environ.update(PRODUCTION_ENV)
         os.environ['PORTAL_GEMINI_API_KEY'] = 'test-gemini-key'
-        os.environ['PORTAL_GEMINI_MODEL'] = 'gemini-2.5-flash-lite'
+        os.environ['PORTAL_GEMINI_MODEL'] = 'gemini-transcribe-1'
         self._temp = tempfile.TemporaryDirectory()
         self.root = Path(self._temp.name)
 
@@ -207,13 +256,7 @@ class DictationEndpointTests(unittest.TestCase):
         mock_post.return_value = FakeResponse(
             200,
             {
-                'candidates': [
-                    {
-                        'content': {
-                            'parts': [{'text': 'Sol em Áries no Ascendente.'}]
-                        }
-                    }
-                ]
+                'output_text': 'Sol em Áries no Ascendente.',
             },
         )
         app = self.make_app()
@@ -336,7 +379,7 @@ class DictationEndpointTests(unittest.TestCase):
     def test_criterion_6_sqlite_rate_limit_persists_across_app_instances(self, mock_post):
         mock_post.return_value = FakeResponse(
             200,
-            {'candidates': [{'content': {'parts': [{'text': 'Ok.'}]}}]},
+            {'output_text': 'Ok.'},
         )
         app1 = self.make_app()
         client1 = app1.test_client()
@@ -450,7 +493,7 @@ class AudioNotesManagementTests(unittest.TestCase):
         self._env_backup = {k: os.environ.get(k) for k in self._env_keys}
         os.environ.update(PRODUCTION_ENV)
         os.environ['PORTAL_GEMINI_API_KEY'] = 'test-gemini-key'
-        os.environ['PORTAL_GEMINI_MODEL'] = 'gemini-2.5-flash-lite'
+        os.environ['PORTAL_GEMINI_MODEL'] = 'gemini-transcribe-1'
         self._temp = tempfile.TemporaryDirectory()
         self.root = Path(self._temp.name)
 
@@ -635,7 +678,7 @@ class AudioNotesManagementTests(unittest.TestCase):
     def test_criterion_11_transcribe_saved_audio(self, mock_post, _mock_which):
         mock_post.return_value = FakeResponse(
             200,
-            {'candidates': [{'content': {'parts': [{'text': 'Trânsito de Saturno marcante.'}]}}]},
+            {'output_text': 'Trânsito de Saturno marcante.'},
         )
         app = self.make_app()
         chart_id = self.seed_chart(ASTRO_EMAIL)
