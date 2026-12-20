@@ -123,12 +123,36 @@
     }
   }
 
+  function getBrandName() {
+    if (document.body && document.body.dataset && document.body.dataset.brandName) {
+      return document.body.dataset.brandName;
+    }
+    return 'AstroCabala';
+  }
+
+  function getBrandIcon() {
+    if (document.body && document.body.dataset && document.body.dataset.brandIcon) {
+      return document.body.dataset.brandIcon;
+    }
+    return '/static/icons/icon-192.png';
+  }
+
+  function escapeHtmlText(text) {
+    return String(text || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
   function buildTutorialContent(context) {
     var env = detectEnvironment();
     var isClient = context === 'client';
+    var brandName = getBrandName();
+    var safeBrand = escapeHtmlText(brandName);
     var intro = isClient
-      ? 'Salve seu mapa astrocartográfico na tela inicial do celular para abrir com um toque sempre que quiser.'
-      : 'Adicione a AstroCabala à tela inicial para abrir com um toque, como um aplicativo de verdade.';
+      ? 'Salve seu mapa na tela inicial do celular para abrir com um toque sempre que quiser.'
+      : 'Adicione ' + brandName + ' à tela inicial para abrir com um toque, como um aplicativo de verdade.';
 
     var callout = '';
     var steps = [];
@@ -156,7 +180,7 @@
       steps = [
         'Toque no botão <strong>Compartilhar</strong> ' + ICON_SHARE_IOS + ' na barra inferior do Safari.',
         'Role as opções para baixo e toque em <strong>Adicionar à Tela de Início</strong> ' + ICON_ADD_HOME + '.',
-        'Toque em <strong>Adicionar</strong> no canto superior direito. O ícone da AstroCabala vai aparecer na sua tela inicial.',
+        'Toque em <strong>Adicionar</strong> no canto superior direito. O ícone de ' + safeBrand + ' vai aparecer na sua tela inicial.',
       ];
       if (!isClient) {
         tip = 'Dica: na primeira vez que abrir pelo ícone instalado no iPhone, basta fazer login uma vez — sua sessão fica salva por 30 dias.';
@@ -165,7 +189,7 @@
       steps = [
         'Toque no botão <strong>Compartilhar</strong> ' + ICON_SHARE_IOS + ' no <strong>canto superior direito</strong>, na barra de endereço.',
         'Role a lista e toque em <strong>Adicionar à Tela de Início</strong> ' + ICON_ADD_HOME + '.',
-        'Toque em <strong>Adicionar</strong> para concluir. O ícone da AstroCabala vai aparecer na sua tela inicial.',
+        'Toque em <strong>Adicionar</strong> para concluir. O ícone de ' + safeBrand + ' vai aparecer na sua tela inicial.',
       ];
       if (!isClient) {
         tip = 'Dica: na primeira vez que abrir pelo ícone instalado no iPhone, basta fazer login uma vez — sua sessão fica salva por 30 dias.';
@@ -194,12 +218,12 @@
       steps = [
         'Procure o ícone de <strong>instalar</strong> ' + ICON_DESKTOP_INSTALL + ' no canto direito da barra de endereço do navegador (Chrome ou Edge).',
         'Se preferir, abra o menu ' + ICON_MORE_ANDROID + ' e escolha <strong>Salvar e compartilhar → Instalar página como aplicativo</strong>.',
-        'Clique em <strong>Instalar</strong> para criar o atalho da AstroCabala.',
+        'Clique em <strong>Instalar</strong> para criar o atalho de ' + safeBrand + '.',
       ];
     }
 
     return {
-      title: isClient ? 'Instalar seu mapa como app' : 'Instalar a AstroCabala',
+      title: isClient ? 'Instalar seu mapa como app' : 'Instalar ' + brandName,
       subtitle: 'Acesso rápido direto da tela inicial',
       intro: intro,
       callout: callout,
@@ -219,14 +243,16 @@
     modalBackdrop.id = 'pwa-install-modal';
     modalBackdrop.hidden = true;
 
+    var brandIcon = escapeHtmlText(getBrandIcon());
+    var brandName = escapeHtmlText(getBrandName());
     modalBackdrop.innerHTML =
       '<div class="pwa-modal" role="dialog" aria-modal="true" aria-labelledby="pwa-modal-title">' +
         '<div class="pwa-modal-handle" aria-hidden="true"></div>' +
         '<div class="pwa-modal-head">' +
           '<div class="pwa-modal-brand">' +
-            '<img class="pwa-modal-app-icon" src="/static/icons/icon-192.png" width="48" height="48" alt="">' +
+            '<img class="pwa-modal-app-icon" src="' + brandIcon + '" width="48" height="48" alt="">' +
             '<div>' +
-              '<h2 class="pwa-modal-title" id="pwa-modal-title">Instalar a AstroCabala</h2>' +
+              '<h2 class="pwa-modal-title" id="pwa-modal-title">Instalar ' + brandName + '</h2>' +
               '<p class="pwa-modal-subtitle" id="pwa-modal-subtitle"></p>' +
             '</div>' +
           '</div>' +

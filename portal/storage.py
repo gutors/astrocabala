@@ -125,6 +125,20 @@ class Storage:
                 );
                 CREATE INDEX IF NOT EXISTS idx_audio_notes_chart_scope
                     ON audio_notes(chart_id, scope);
+                CREATE TABLE IF NOT EXISTS user_branding (
+                    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+                    brand_name TEXT NOT NULL DEFAULT '',
+                    astrologer_name TEXT NOT NULL DEFAULT '',
+                    astrologer_role TEXT NOT NULL DEFAULT '',
+                    contact_email TEXT NOT NULL DEFAULT '',
+                    whatsapp TEXT NOT NULL DEFAULT '',
+                    instagram TEXT NOT NULL DEFAULT '',
+                    website TEXT NOT NULL DEFAULT '',
+                    theme_id TEXT NOT NULL DEFAULT 'cabala',
+                    logo_token TEXT NOT NULL DEFAULT '',
+                    logo_filename TEXT NOT NULL DEFAULT '',
+                    updated_at TEXT NOT NULL
+                );
             """)
             appointment_columns = {
                 row[1]
@@ -137,6 +151,17 @@ class Storage:
             db.execute(
                 "CREATE INDEX IF NOT EXISTS idx_appointments_owner ON appointments(owner_user_id)"
             )
+            user_columns = {
+                row[1]
+                for row in db.execute("PRAGMA table_info(users)").fetchall()
+            }
+            if 'white_label_enabled' not in user_columns:
+                db.execute(
+                    "ALTER TABLE users ADD COLUMN white_label_enabled INTEGER NOT NULL DEFAULT 0"
+                )
+                db.execute(
+                    "UPDATE users SET white_label_enabled = 1 WHERE role = 'admin'"
+                )
 
     @contextmanager
     def _connect(self):
@@ -176,6 +201,44 @@ class Storage:
             if revision:
                 db.execute('INSERT INTO revisions(chart_id, number, data) VALUES (?, 1, ?)', (new_id, revision[0]))
             return new_id
+
+    def update_appointment_and_chart(
+        self,
+        chart_id,
+        appointment_data,
+        *,
+        chart_data=None,
+        reconciled_revision=None,
+    ):
+        """Atualiza atendimento e mapa in-place preservando chart_id, áudios e compartilhamentos."""
+        with self._connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            row = db.execute(
+                'SELECT appointment_id FROM charts WHERE id = ?',
+                (chart_id,),
+            ).fetchone()
+            if row is None:
+                raise KeyError(chart_id)
+            appointment_id = row[0]
+            db.execute(
+                'UPDATE appointments SET data = ? WHERE id = ?',
+                (self._json(appointment_data), appointment_id),
+            )
+            if chart_data is not None:
+                db.execute(
+                    'UPDATE charts SET data = ? WHERE id = ?',
+                    (self._json(chart_data), chart_id),
+                )
+            if reconciled_revision is not None:
+                latest = db.execute(
+                    'SELECT COALESCE(MAX(number), 0) FROM revisions WHERE chart_id = ?',
+                    (chart_id,),
+                ).fetchone()[0]
+                db.execute(
+                    'INSERT INTO revisions(chart_id, number, data) VALUES (?, ?, ?)',
+                    (chart_id, latest + 1, self._json(reconciled_revision)),
+                )
+            return appointment_id
 
     def get_appointment(self, appointment_id):
         with self._connect() as db:
@@ -289,7 +352,10 @@ class Storage:
 
     # --- Usuários -----------------------------------------------------------
 
-    _USER_COLUMNS = 'id, email, name, role, active, google_sub, created_at, last_login_at'
+    _USER_COLUMNS = (
+        'id, email, name, role, active, google_sub, created_at, last_login_at, '
+        'white_label_enabled'
+    )
 
     @staticmethod
     def _user_from_row(row):
@@ -304,6 +370,7 @@ class Storage:
             'google_sub': row[5],
             'created_at': row[6],
             'last_login_at': row[7],
+            'white_label_enabled': bool(row[8]),
         }
 
     def get_user(self, user_id):
@@ -329,18 +396,23 @@ class Storage:
             ).fetchall()
         return [self._user_from_row(row) for row in rows]
 
-    def create_user(self, email, name, role):
+    def create_user(self, email, name, role, white_label_enabled=None):
         email = (email or '').strip().lower()
         if '@' not in email or len(email) > 254:
             raise ValueError('Informe um e-mail válido.')
         if role not in USER_ROLES:
             raise ValueError('Perfil inválido.')
+        if white_label_enabled is None:
+            white_label_flag = 1 if role == 'admin' else 0
+        else:
+            white_label_flag = 1 if white_label_enabled else 0
         now = datetime.now(timezone.utc).isoformat()
         try:
             with self._connect() as db:
                 return db.execute(
-                    "INSERT INTO users(email, name, role, active, created_at) VALUES (?, ?, ?, 1, ?)",
-                    (email, (name or '').strip()[:120], role, now),
+                    """INSERT INTO users(email, name, role, active, created_at, white_label_enabled)
+                       VALUES (?, ?, ?, 1, ?, ?)""",
+                    (email, (name or '').strip()[:120], role, now, white_label_flag),
                 ).lastrowid
         except sqlite3.IntegrityError as exc:
             raise ValueError('Já existe um usuário com este e-mail.') from exc
@@ -349,10 +421,10 @@ class Storage:
         """Garante que o e-mail exista como admin ativo (bootstrap via ambiente)."""
         existing = self.get_user_by_email(email)
         if existing is None:
-            return self.create_user(email, '', 'admin')
+            return self.create_user(email, '', 'admin', white_label_enabled=True)
         with self._connect() as db:
             db.execute(
-                "UPDATE users SET role = 'admin', active = 1 WHERE id = ?",
+                "UPDATE users SET role = 'admin', active = 1, white_label_enabled = 1 WHERE id = ?",
                 (existing['id'],),
             )
         return existing['id']
@@ -364,6 +436,75 @@ class Storage:
                 (1 if active else 0, user_id),
             ).rowcount
         if not updated:
+            raise KeyError(user_id)
+
+    def update_user(
+        self,
+        user_id,
+        *,
+        email=None,
+        name=None,
+        role=None,
+        active=None,
+        white_label_enabled=None,
+    ):
+        existing = self.get_user(user_id)
+        if existing is None:
+            raise KeyError(user_id)
+
+        next_email = existing['email'] if email is None else (email or '').strip().lower()
+        if '@' not in next_email or len(next_email) > 254:
+            raise ValueError('Informe um e-mail válido.')
+
+        next_name = existing['name'] if name is None else (name or '').strip()[:120]
+
+        next_role = existing['role'] if role is None else role
+        if next_role not in USER_ROLES:
+            raise ValueError('Perfil inválido.')
+
+        next_active = existing['active'] if active is None else bool(active)
+        next_white_label = (
+            existing['white_label_enabled']
+            if white_label_enabled is None
+            else bool(white_label_enabled)
+        )
+        email_changed = next_email != existing['email']
+
+        try:
+            with self._connect() as db:
+                db.execute(
+                    """UPDATE users SET
+                           email = ?,
+                           name = ?,
+                           role = ?,
+                           active = ?,
+                           white_label_enabled = ?,
+                           google_sub = CASE WHEN ? THEN NULL ELSE google_sub END
+                       WHERE id = ?""",
+                    (
+                        next_email,
+                        next_name,
+                        next_role,
+                        1 if next_active else 0,
+                        1 if next_white_label else 0,
+                        1 if email_changed else 0,
+                        user_id,
+                    ),
+                )
+        except sqlite3.IntegrityError as exc:
+            raise ValueError('Já existe um usuário com este e-mail.') from exc
+
+    def delete_user(self, user_id):
+        with self._connect() as db:
+            db.execute(
+                "UPDATE appointments SET owner_user_id = NULL WHERE owner_user_id = ?",
+                (user_id,),
+            )
+            deleted = db.execute(
+                "DELETE FROM users WHERE id = ?",
+                (user_id,),
+            ).rowcount
+        if not deleted:
             raise KeyError(user_id)
 
     def record_login(self, user_id, *, name=None, google_sub=None):
@@ -1037,3 +1178,87 @@ class Storage:
                 (audio_id, chart_id),
             )
             return row[0]
+
+    # --- Marca própria (White-Label) ----------------------------------------
+
+    _BRANDING_COLUMNS = (
+        'user_id, brand_name, astrologer_name, astrologer_role, contact_email, '
+        'whatsapp, instagram, website, theme_id, logo_token, logo_filename, updated_at'
+    )
+
+    @staticmethod
+    def _branding_from_row(row):
+        if row is None:
+            return None
+        return {
+            'user_id': row[0],
+            'brand_name': row[1],
+            'astrologer_name': row[2],
+            'astrologer_role': row[3],
+            'contact_email': row[4],
+            'whatsapp': row[5],
+            'instagram': row[6],
+            'website': row[7],
+            'theme_id': row[8],
+            'logo_token': row[9],
+            'logo_filename': row[10],
+            'updated_at': row[11],
+        }
+
+    def get_user_branding(self, user_id):
+        with self._connect() as db:
+            row = db.execute(
+                f"SELECT {self._BRANDING_COLUMNS} FROM user_branding WHERE user_id = ?",
+                (user_id,),
+            ).fetchone()
+        return self._branding_from_row(row)
+
+    def upsert_user_branding(self, user_id, data):
+        now = datetime.now(timezone.utc).isoformat()
+        with self._connect() as db:
+            db.execute(
+                """INSERT INTO user_branding(
+                       user_id, brand_name, astrologer_name, astrologer_role,
+                       contact_email, whatsapp, instagram, website,
+                       theme_id, logo_token, logo_filename, updated_at
+                   )
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                   ON CONFLICT(user_id) DO UPDATE SET
+                       brand_name = excluded.brand_name,
+                       astrologer_name = excluded.astrologer_name,
+                       astrologer_role = excluded.astrologer_role,
+                       contact_email = excluded.contact_email,
+                       whatsapp = excluded.whatsapp,
+                       instagram = excluded.instagram,
+                       website = excluded.website,
+                       theme_id = excluded.theme_id,
+                       logo_token = excluded.logo_token,
+                       logo_filename = excluded.logo_filename,
+                       updated_at = excluded.updated_at""",
+                (
+                    user_id,
+                    data.get('brand_name', ''),
+                    data.get('astrologer_name', ''),
+                    data.get('astrologer_role', ''),
+                    data.get('contact_email', ''),
+                    data.get('whatsapp', ''),
+                    data.get('instagram', ''),
+                    data.get('website', ''),
+                    data.get('theme_id', 'cabala'),
+                    data.get('logo_token', ''),
+                    data.get('logo_filename', ''),
+                    now,
+                ),
+            )
+        return self.get_user_branding(user_id)
+
+    def delete_user_branding(self, user_id):
+        """Remove a personalização de marca e devolve o logo_token antigo (se houver)."""
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute(
+                "SELECT logo_token FROM user_branding WHERE user_id = ?",
+                (user_id,),
+            ).fetchone()
+            db.execute("DELETE FROM user_branding WHERE user_id = ?", (user_id,))
+        return row[0] if row and row[0] else None

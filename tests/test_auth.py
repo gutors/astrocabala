@@ -253,6 +253,78 @@ class ProductionAuthTests(unittest.TestCase):
         new_user = store.get_user_by_email('nova@rotainterna.com.br')
         self.assertEqual(new_user['role'], 'astrologer')
 
+        updated_page = self.get(client, '/admin/usuarios')
+        updated_html = updated_page.data.decode('utf-8')
+        self.assertIn('id="user-search"', updated_html)
+        self.assertIn('<th scope="col">Nome</th>', updated_html)
+        self.assertIn('data-name="Nova"', updated_html)
+        self.assertIn('data-email="nova@rotainterna.com.br"', updated_html)
+        self.assertIn('data-edit-user', updated_html)
+        self.assertIn('data-delete-user', updated_html)
+        self.assertNotIn('Definido no servidor', updated_html)
+
+        edited = client.post(
+            f"/admin/usuarios/{new_user['id']}/editar",
+            data={
+                'csrf': token,
+                'name': 'Nova Editada',
+                'email': 'nova.editada@rotainterna.com.br',
+                'role': 'admin',
+                'active': '0',
+            },
+            base_url=BASE_URL,
+        )
+        self.assertEqual(edited.status_code, 302)
+        edited_user = store.get_user(new_user['id'])
+        self.assertEqual(edited_user['name'], 'Nova Editada')
+        self.assertEqual(edited_user['email'], 'nova.editada@rotainterna.com.br')
+        self.assertEqual(edited_user['role'], 'admin')
+        self.assertFalse(edited_user['active'])
+
+        admin = store.get_user_by_email(ADMIN_EMAIL)
+        client.post(
+            f"/admin/usuarios/{admin['id']}/editar",
+            data={
+                'csrf': token,
+                'name': 'Admin Principal',
+                'email': 'outro@rotainterna.com.br',
+                'role': 'astrologer',
+                'active': '0',
+            },
+            base_url=BASE_URL,
+        )
+        refreshed_admin = store.get_user(admin['id'])
+        self.assertEqual(refreshed_admin['name'], 'Admin Principal')
+        self.assertEqual(refreshed_admin['email'], ADMIN_EMAIL)
+        self.assertEqual(refreshed_admin['role'], 'admin')
+        self.assertTrue(refreshed_admin['active'])
+
+        owned_appt_id = store.create_appointment({'name': 'Cliente da Nova'}, owner_user_id=new_user['id'])
+        removed = client.post(
+            f"/admin/usuarios/{new_user['id']}/remover",
+            data={'csrf': token},
+            base_url=BASE_URL,
+        )
+        self.assertEqual(removed.status_code, 302)
+        self.assertIsNone(store.get_user(new_user['id']))
+        self.assertIsNone(store.owner_of('appointment', owned_appt_id))
+
+        blocked_remove = client.post(
+            f"/admin/usuarios/{admin['id']}/remover",
+            data={'csrf': token},
+            base_url=BASE_URL,
+        )
+        self.assertIn('error=', blocked_remove.location)
+        self.assertIsNotNone(store.get_user(admin['id']))
+
+        recreated = client.post(
+            '/admin/usuarios',
+            data={'csrf': token, 'email': 'nova@rotainterna.com.br', 'name': 'Nova', 'role': 'astrologer'},
+            base_url=BASE_URL,
+        )
+        self.assertEqual(recreated.status_code, 302)
+        new_user = store.get_user_by_email('nova@rotainterna.com.br')
+
         duplicate = client.post(
             '/admin/usuarios',
             data={'csrf': token, 'email': 'nova@rotainterna.com.br', 'role': 'astrologer'},

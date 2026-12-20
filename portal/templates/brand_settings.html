@@ -1,0 +1,902 @@
+{% extends 'base.html' %}
+
+{% block header_actions %}
+<nav class="header-actions" aria-label="Navegação do portal">
+  <a href="/" class="header-link">← Atendimentos</a>
+</nav>
+{% endblock %}
+
+{% block body %}
+<style>
+.brand-page-head {
+  margin: 0 0 22px;
+}
+
+.brand-page-head p {
+  margin: 6px 0 0;
+  color: var(--muted);
+}
+
+.brand-alert {
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  margin: 0 0 18px;
+  font-size: 14px;
+}
+
+.brand-alert.is-success {
+  background: var(--success-wash);
+  border: 1px solid var(--success-border);
+  color: var(--success);
+}
+
+.brand-alert.is-error {
+  background: var(--error-wash);
+  border: 1px solid var(--error-border);
+  color: var(--error-ink);
+}
+
+.brand-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.brand-form-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.brand-section-title {
+  margin: 0 0 4px;
+  font-size: 1.25rem;
+}
+
+.brand-section-hint {
+  margin: 0 0 12px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.brand-divider {
+  border: 0;
+  border-top: 1px solid var(--line-subtle);
+  margin: 4px 0;
+}
+
+.brand-logo-box {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 14px;
+  border: 1px dashed var(--field-stroke);
+  border-radius: var(--radius-md);
+  background: var(--surface-tinted);
+}
+
+.brand-logo-thumb {
+  width: 64px;
+  height: 64px;
+  border-radius: var(--radius-md);
+  background: var(--deep);
+  border: 1px solid var(--seal-gold);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  flex: 0 0 auto;
+}
+
+.brand-logo-thumb img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.brand-logo-controls {
+  flex: 1 1 200px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.brand-logo-controls input[type="file"] {
+  margin-top: 0;
+  padding: 8px;
+  font-size: 13.5px;
+}
+
+.brand-remove-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--error-ink);
+  cursor: pointer;
+}
+
+.theme-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.theme-option {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease-standard), box-shadow var(--dur-fast) var(--ease-standard);
+}
+
+.theme-option:hover {
+  border-color: var(--accent);
+}
+
+.theme-option:has(input:checked) {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-wash);
+  background: var(--surface-tinted);
+}
+
+.theme-option input[type="radio"] {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.theme-option-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.theme-option-name {
+  font: 600 13.5px/1.25 system-ui, sans-serif;
+  color: var(--ink);
+}
+
+.theme-swatches {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
+.theme-swatch {
+  width: 16px;
+  height: 16px;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(0, 0, 0, 0.14);
+}
+
+.theme-option-desc {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+
+.brand-form-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 8px;
+}
+
+.brand-restore-form {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.brand-restore-form p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.brand-preview-stack {
+  position: sticky;
+  top: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.preview-card {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.preview-card-label {
+  margin: 0;
+  font: 700 11.5px/1.2 system-ui, sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.preview-header-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  color: #ffffff;
+  border-bottom: 2px solid #c69a45;
+  background: #183e33;
+}
+
+.preview-header-left {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.preview-header-left img {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  border-radius: 4px;
+  flex: 0 0 auto;
+}
+
+.preview-header-brand {
+  font: 600 16px/1.1 Georgia, serif;
+  letter-spacing: 0.05em;
+  color: #ffffff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preview-header-pill {
+  font: 500 11.5px/1 system-ui, sans-serif;
+  padding: 5px 9px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.9);
+  flex: 0 0 auto;
+}
+
+.preview-client-footer {
+  padding: 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background: var(--surface-tinted);
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.preview-client-footer img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  border-radius: 5px;
+  flex: 0 0 auto;
+}
+
+.preview-footer-body {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.preview-footer-brand {
+  margin: 0 0 2px;
+  font: 700 12px/1.2 Georgia, serif;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: #183e33;
+}
+
+.preview-footer-author {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.preview-footer-author strong {
+  color: var(--ink);
+}
+
+.preview-footer-contacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.preview-contact-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 9px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--deep);
+  font: 600 11.5px/1.2 system-ui, sans-serif;
+}
+
+.preview-pdf-sheet {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: #ffffff;
+}
+
+.preview-pdf-banner {
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: #183e33;
+  border-bottom: 2px solid #c69a45;
+  color: #ffffff;
+}
+
+.preview-pdf-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.preview-pdf-left img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  border-radius: 3px;
+}
+
+.preview-pdf-name {
+  font: 700 12px/1 Georgia, serif;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #ffffff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preview-pdf-right {
+  text-align: right;
+  line-height: 1.25;
+  min-width: 0;
+}
+
+.preview-pdf-astrologer {
+  display: block;
+  font: 600 11px/1.2 system-ui, sans-serif;
+  color: #ffffff;
+}
+
+.preview-pdf-email {
+  display: block;
+  font: 400 10px/1.2 system-ui, sans-serif;
+  color: #e0ba68;
+  overflow-wrap: anywhere;
+}
+
+.preview-pdf-body {
+  padding: 12px 14px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.preview-pdf-colophon {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid #cbd7d0;
+  background: #f4f7f5;
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+@media (max-width: 860px) {
+  .brand-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .brand-preview-stack {
+    position: static;
+  }
+}
+
+@media (max-width: 560px) {
+  .theme-grid {
+    grid-template-columns: 1fr;
+  }
+}
+</style>
+
+<div class="brand-page-head">
+  <h1>Minha marca</h1>
+  <p>
+    Personalize como o portal, as páginas compartilhadas com seus clientes, o aplicativo instalado e os relatórios PDF exibem sua identidade.
+  </p>
+</div>
+
+{% if saved %}
+<div class="brand-alert is-success" role="status">
+  Sua marca foi salva e já está ativa no portal, nos links dos clientes e nos novos PDFs.
+</div>
+{% elif restored %}
+<div class="brand-alert is-success" role="status">
+  O padrão AstroCabala foi restaurado.
+</div>
+{% endif %}
+
+{% if error %}
+<div class="brand-alert is-error" role="alert">
+  {{ error }}
+</div>
+{% endif %}
+
+<div class="brand-layout">
+  <div class="panel brand-form-panel">
+    <form method="post" action="/configuracoes/marca" enctype="multipart/form-data" id="brand-settings-form">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+
+      <section>
+        <h2 class="brand-section-title">Logo da marca</h2>
+        <p class="brand-section-hint">
+          Envie uma imagem PNG, JPG ou WebP (até 2 MB). Ela será usada no cabeçalho, no rodapé dos clientes, nos PDFs e no ícone do app instalado.
+        </p>
+        <div class="brand-logo-box">
+          <div class="brand-logo-thumb" id="logo-thumb-box">
+            <img
+              id="logo-thumb-img"
+              src="{{ effective_brand.logo_light_url }}"
+              alt="Logo atual"
+            >
+          </div>
+          <div class="brand-logo-controls">
+            <input
+              type="file"
+              name="logo"
+              id="brand-logo-input"
+              accept="image/png,image/jpeg,image/webp"
+            >
+            {% if effective_brand.has_custom_logo %}
+            <label class="brand-remove-logo">
+              <input type="checkbox" name="remove_logo" value="1" id="brand-remove-logo">
+              <span>Remover logo personalizado e voltar ao símbolo padrão</span>
+            </label>
+            {% endif %}
+          </div>
+        </div>
+      </section>
+
+      <hr class="brand-divider">
+
+      <section>
+        <h2 class="brand-section-title">Identidade e assinatura</h2>
+        <p class="brand-section-hint">
+          Campos deixados em branco usam automaticamente os dados padrão.
+        </p>
+        <div class="grid">
+          <label>Nome da marca ou estúdio
+            <input
+              type="text"
+              name="brand_name"
+              id="field-brand-name"
+              maxlength="60"
+              placeholder="{{ default_brand.brand_name }}"
+              value="{{ saved_branding.get('brand_name', '') }}"
+            >
+          </label>
+          <label>Nome do astrólogo(a)
+            <input
+              type="text"
+              name="astrologer_name"
+              id="field-astrologer-name"
+              maxlength="100"
+              placeholder="{{ current_user.name or default_brand.astrologer_name }}"
+              value="{{ saved_branding.get('astrologer_name', '') }}"
+            >
+          </label>
+          <label>Título ou especialidade
+            <input
+              type="text"
+              name="astrologer_role"
+              id="field-astrologer-role"
+              maxlength="80"
+              placeholder="{{ default_brand.astrologer_role }}"
+              value="{{ saved_branding.get('astrologer_role', '') }}"
+            >
+          </label>
+          <label>E-mail de contato
+            <input
+              type="email"
+              name="contact_email"
+              id="field-contact-email"
+              maxlength="254"
+              placeholder="{{ current_user.email or default_brand.contact_email }}"
+              value="{{ saved_branding.get('contact_email', '') }}"
+            >
+          </label>
+        </div>
+      </section>
+
+      <hr class="brand-divider">
+
+      <section>
+        <h2 class="brand-section-title">Canais de contato (opcionais)</h2>
+        <p class="brand-section-hint">
+          Aparecem como links clicáveis no rodapé das páginas dos seus clientes e no encerramento dos relatórios PDF.
+        </p>
+        <div class="grid">
+          <label>WhatsApp (com DDD)
+            <input
+              type="text"
+              name="whatsapp"
+              id="field-whatsapp"
+              maxlength="30"
+              placeholder="(11) 99999-9999"
+              value="{{ saved_branding.get('whatsapp', '') }}"
+            >
+          </label>
+          <label>Instagram
+            <input
+              type="text"
+              name="instagram"
+              id="field-instagram"
+              maxlength="60"
+              placeholder="@seuusuario"
+              value="{{ '@' ~ saved_branding.get('instagram') if saved_branding.get('instagram') else '' }}"
+            >
+          </label>
+          <label class="wide">Site ou link da bio
+            <input
+              type="text"
+              name="website"
+              id="field-website"
+              maxlength="200"
+              placeholder="https://seusite.com.br"
+              value="{{ saved_branding.get('website', '') }}"
+            >
+          </label>
+        </div>
+      </section>
+
+      <hr class="brand-divider">
+
+      <section>
+        <h2 class="brand-section-title">Paleta de cores</h2>
+        <p class="brand-section-hint">
+          Paletas curadas com contraste legível garantido na web e na impressão em PDF.
+        </p>
+        {% set selected_theme = saved_branding.get('theme_id') or effective_brand.theme.id %}
+        <div class="theme-grid">
+          {% for theme in themes %}
+          <label class="theme-option">
+            <input
+              type="radio"
+              name="theme_id"
+              value="{{ theme.id }}"
+              {% if selected_theme == theme.id %}checked{% endif %}
+              data-theme-deep="{{ theme.deep }}"
+              data-theme-accent="{{ theme.accent }}"
+              data-theme-seal="{{ theme.seal_gold }}"
+              data-theme-seal-light="{{ theme.seal_gold_light }}"
+              data-theme-colophon-bg="{{ theme.colophon_bg }}"
+              data-theme-colophon-border="{{ theme.colophon_border }}"
+            >
+            <span class="theme-option-head">
+              <span class="theme-option-name">{{ theme.label }}</span>
+              <span class="theme-swatches" aria-hidden="true">
+                <span class="theme-swatch" style="background:{{ theme.deep }}"></span>
+                <span class="theme-swatch" style="background:{{ theme.accent }}"></span>
+                <span class="theme-swatch" style="background:{{ theme.seal_gold }}"></span>
+              </span>
+            </span>
+            <span class="theme-option-desc">{{ theme.description }}</span>
+          </label>
+          {% endfor %}
+        </div>
+      </section>
+
+      <div class="brand-form-actions">
+        <button type="submit">Salvar minha marca</button>
+      </div>
+    </form>
+
+    {% if saved_branding %}
+    <form
+      class="brand-restore-form"
+      method="post"
+      action="/configuracoes/marca/restaurar"
+      onsubmit="return confirm('Restaurar o nome, logo, contatos e cores padrão da AstroCabala?');"
+    >
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <p>Quer desfazer toda a personalização?</p>
+      <button type="submit" class="secondary">Restaurar padrão AstroCabala</button>
+    </form>
+    {% endif %}
+  </div>
+
+  <aside class="brand-preview-stack" aria-label="Pré-visualização ao vivo">
+    <div class="preview-card">
+      <p class="preview-card-label">Cabeçalho do portal</p>
+      <div class="preview-header-bar" id="preview-header-bar">
+        <div class="preview-header-left">
+          <img id="preview-header-logo" src="{{ effective_brand.logo_light_url }}" alt="">
+          <span class="preview-header-brand" id="preview-header-brand">{{ effective_brand.brand_name }}</span>
+        </div>
+        <span class="preview-header-pill">Atendimentos</span>
+      </div>
+    </div>
+
+    <div class="preview-card">
+      <p class="preview-card-label">Rodapé das páginas do cliente</p>
+      <div class="preview-client-footer">
+        <img id="preview-footer-logo" src="{{ effective_brand.logo_url }}" alt="">
+        <div class="preview-footer-body">
+          <p class="preview-footer-brand" id="preview-footer-brand">{{ effective_brand.brand_name }}</p>
+          <p class="preview-footer-author">
+            <strong id="preview-footer-name">{{ effective_brand.astrologer_name }}</strong>
+            · <span id="preview-footer-role">{{ effective_brand.astrologer_role }}</span>
+            · <span id="preview-footer-email">{{ effective_brand.contact_email }}</span>
+          </p>
+          <div class="preview-footer-contacts" id="preview-footer-contacts"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="preview-card">
+      <p class="preview-card-label">Relatório PDF (capa e encerramento)</p>
+      <div class="preview-pdf-sheet">
+        <div class="preview-pdf-banner" id="preview-pdf-banner">
+          <div class="preview-pdf-left">
+            <img id="preview-pdf-logo" src="{{ effective_brand.logo_light_url }}" alt="">
+            <span class="preview-pdf-name" id="preview-pdf-brand">{{ effective_brand.brand_name }}</span>
+          </div>
+          <div class="preview-pdf-right">
+            <span class="preview-pdf-astrologer" id="preview-pdf-astrologer">{{ effective_brand.astrologer_name }}</span>
+            <span class="preview-pdf-email" id="preview-pdf-email">{{ effective_brand.contact_email }}</span>
+          </div>
+        </div>
+        <div class="preview-pdf-body">
+          <span>Mapa Natal · Astrocartografia</span>
+          <div class="preview-pdf-colophon" id="preview-pdf-colophon">
+            <strong id="preview-colophon-brand">{{ effective_brand.brand_name }}</strong><br>
+            <span id="preview-colophon-meta">
+              {{ effective_brand.astrologer_name }} · {{ effective_brand.astrologer_role }} · {{ effective_brand.contact_email }}
+            </span>
+            <div id="preview-colophon-contacts" style="margin-top:4px;font-weight:600"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<script>
+(function () {
+  var defaults = {
+    brandName: {{ default_brand.brand_name | tojson }},
+    astrologerName: {{ (current_user.name or default_brand.astrologer_name) | tojson }},
+    astrologerRole: {{ default_brand.astrologer_role | tojson }},
+    contactEmail: {{ (current_user.email or default_brand.contact_email) | tojson }},
+    defaultLightLogo: '/static/logo-astrocabala-light.svg',
+    defaultDarkLogo: '/static/logo-astrocabala.svg',
+    currentLightLogo: {{ effective_brand.logo_light_url | tojson }},
+    currentDarkLogo: {{ effective_brand.logo_url | tojson }}
+  };
+
+  var fieldBrand = document.getElementById('field-brand-name');
+  var fieldName = document.getElementById('field-astrologer-name');
+  var fieldRole = document.getElementById('field-astrologer-role');
+  var fieldEmail = document.getElementById('field-contact-email');
+  var fieldWhatsapp = document.getElementById('field-whatsapp');
+  var fieldInstagram = document.getElementById('field-instagram');
+  var fieldWebsite = document.getElementById('field-website');
+  var fileInput = document.getElementById('brand-logo-input');
+  var removeCheckbox = document.getElementById('brand-remove-logo');
+
+  var thumbBox = document.getElementById('logo-thumb-box');
+  var thumbImg = document.getElementById('logo-thumb-img');
+  var previewHeaderBar = document.getElementById('preview-header-bar');
+  var previewHeaderLogo = document.getElementById('preview-header-logo');
+  var previewHeaderBrand = document.getElementById('preview-header-brand');
+  var previewFooterLogo = document.getElementById('preview-footer-logo');
+  var previewFooterBrand = document.getElementById('preview-footer-brand');
+  var previewFooterName = document.getElementById('preview-footer-name');
+  var previewFooterRole = document.getElementById('preview-footer-role');
+  var previewFooterEmail = document.getElementById('preview-footer-email');
+  var previewFooterContacts = document.getElementById('preview-footer-contacts');
+  var previewPdfBanner = document.getElementById('preview-pdf-banner');
+  var previewPdfLogo = document.getElementById('preview-pdf-logo');
+  var previewPdfBrand = document.getElementById('preview-pdf-brand');
+  var previewPdfAstrologer = document.getElementById('preview-pdf-astrologer');
+  var previewPdfEmail = document.getElementById('preview-pdf-email');
+  var previewPdfColophon = document.getElementById('preview-pdf-colophon');
+  var previewColophonBrand = document.getElementById('preview-colophon-brand');
+  var previewColophonMeta = document.getElementById('preview-colophon-meta');
+  var previewColophonContacts = document.getElementById('preview-colophon-contacts');
+
+  var uploadedPreviewUrl = '';
+
+  function cleanInstagram(raw) {
+    var val = (raw || '').trim();
+    if (!val) {
+      return '';
+    }
+    val = val.replace(/^https?:\/\/(www\.)?instagram\.com\//i, '').replace(/\/.*$/, '').replace(/^@+/, '');
+    return val ? '@' + val : '';
+  }
+
+  function cleanWebsite(raw) {
+    var val = (raw || '').trim();
+    if (!val) {
+      return '';
+    }
+    return val.replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/$/, '');
+  }
+
+  function selectedTheme() {
+    var checked = document.querySelector('input[name="theme_id"]:checked');
+    if (!checked) {
+      return {
+        deep: '#183e33',
+        accent: '#245c4a',
+        seal: '#c69a45',
+        sealLight: '#e0ba68',
+        colophonBg: '#f4f7f5',
+        colophonBorder: '#cbd7d0'
+      };
+    }
+    return {
+      deep: checked.getAttribute('data-theme-deep'),
+      accent: checked.getAttribute('data-theme-accent'),
+      seal: checked.getAttribute('data-theme-seal'),
+      sealLight: checked.getAttribute('data-theme-seal-light'),
+      colophonBg: checked.getAttribute('data-theme-colophon-bg'),
+      colophonBorder: checked.getAttribute('data-theme-colophon-border')
+    };
+  }
+
+  function updateLogos() {
+    var lightSrc = defaults.currentLightLogo;
+    var darkSrc = defaults.currentDarkLogo;
+    if (removeCheckbox && removeCheckbox.checked) {
+      lightSrc = defaults.defaultLightLogo;
+      darkSrc = defaults.defaultDarkLogo;
+    } else if (uploadedPreviewUrl) {
+      lightSrc = uploadedPreviewUrl;
+      darkSrc = uploadedPreviewUrl;
+    }
+    thumbImg.src = lightSrc;
+    previewHeaderLogo.src = lightSrc;
+    previewPdfLogo.src = lightSrc;
+    previewFooterLogo.src = darkSrc;
+  }
+
+  function updatePreview() {
+    var brandName = (fieldBrand.value || '').trim() || defaults.brandName;
+    var astrologerName = (fieldName.value || '').trim() || defaults.astrologerName;
+    var astrologerRole = (fieldRole.value || '').trim() || defaults.astrologerRole;
+    var contactEmail = (fieldEmail.value || '').trim() || defaults.contactEmail;
+    var whatsapp = (fieldWhatsapp.value || '').trim();
+    var instagram = cleanInstagram(fieldInstagram.value);
+    var website = cleanWebsite(fieldWebsite.value);
+    var theme = selectedTheme();
+
+    previewHeaderBar.style.background = theme.deep;
+    previewHeaderBar.style.borderBottomColor = theme.seal;
+    thumbBox.style.background = theme.deep;
+    thumbBox.style.borderColor = theme.seal;
+    previewPdfBanner.style.background = theme.deep;
+    previewPdfBanner.style.borderBottomColor = theme.seal;
+    previewPdfEmail.style.color = theme.sealLight;
+    previewFooterBrand.style.color = theme.deep;
+    previewColophonBrand.style.color = theme.deep;
+    previewPdfColophon.style.background = theme.colophonBg;
+    previewPdfColophon.style.borderColor = theme.colophonBorder;
+    previewColophonContacts.style.color = theme.accent;
+
+    previewHeaderBrand.textContent = brandName;
+    previewFooterBrand.textContent = brandName;
+    previewFooterName.textContent = astrologerName;
+    previewFooterRole.textContent = astrologerRole;
+    previewFooterEmail.textContent = contactEmail;
+    previewPdfBrand.textContent = brandName;
+    previewPdfAstrologer.textContent = astrologerName;
+    previewPdfEmail.textContent = contactEmail;
+    previewColophonBrand.textContent = brandName;
+    previewColophonMeta.textContent =
+      astrologerName + ' · ' + astrologerRole + ' · ' + contactEmail;
+
+    var pills = [];
+    if (whatsapp) {
+      pills.push('WhatsApp: ' + whatsapp);
+    }
+    if (instagram) {
+      pills.push(instagram);
+    }
+    if (website) {
+      pills.push(website);
+    }
+
+    previewFooterContacts.innerHTML = '';
+    pills.forEach(function (label) {
+      var span = document.createElement('span');
+      span.className = 'preview-contact-pill';
+      span.textContent = label;
+      previewFooterContacts.appendChild(span);
+    });
+    previewColophonContacts.textContent = pills.join(' · ');
+
+    updateLogos();
+  }
+
+  [fieldBrand, fieldName, fieldRole, fieldEmail, fieldWhatsapp, fieldInstagram, fieldWebsite].forEach(function (el) {
+    if (el) {
+      el.addEventListener('input', updatePreview);
+    }
+  });
+
+  Array.prototype.slice.call(document.querySelectorAll('input[name="theme_id"]')).forEach(function (radio) {
+    radio.addEventListener('change', updatePreview);
+  });
+
+  if (removeCheckbox) {
+    removeCheckbox.addEventListener('change', updatePreview);
+  }
+
+  if (fileInput) {
+    fileInput.addEventListener('change', function () {
+      var file = fileInput.files && fileInput.files[0];
+      if (!file) {
+        uploadedPreviewUrl = '';
+        updateLogos();
+        return;
+      }
+      if (removeCheckbox) {
+        removeCheckbox.checked = false;
+      }
+      var reader = new FileReader();
+      reader.onload = function (event) {
+        uploadedPreviewUrl = event.target.result || '';
+        updateLogos();
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  updatePreview();
+})();
+</script>
+{% endblock %}

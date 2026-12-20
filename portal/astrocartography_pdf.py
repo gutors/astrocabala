@@ -752,6 +752,7 @@ def render_astrocartography_pdf(
     *,
     client_share_url=None,
     relocated_transits=None,
+    brand=None,
 ):
     """Monta a prévia HTML (A4 landscape) e renderiza o documento WeasyPrint offline."""
     if chart.get('uncertainty') or not chart.get('utc'):
@@ -848,8 +849,9 @@ def render_astrocartography_pdf(
             top_margin_mm=16,
             bottom_margin_mm=13,
             first_bottom_margin_mm=12,
+            brand=brand,
         ),
-        'BRAND_BANNER': report_banner_html(compact=True),
+        'BRAND_BANNER': report_banner_html(compact=True, brand=brand),
         'NAME': escape(appointment['name']),
         'BIRTH': escape(birth_description(appointment['birth_label'])),
         'LOCATION': escape(appointment['location_label'].removesuffix(', Brasil')),
@@ -863,7 +865,7 @@ def render_astrocartography_pdf(
         'RELOCATED_TRANSITS_PAGE': relocated_transits_page,
     }
     html = re.sub(r'%%([A-Z_]+)%%', lambda match: values[match.group(1)], template)
-    colophon = report_colophon_html(compact=True)
+    colophon = report_colophon_html(compact=True, brand=brand)
     last_section_close = html.rfind('</section>')
     if last_section_close != -1:
         html = html[:last_section_close] + colophon + html[last_section_close:]
@@ -880,6 +882,7 @@ def export_astrocartography_pdf(
     ephemeris_path,
     *,
     client_share_url=None,
+    brand=None,
 ):
     """Gera o PDF binário astrocartográfico após validar a conferência histórica do horário."""
     if chart.get('birth', {}).get('historical_review_required'):
@@ -892,5 +895,6 @@ def export_astrocartography_pdf(
         catalog_path,
         ephemeris_path,
         client_share_url=client_share_url,
+        brand=brand,
     )
     return document.write_pdf()

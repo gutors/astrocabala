@@ -1,4 +1,12 @@
-{% extends 'base.html' %}{% block body %}
+{% extends 'base.html' %}
+
+{% block header_actions %}
+<nav class="header-actions" aria-label="Navegação do portal">
+  {% include '_chart_switcher.html' %}
+</nav>
+{% endblock %}
+
+{% block body %}
 <style>
 .admin-toolbar {
   display: flex;

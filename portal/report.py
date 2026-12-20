@@ -211,7 +211,7 @@ def _format_aspects_html(chart):
     return '<div class="aspects-grid">' + ''.join(items) + '</div>'
 
 
-def first_page(chart, name, birth, location):
+def first_page(chart, name, birth, location, *, brand=None):
     signs = _load_signs()
     by_id = {sign['id']: sign for sign in signs}
     points = chart['points']
@@ -271,8 +271,9 @@ def first_page(chart, name, birth, location):
             top_margin_mm=19,
             bottom_margin_mm=16,
             first_bottom_margin_mm=15,
+            brand=brand,
         ),
-        'BRAND_BANNER': report_banner_html(),
+        'BRAND_BANNER': report_banner_html(brand=brand),
         'FAMILY': SYM_FAMILY,
         'SVG': wheel_svg(chart),
         'NAME': escape(name),

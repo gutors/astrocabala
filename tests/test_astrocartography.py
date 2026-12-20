@@ -1522,6 +1522,68 @@ class AstrocartographyDualInterfaceTests(unittest.TestCase):
         self.assertEqual(inspect_invalid.status_code, 200)
         self.assertEqual(inspect_invalid.get_json()['horizon'], 'moradia')
 
+    def test_client_radar_section_and_endpoints(self):
+        client, token, path = self.app_client()
+        chart_id = self.create_case(client, token)
+        lisbon = search(DATA / 'catalog.sqlite', 'Lisbon')[0]
+
+        share_resp = client.post(
+            f'/mapas/{chart_id}/astrocartografia/compartilhar',
+            data={'csrf': token},
+            follow_redirects=False,
+        )
+        self.assertEqual(share_resp.status_code, 302)
+        store = Storage(path / 'atendimentos.sqlite')
+        share = store.get_astrocartography_share_for_chart(chart_id)
+        share_token = share['token']
+
+        page_resp = client.get(
+            f'/cliente/astrocartografia/{share_token}',
+            headers={'Host': 'portal.externo.example'},
+        )
+        self.assertEqual(page_resp.status_code, 200)
+        html = page_resp.get_data(as_text=True)
+
+        idx_map = html.index('id="explorar-mapa"')
+        idx_radar = html.index('id="radar-cidades"')
+        idx_saved = html.index('id="locais-salvos"')
+        self.assertLess(idx_map, idx_radar)
+        self.assertLess(idx_radar, idx_saved)
+        self.assertIn(f'/api/cliente/astrocartografia/{share_token}/radar', html)
+        self.assertIn(f'/api/cliente/astrocartografia/{share_token}/paises', html)
+
+        radar_default = client.get(
+            f'/api/cliente/astrocartografia/{share_token}/radar?region=south_america&radius_km=250',
+            headers={'Host': 'portal.externo.example'},
+        )
+        self.assertEqual(radar_default.status_code, 200)
+        default_payload = radar_default.get_json()
+        self.assertIn('cities', default_payload)
+        self.assertIn('mode', default_payload)
+        self.assertEqual(default_payload['radius_km'], 250)
+
+        radar_goal = client.get(
+            f'/api/cliente/astrocartografia/{share_token}/radar?region=world&radius_km=300&goal=carreira',
+            headers={'Host': 'portal.externo.example'},
+        )
+        self.assertEqual(radar_goal.status_code, 200)
+        self.assertEqual(radar_goal.get_json()['radius_km'], 300)
+
+        radar_clean = client.get(
+            f'/api/cliente/astrocartografia/{share_token}/radar?lat={lisbon["latitude"]}&lon={lisbon["longitude"]}&radius_km=250&line_keys_applied=1',
+            headers={'Host': 'portal.externo.example'},
+        )
+        self.assertEqual(radar_clean.status_code, 200)
+        clean_payload = radar_clean.get_json()
+        self.assertEqual(clean_payload['mode'], 'location')
+
+        countries_resp = client.get(
+            f'/api/cliente/astrocartografia/{share_token}/paises?q=Bra',
+            headers={'Host': 'portal.externo.example'},
+        )
+        self.assertEqual(countries_resp.status_code, 200)
+        self.assertIn('Brasil', countries_resp.get_json())
+
     def test_client_saved_places_crud_limits_dedup_and_isolation(self):
         client, token, path = self.app_client()
         chart_a = self.create_case(client, token)

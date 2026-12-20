@@ -1,0 +1,687 @@
+.birth-edit-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 990;
+  background: rgba(15, 36, 29, 0.52);
+  backdrop-filter: blur(2px);
+  opacity: 0;
+  transition: opacity var(--dur-base) var(--ease-standard);
+}
+
+.birth-edit-backdrop.is-open {
+  opacity: 1;
+}
+
+.birth-edit-backdrop[hidden] {
+  display: none;
+}
+
+.birth-edit-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1000;
+  width: min(500px, 94vw);
+  background: var(--paper);
+  border-left: 1px solid var(--line);
+  box-shadow: var(--shadow-drawer);
+  display: flex;
+  flex-direction: column;
+  transform: translateX(100%);
+  transition: transform var(--dur-sheet) cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.birth-edit-drawer.is-open {
+  transform: translateX(0);
+}
+
+.birth-edit-drawer[hidden] {
+  display: none;
+}
+
+.birth-edit-head {
+  padding: 18px 22px 16px;
+  background: var(--surface-tinted);
+  border-bottom: 1px solid var(--line);
+  flex: 0 0 auto;
+}
+
+.birth-edit-sheet-handle {
+  display: none;
+  width: 38px;
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--field-stroke);
+  margin: 0 auto 12px;
+}
+
+.birth-edit-head-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.birth-edit-head-copy {
+  min-width: 0;
+}
+
+.birth-edit-head-copy h2 {
+  margin: 0;
+  font-family: Georgia, serif;
+  font-size: 1.35rem;
+  font-weight: 400;
+  line-height: 1.2;
+  color: var(--deep);
+}
+
+.birth-edit-subtitle {
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.birth-edit-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--field-stroke);
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+
+.birth-edit-close:hover {
+  background: var(--surface-wash);
+  border-color: var(--accent);
+  color: var(--deep);
+}
+
+.birth-edit-loading {
+  padding: 36px 22px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 14.5px;
+}
+
+.birth-edit-form {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.birth-edit-form[hidden] {
+  display: none;
+}
+
+.birth-edit-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 20px 22px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.birth-edit-alert {
+  padding: 11px 13px;
+  border-radius: var(--radius-md);
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+
+.birth-edit-alert.is-error {
+  background: var(--error-wash);
+  border: 1px solid var(--error);
+  color: var(--error);
+}
+
+.bed-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.birth-edit-form label,
+.bed-label {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+  margin: 0;
+}
+
+.bed-optional {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.birth-edit-form input,
+.birth-edit-form select {
+  margin-top: 0;
+  min-height: 44px;
+  padding: 9px 11px;
+  font-size: 15px;
+  border: 1px solid var(--field-stroke);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.birth-edit-form input[type="date"],
+.birth-edit-form input[type="time"] {
+  height: 44px;
+  line-height: 1.2;
+  padding: 8px 10px;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.bed-row-name-gender {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: end;
+}
+
+.bed-row-datetime {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 10px;
+  align-items: end;
+}
+
+.bed-row-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-items: end;
+}
+
+.bed-segmented {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 3px;
+  border: 1px solid var(--field-stroke);
+  border-radius: var(--radius-md);
+  background: var(--surface-tinted);
+  gap: 3px;
+  min-height: 44px;
+}
+
+.bed-segmented-option {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 11px;
+  min-height: 36px;
+  border-radius: var(--radius-sm);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+  transition: background var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard);
+}
+
+.bed-segmented-option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.bed-segmented-option:has(input:checked) {
+  background: var(--accent);
+  color: var(--paper);
+  box-shadow: var(--shadow-hairline);
+}
+
+.bed-segmented-option:has(input:focus-visible) {
+  outline: 3px solid var(--gold);
+  outline-offset: 1px;
+}
+
+.bed-datetime-meta {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 2px;
+}
+
+.bed-link-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: 600 12.5px/1.2 system-ui, sans-serif;
+  padding: 3px 5px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.bed-link-btn:hover {
+  color: var(--deep);
+  background: var(--accent-wash);
+}
+
+.bed-sub-box {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 13px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background: var(--surface-tinted);
+  margin-top: 6px;
+}
+
+.bed-sub-box[hidden] {
+  display: none;
+}
+
+.bed-micro-pills {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+  padding: 3px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+.bed-micro-pill {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: 600 13px/1.2 system-ui, sans-serif;
+  padding: 8px 6px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.bed-micro-pill.is-active {
+  background: var(--accent);
+  color: var(--paper);
+}
+
+.bed-sub-note {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.bed-context-notice {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background: var(--warning-wash);
+}
+
+.bed-context-notice[hidden] {
+  display: none;
+}
+
+.bed-context-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.bed-context-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--deep);
+}
+
+.bed-context-notice p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+.bed-utc-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+
+.bed-utc-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--field-stroke);
+  background: var(--paper);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+
+.bed-city-selected {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 13px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background: var(--surface-tinted);
+}
+
+.bed-city-selected[hidden] {
+  display: none;
+}
+
+.bed-city-selected-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.bed-city-selected-text strong {
+  font-size: 14.5px;
+  color: var(--deep);
+}
+
+.bed-city-selected-text span {
+  font-size: 12.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.bed-city-btn {
+  appearance: none;
+  border: 1px solid var(--field-stroke);
+  background: var(--paper);
+  color: var(--ink);
+  font: 600 13px/1.2 system-ui, sans-serif;
+  padding: 7px 11px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.bed-city-btn:hover {
+  border-color: var(--accent);
+  color: var(--deep);
+}
+
+.bed-city-combobox[hidden] {
+  display: none;
+}
+
+.bed-city-search-wrap {
+  position: relative;
+}
+
+.bed-city-icon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.birth-edit-form .bed-city-input {
+  padding-left: 38px;
+}
+
+.bed-city-results {
+  margin-top: 6px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background: var(--paper);
+  max-height: 210px;
+  overflow-y: auto;
+  box-shadow: var(--shadow-dropdown);
+}
+
+.bed-city-results:empty {
+  display: none;
+}
+
+.bed-city-result-btn {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 9px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  font: 600 14px/1.3 system-ui, sans-serif;
+}
+
+.bed-city-result-btn:last-child {
+  border-bottom: 0;
+}
+
+.bed-city-result-btn:hover {
+  background: var(--surface-tinted);
+}
+
+.bed-city-result-btn span {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.bed-city-helper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 6px;
+  flex-wrap: wrap;
+}
+
+.bed-preserve-note {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.birth-edit-foot {
+  padding: 14px 22px;
+  border-top: 1px solid var(--line);
+  background: var(--surface-tinted);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex: 0 0 auto;
+}
+
+.birth-edit-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-radius: var(--radius-md);
+  font: 600 14.5px/1.3 system-ui, sans-serif;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+
+.birth-edit-btn-secondary {
+  background: var(--paper);
+  color: var(--ink);
+  border-color: var(--field-stroke);
+}
+
+.birth-edit-btn-secondary:hover {
+  background: var(--surface-wash);
+  border-color: var(--accent);
+}
+
+.birth-edit-btn-primary {
+  background: var(--accent);
+  color: var(--paper);
+  border-color: var(--accent);
+  box-shadow: var(--shadow-hairline);
+}
+
+.birth-edit-btn-primary:hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+.birth-edit-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+/* Banner de resumo após recálculo */
+.birth-edit-feedback {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 13px 16px;
+  margin-bottom: 18px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--accent);
+  background: var(--accent-wash);
+  color: var(--deep);
+}
+
+.birth-edit-feedback-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.birth-edit-feedback-summary {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--deep);
+}
+
+.birth-edit-feedback-warning {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+.birth-edit-feedback-close {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--deep);
+  padding: 4px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.birth-edit-feedback-close:hover {
+  background: rgba(24, 62, 51, 0.1);
+}
+
+/* Aviso discreto em ponto cujo comentário autoral ficou de um signo anterior */
+.point-stale-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 8px;
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--gold);
+  background: var(--warning-wash);
+  color: var(--deep);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+@media (max-width: 700px) {
+  .birth-edit-drawer {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    max-height: 92vh;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+    border-radius: 14px 14px 0 0;
+    transform: translateY(100%);
+  }
+
+  .birth-edit-drawer.is-open {
+    transform: translateY(0);
+  }
+
+  .birth-edit-sheet-handle {
+    display: block;
+  }
+
+  .birth-edit-head {
+    padding: 10px 16px 14px;
+  }
+
+  .birth-edit-body {
+    padding: 16px;
+  }
+
+  .birth-edit-foot {
+    padding: 12px 16px;
+    justify-content: stretch;
+  }
+
+  .birth-edit-foot .birth-edit-btn {
+    flex: 1 1 0;
+  }
+
+  .bed-row-name-gender {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -554,8 +554,39 @@
   }
 
   .intake-appt-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
     padding: 10px 0;
     border-bottom: 1px solid var(--bg);
+  }
+
+  .intake-appt-item-main {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .intake-appt-edit-btn {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--line);
+    background: var(--paper);
+    color: var(--muted);
+    cursor: pointer;
+    transition: background var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard);
+  }
+
+  .intake-appt-edit-btn:hover {
+    background: var(--accent-wash);
+    border-color: var(--accent);
+    color: var(--deep);
   }
 
   .intake-appt-item:last-child {
@@ -603,6 +634,8 @@
 
 <h1>Novo atendimento</h1>
 <p class="lead">Informe os dados de nascimento e selecione a cidade para calcular o mapa.</p>
+
+{% include '_birth_edit_feedback.html' %}
 
 {% if error %}
   <p class="error" role="alert">{{ error }}</p>
@@ -816,8 +849,22 @@
     {% for item in appointments %}
       {% if item.latest_chart_id %}
         <div class="intake-appt-item">
-          <a href="/mapas/{{ item.latest_chart_id }}">{{ item.data.name }}</a><br>
-          <span class="muted">{{ item.data.birth_label }}</span>
+          <div class="intake-appt-item-main">
+            <a href="/mapas/{{ item.latest_chart_id }}">{{ item.data.name }}</a><br>
+            <span class="muted">{{ item.data.birth_label }}</span>
+          </div>
+          <button
+            type="button"
+            class="intake-appt-edit-btn"
+            data-edit-birth-chart="{{ item.latest_chart_id }}"
+            aria-label="Editar dados de nascimento de {{ item.data.name }}"
+            title="Editar dados de nascimento"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 20h9"></path>
+              <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+            </svg>
+          </button>
         </div>
       {% endif %}
     {% else %}

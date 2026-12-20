@@ -3,29 +3,30 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#183e33">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="AstroCabala">
-  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
-  <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='icons/apple-touch-icon.png') }}">
+  <meta name="apple-mobile-web-app-title" content="{{ brand.brand_name }}">
+  <link rel="icon" type="{{ brand.favicon_mime }}" href="{{ brand.favicon_url }}">
+  <link rel="apple-touch-icon" sizes="180x180" href="{{ brand.apple_touch_icon_url }}">
   <link rel="manifest" href="/cliente/astrocartografia/{{ client_token }}/manifest.webmanifest">
-  <title>Momento do Céu · {{ client_name }} · AstroCabala</title>
+  <title>Momento do Céu · {{ client_name }} · {{ brand.brand_name }}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='tokens.css') }}">
+  {% include '_brand_theme_vars.html' %}
   <link rel="stylesheet" href="{{ url_for('static', filename='astro_client.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='relocated_transits.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='voice_audio.css') }}">
 </head>
-<body>
+<body data-brand-name="{{ brand.brand_name }}" data-brand-icon="{{ brand.icon_192_url }}">
   <header class="client-header">
     <div class="client-header-brand">
       <div class="client-header-mark">
         <img
-          src="{{ url_for('static', filename='logo-astrocabala-light.svg') }}"
+          src="{{ brand.logo_light_url }}"
           width="40"
           height="40"
-          alt="AstroCabala"
+          alt="{{ brand.brand_name }}"
+          class="{% if brand.has_custom_logo %}is-custom{% endif %}"
         >
         <div>
           <h1>Momento do Céu · {{ client_name }}</h1>
@@ -283,23 +284,7 @@
       </div>
     </section>
 
-    <footer class="client-footer">
-      <div class="client-footer-inner">
-        <img
-          src="{{ url_for('static', filename='logo-astrocabala.svg') }}"
-          width="38"
-          height="38"
-          alt="AstroCabala"
-        >
-        <div class="client-footer-body">
-          <p class="client-footer-brand">AstroCabala</p>
-          <p class="client-footer-author">
-            <strong>Gustavo Schmid de Jesus</strong> · Astrólogo Cabalístico ·
-            <a href="mailto:gustavoastrocabala@gmail.com">gustavoastrocabala@gmail.com</a>
-          </p>
-        </div>
-      </div>
-    </footer>
+    {% include '_client_footer.html' %}
   </main>
 
   <div class="rt-toast" id="rt-toast" role="status" aria-live="polite"></div>

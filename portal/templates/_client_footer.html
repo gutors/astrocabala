@@ -1,0 +1,52 @@
+<footer class="client-footer">
+  <div class="client-footer-inner">
+    <img
+      src="{{ brand.logo_url }}"
+      width="38"
+      height="38"
+      alt="{{ brand.brand_name }}"
+      class="client-footer-logo{% if brand.has_custom_logo %} is-custom{% endif %}"
+    >
+    <div class="client-footer-body">
+      <p class="client-footer-brand">{{ brand.brand_name }}</p>
+      <p class="client-footer-author">
+        <strong>{{ brand.astrologer_name }}</strong> · {{ brand.astrologer_role }} ·
+        <a href="mailto:{{ brand.contact_email }}">{{ brand.contact_email }}</a>
+      </p>
+      {% if brand.has_extra_contacts %}
+      <nav class="client-footer-contacts" aria-label="Canais de contato">
+        {% if brand.whatsapp_url %}
+        <a
+          class="client-footer-contact-link"
+          href="{{ brand.whatsapp_url }}"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          WhatsApp: {{ brand.whatsapp_display }}
+        </a>
+        {% endif %}
+        {% if brand.instagram_url %}
+        <a
+          class="client-footer-contact-link"
+          href="{{ brand.instagram_url }}"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          @{{ brand.instagram_handle }}
+        </a>
+        {% endif %}
+        {% if brand.website_url %}
+        <a
+          class="client-footer-contact-link"
+          href="{{ brand.website_url }}"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {{ brand.website_display }}
+        </a>
+        {% endif %}
+      </nav>
+      {% endif %}
+    </div>
+  </div>
+</footer>

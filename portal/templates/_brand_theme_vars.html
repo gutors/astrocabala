@@ -1,0 +1,18 @@
+<meta name="theme-color" content="{{ brand.theme.deep }}">
+{% if brand.theme.id != 'cabala' %}
+<style>
+  :root {
+    --deep: {{ brand.theme.deep }};
+    --accent: {{ brand.theme.accent }};
+    --accent-hover: {{ brand.theme.accent_hover }};
+    --seal-gold: {{ brand.theme.seal_gold }};
+    --seal-gold-light: {{ brand.theme.seal_gold_light }};
+    --gold: {{ brand.theme.gold }};
+    --bg: {{ brand.theme.bg }};
+    --surface-wash: {{ brand.theme.surface_wash }};
+    --accent-wash: {{ brand.theme.accent_wash }};
+    --line: {{ brand.theme.line }};
+    --line-subtle: {{ brand.theme.line_subtle }};
+  }
+</style>
+{% endif %}

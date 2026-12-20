@@ -1,0 +1,30 @@
+{% if birth_edit_feedback %}
+  <div class="birth-edit-feedback" role="status" aria-live="polite">
+    <div class="birth-edit-feedback-body">
+      <p class="birth-edit-feedback-summary">{{ birth_edit_feedback.summary }}</p>
+      {% if birth_edit_feedback.stale_points %}
+        <p class="birth-edit-feedback-warning">
+          Seus textos autorais foram preservados. Como o signo mudou em
+          <strong>{{ birth_edit_feedback.stale_points | map(attribute='label') | join(', ') }}</strong>,
+          revise esses comentários abaixo antes de exportar.
+        </p>
+      {% endif %}
+      {% if birth_edit_feedback.stale_elements %}
+        <p class="birth-edit-feedback-warning">
+          A pontuação dos elementos mudou com o novo horário, mas suas recomendações personalizadas dos elementos foram preservadas.
+        </p>
+      {% endif %}
+    </div>
+    <button
+      type="button"
+      class="birth-edit-feedback-close"
+      data-dismiss-birth-feedback
+      aria-label="Fechar aviso"
+    >
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <line x1="18" y1="6" x2="6" y2="18"></line>
+        <line x1="6" y1="6" x2="18" y2="18"></line>
+      </svg>
+    </button>
+  </div>
+{% endif %}

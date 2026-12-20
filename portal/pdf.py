@@ -131,7 +131,7 @@ REPORT_STYLES = """<style>
 </style>"""
 
 
-def _questions_page_html(revision):
+def _questions_page_html(revision, *, brand=None):
     items = normalize_questions(revision)
     if len(items) == 1:
         item = items[0]
@@ -139,7 +139,7 @@ def _questions_page_html(revision):
             '<article class="report-page">'
             f'<h1>Sua pergunta</h1><p>{_text(item.get("question"))}</p>'
             f'<h2>Leitura</h2><p>{_text(item.get("answer"))}</p>'
-            + report_colophon_html()
+            + report_colophon_html(brand=brand)
             + '</article>'
         )
     sections = []
@@ -156,15 +156,21 @@ def _questions_page_html(revision):
         '<article class="report-page">'
         '<h1>Suas perguntas</h1>'
         + ''.join(sections)
-        + report_colophon_html()
+        + report_colophon_html(brand=brand)
         + '</article>'
     )
 
 
-def render_revision(chart, appointment, revision):
+def render_revision(chart, appointment, revision, *, brand=None):
     if not chart.get('birth'):
         raise ValueError('O mapa precisa conter os dados de fuso e nascimento')
-    page = first_page(chart, appointment['name'], appointment['birth_label'], appointment['location_label'])
+    page = first_page(
+        chart,
+        appointment['name'],
+        appointment['birth_label'],
+        appointment['location_label'],
+        brand=brand,
+    )
     comments = comments_page(chart, revision.get('comments', []))
     elements = elements_page(chart, revision.get('elements'))
     tikun = tikun_page(chart, revision.get('tikun'))
@@ -174,17 +180,17 @@ def render_revision(chart, appointment, revision):
         + elements
         + tikun
         + transits
-        + _questions_page_html(revision)
+        + _questions_page_html(revision, brand=brand)
     )
     html = page.replace('<header>', REPORT_STYLES + '<header>', 1).replace('</html>', chapters + '</html>')
     document = HTML(string=html, url_fetcher=_safe_fetch).render()
     return html, document
 
 
-def export_revision(chart, appointment, revision):
+def export_revision(chart, appointment, revision, *, brand=None):
     if chart.get('birth', {}).get('historical_review_required'):
         raise ValueError('Confirme o horário histórico antes de exportar')
-    _, document = render_revision(chart, appointment, revision)
+    _, document = render_revision(chart, appointment, revision, brand=brand)
     count = len(document.pages)
     has_transits = bool((revision.get('transits') or {}).get('items'))
     max_pages = MAX_REPORT_PAGES + 1 if has_transits else MAX_REPORT_PAGES

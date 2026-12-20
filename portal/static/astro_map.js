@@ -1286,15 +1286,26 @@
     const serial = ++state.radarSerial;
 
     const params = new URLSearchParams();
-    params.set('method', mapData.method);
     params.set('radius_km', String(mapData.radius_km));
-    params.set('filter_applied', '1');
-    for (const body of state.activeBodies) {
-      params.append('bodies', body);
-    }
-    params.set('angles_applied', '1');
-    for (const angle of state.activeAngles) {
-      params.append('angles', angle);
+    if (isClientMode) {
+      if (state.activeGoalId) {
+        params.set('goal', state.activeGoalId);
+      } else if (state.allowedLineKeys !== null) {
+        params.set('line_keys_applied', '1');
+        for (const key of state.allowedLineKeys) {
+          params.append('line_keys', key);
+        }
+      }
+    } else {
+      params.set('method', mapData.method);
+      params.set('filter_applied', '1');
+      for (const body of state.activeBodies) {
+        params.append('bodies', body);
+      }
+      params.set('angles_applied', '1');
+      for (const angle of state.activeAngles) {
+        params.append('angles', angle);
+      }
     }
 
     if (targetScope.type === 'point') {
@@ -1665,9 +1676,7 @@
     if (state.lastInspect) {
       renderInspector(state.lastInspect.payload, state.lastInspect.fallbackTitle);
     }
-    if (!isClientMode) {
-      refreshRadar(state.radarScope);
-    }
+    refreshRadar(state.radarScope);
   }
 
   document.querySelectorAll('[data-astro-goal]').forEach((btn) => {
@@ -2143,7 +2152,7 @@
           Number(place.longitude),
           place.location_id || null,
           place.name || '',
-          { updateRadar: false }
+          { updateRadar: true }
         );
         return;
       }
@@ -2202,7 +2211,7 @@
 
       mapEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
       map.setView([lat, lon], 6);
-      inspectPoint(lat, lon, cityId, name, { updateRadar: false });
+      inspectPoint(lat, lon, cityId, name, { updateRadar: true });
     });
   });
 
@@ -2550,7 +2559,8 @@
         countrySearchResults.classList.remove('is-open');
         return;
       }
-      const response = await fetch('/api/paises?q=' + encodeURIComponent(query));
+      const countriesUrl = apiUrls.countries || '/api/paises';
+      const response = await fetch(countriesUrl + '?q=' + encodeURIComponent(query));
       if (!response.ok || current !== countrySerial) {
         return;
       }

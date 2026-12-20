@@ -1,5 +1,6 @@
 """Interface local do piloto; não iniciar com endereço público."""
 
+import copy
 from datetime import datetime, timedelta
 import ipaddress
 import math
@@ -78,6 +79,17 @@ from portal.astrocartography_pdf import (
     render_astrocartography_pdf,
 )
 from portal.astrocartography_svg import ANGLE_STYLES, BODY_COLORS, load_map_data
+from portal.branding import (
+    BRAND_THEMES,
+    BrandingValidationError,
+    DEFAULT_BRAND,
+    logo_file_path,
+    process_and_save_logo,
+    regenerate_pwa_icons,
+    remove_logo_files,
+    resolve_branding,
+    validate_branding_form,
+)
 from portal.glyphs import planet_icon
 from portal.civil_time import pinned_zone, utc_candidates
 from portal.domain import (
@@ -284,7 +296,14 @@ def _build_mandala_context(chart, sign_names):
     }
 
 
-def _build_edit_context(store, chart_id, *, error=None, ephemeris_path=None):
+def _build_edit_context(
+    store,
+    chart_id,
+    *,
+    error=None,
+    ephemeris_path=None,
+    birth_edit_feedback=None,
+):
     saved = store.get_chart(chart_id)
     appointment = store.get_appointment(saved['appointment_id'])
     chart = saved['data']
@@ -425,7 +444,233 @@ def _build_edit_context(store, chart_id, *, error=None, ephemeris_path=None):
         'mandala': _build_mandala_context(chart, sign_names),
         'transits_editor': transits_editor,
         'error': error,
+        'birth_edit_feedback': birth_edit_feedback,
     }
+
+
+def _load_sign_names():
+    dictionary = json.loads(
+        (Path(__file__).resolve().parent.parent / 'signs_dictionary.json').read_text(
+            encoding='utf-8'
+        )
+    )
+    return {item['id']: item['sign_name_pt'] for item in dictionary['signs']}
+
+
+def _build_birth_edit_payload(chart_id, appointment, chart):
+    """Monta os valores atuais de nascimento para pré-preencher o drawer de edição."""
+    birth = chart.get('birth') or {}
+    uncertainty = chart.get('uncertainty')
+    if uncertainty == 'unknown':
+        time_certainty = 'unknown'
+    elif uncertainty:
+        time_certainty = 'approximate'
+    else:
+        time_certainty = 'exact'
+
+    local_raw = birth.get('local') or ''
+    local_end_raw = birth.get('local_end') or ''
+    birth_date = ''
+    birth_time = ''
+    end_date = ''
+    end_time = ''
+
+    if local_raw:
+        start_dt = datetime.fromisoformat(local_raw)
+        birth_date = start_dt.date().isoformat()
+        if time_certainty != 'unknown':
+            birth_time = start_dt.strftime('%H:%M')
+
+    if local_end_raw and time_certainty == 'approximate':
+        end_dt = datetime.fromisoformat(local_end_raw)
+        if end_dt.date().isoformat() != birth_date:
+            end_date = end_dt.date().isoformat()
+        end_time = end_dt.strftime('%H:%M')
+
+    location = dict(birth.get('location') or {})
+    location_label = appointment.get('location_label') or ', '.join(
+        filter(
+            None,
+            (
+                location.get('name'),
+                location.get('region'),
+                location.get('country'),
+            ),
+        )
+    )
+    review = birth.get('historical_review') or {}
+    offset_minutes = ''
+    historical_source = ''
+    covers_window = False
+    historical_review_kind = review.get('kind') or ''
+    if historical_review_kind == 'correction':
+        offset_seconds = review.get('offset_seconds')
+        if isinstance(offset_seconds, int) and not isinstance(offset_seconds, bool):
+            offset_minutes = str(offset_seconds // 60)
+        historical_source = review.get('source') or ''
+        covers_window = bool(review.get('covers_window'))
+
+    selected_utc = chart.get('utc') or ''
+    selected_end_utc = ''
+    utc_window = chart.get('utc_window') or {}
+    if not selected_utc and utc_window.get('start'):
+        selected_utc = utc_window['start']
+    if utc_window.get('end_exclusive') and time_certainty == 'approximate':
+        end_excl = datetime.fromisoformat(utc_window['end_exclusive'])
+        selected_end_utc = (end_excl - timedelta(microseconds=1)).isoformat()
+
+    return {
+        'chart_id': chart_id,
+        'name': appointment.get('name', ''),
+        'gender': appointment.get('gender', 'female'),
+        'birth_label': appointment.get('birth_label', ''),
+        'location_label': location_label,
+        'time_certainty': time_certainty,
+        'birth_date': birth_date,
+        'birth_time': birth_time,
+        'end_date': end_date,
+        'end_time': end_time,
+        'location': location,
+        'historical_review': historical_review_kind,
+        'offset_minutes': offset_minutes,
+        'historical_source': historical_source,
+        'covers_window': covers_window,
+        'selected_utc': selected_utc,
+        'selected_end_utc': selected_end_utc,
+    }
+
+
+def _format_sign_pt(sign, sign_names):
+    if not sign:
+        return 'Pendente'
+    return sign_names.get(sign, sign)
+
+
+def _summarize_chart_changes(old_chart, new_chart, sign_names):
+    """Resume em uma linha curta o antes → depois dos pontos principais após recálculo."""
+    priority_keys = (
+        'ascendant',
+        'sun',
+        'moon',
+        'midheaven',
+        'north_node',
+        'mercury',
+        'venus',
+        'mars',
+        'jupiter',
+        'saturn',
+        'uranus',
+        'neptune',
+        'pluto',
+    )
+    labels = {key: label for key, _, label in POINT_LABELS}
+    changes = []
+    for key in priority_keys:
+        old_sign = (old_chart.get('points', {}).get(key) or {}).get('sign')
+        new_sign = (new_chart.get('points', {}).get(key) or {}).get('sign')
+        if old_sign != new_sign:
+            changes.append(
+                f"{labels.get(key, key)}: "
+                f"{_format_sign_pt(old_sign, sign_names)} → {_format_sign_pt(new_sign, sign_names)}"
+            )
+
+    if changes:
+        shown = changes[:4]
+        extra = len(changes) - len(shown)
+        suffix = f" (+{extra} outros)" if extra > 0 else ""
+        return "Mapa recalculado · " + " · ".join(shown) + suffix
+
+    if old_chart.get('uncertainty') != new_chart.get('uncertainty'):
+        return "Mapa recalculado · Precisão do horário atualizada."
+
+    return "Mapa recalculado · Dados atualizados (os signos principais permaneceram os mesmos)."
+
+
+def _reconcile_revision_after_edit(
+    latest_revision,
+    old_chart,
+    new_chart,
+    old_gender,
+    new_gender,
+    sign_names,
+):
+    """Atualiza textos ainda no padrão automático e preserva textos escritos à mão."""
+    if latest_revision is None:
+        return None, [], False
+
+    reconciled = copy.deepcopy(latest_revision['data'])
+    label_to_key = {label: key for key, _, label in POINT_LABELS}
+    stale_points = []
+    changed_anything = False
+
+    comments = reconciled.get('comments')
+    if isinstance(comments, list):
+        for entry in comments:
+            title = entry.get('title')
+            key = label_to_key.get(title)
+            if not key:
+                continue
+            old_sign = (old_chart.get('points', {}).get(key) or {}).get('sign')
+            new_sign = (new_chart.get('points', {}).get(key) or {}).get('sign')
+            old_default = (
+                default_point_comment(key, old_sign, gender=old_gender)
+                if old_sign
+                else ''
+            )
+            new_default = (
+                default_point_comment(key, new_sign, gender=new_gender)
+                if new_sign
+                else ''
+            )
+            current_text = (entry.get('text') or '').strip()
+            if not current_text or current_text == old_default.strip():
+                if entry.get('text', '') != new_default:
+                    entry['text'] = new_default
+                    changed_anything = True
+            elif old_sign != new_sign:
+                stale_points.append({
+                    'key': key,
+                    'label': title,
+                    'old_sign': _format_sign_pt(old_sign, sign_names),
+                    'new_sign': _format_sign_pt(new_sign, sign_names),
+                })
+
+    old_default_elements = default_elements_notes(old_chart['points'])
+    new_default_elements = default_elements_notes(new_chart['points'])
+    current_elements = (reconciled.get('elements') or '').strip()
+    stale_elements = False
+    if not current_elements or current_elements == old_default_elements.strip():
+        if reconciled.get('elements', '') != new_default_elements:
+            reconciled['elements'] = new_default_elements
+            changed_anything = True
+    else:
+        old_totals = element_analysis(old_chart['points'])['totals']
+        new_totals = element_analysis(new_chart['points'])['totals']
+        if old_totals != new_totals:
+            stale_elements = True
+
+    if not changed_anything:
+        return None, stale_points, stale_elements
+    return reconciled, stale_points, stale_elements
+
+
+def _safe_return_to(raw_url, chart_id, chart):
+    """Garante redirecionamento seguro após editar dados do mapa."""
+    default_url = f'/mapas/{chart_id}'
+    candidate = (raw_url or '').strip()
+    if not candidate or not candidate.startswith('/') or candidate.startswith('//'):
+        return default_url
+    if '\r' in candidate or '\n' in candidate:
+        return default_url
+    if candidate.startswith(f'/mapas/{chart_id}/astrocartografia') and chart.get('uncertainty'):
+        return default_url
+    allowed_prefixes = (
+        f'/mapas/{chart_id}',
+        '/',
+    )
+    if candidate == '/' or candidate.startswith(f'/mapas/{chart_id}'):
+        return candidate
+    return default_url
 
 
 def split_corrections(form, start, end):
@@ -633,8 +878,10 @@ def _build_interactive_map_data(
         payload['max_saved_places'] = MAX_CLIENT_SAVED_PLACES
         payload['api_urls'] = {
             'inspect': f'/api/cliente/astrocartografia/{client_token}/inspecionar',
+            'radar': f'/api/cliente/astrocartografia/{client_token}/radar',
             'cities': f'/api/cliente/astrocartografia/{client_token}/cidades',
             'search': f'/api/cliente/astrocartografia/{client_token}/buscar',
+            'countries': f'/api/cliente/astrocartografia/{client_token}/paises',
             'geometry': f'/api/cliente/astrocartografia/{client_token}/geometria',
             'saved_places': f'/api/cliente/astrocartografia/{client_token}/locais-salvos',
         }
@@ -709,6 +956,7 @@ PUBLIC_GET_PREFIXES = (
     '/api/cliente/astrocartografia/',
     '/cliente/transitos/',
     '/api/cliente/transitos/',
+    '/marca/',
     '/static/',
     '/auth/',
     '/apple-touch-icon',
@@ -907,30 +1155,60 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
         _require_owner_access(g.user)
         return None
 
+    def _resolve_user_branding(user, *, include_logo_data_uri=False):
+        if not user or not user.get('white_label_enabled'):
+            return DEFAULT_BRAND
+        row = store.get_user_branding(user['id'])
+        return resolve_branding(
+            user=user,
+            branding_row=row,
+            data_dir=root,
+            include_logo_data_uri=include_logo_data_uri,
+        )
+
+    def _resolve_appointment_branding(appointment_id, *, include_logo_data_uri=False):
+        try:
+            owner_id = store.owner_of('appointment', appointment_id)
+        except KeyError:
+            return DEFAULT_BRAND
+        if owner_id is None:
+            return DEFAULT_BRAND
+        owner = store.get_user(owner_id)
+        return _resolve_user_branding(
+            owner,
+            include_logo_data_uri=include_logo_data_uri,
+        )
+
     @app.context_processor
     def inject_token():
+        user = g.get('user')
         return {
             'csrf': session.setdefault('csrf', secrets.token_urlsafe(32)),
-            'current_user': g.get('user'),
+            'current_user': user,
+            'brand': _resolve_user_branding(user),
             'local_dev_mode': local_dev_mode,
         }
 
-    def _build_pwa_manifest(*, start_url='/', name='AstroCabala', description=None):
-        return {
-            'id': start_url,
-            'name': name,
-            'short_name': 'AstroCabala',
-            'description': (
-                description
-                or 'Portal de autoconhecimento, mapa natal e astrocartografia.'
-            ),
-            'lang': 'pt-BR',
-            'start_url': start_url,
-            'scope': '/',
-            'display': 'standalone',
-            'background_color': '#edf3ef',
-            'theme_color': '#183e33',
-            'icons': [
+    def _build_pwa_manifest(*, start_url='/', name=None, description=None, brand=None):
+        active_brand = brand or DEFAULT_BRAND
+        brand_name = active_brand.brand_name
+        if active_brand.has_custom_logo:
+            icons = [
+                {
+                    'src': active_brand.icon_192_url,
+                    'sizes': '192x192',
+                    'type': 'image/png',
+                    'purpose': 'any',
+                },
+                {
+                    'src': active_brand.icon_512_url,
+                    'sizes': '512x512',
+                    'type': 'image/png',
+                    'purpose': 'any maskable',
+                },
+            ]
+        else:
+            icons = [
                 {
                     'src': url_for('static', filename='icons/icon-192.png'),
                     'sizes': '192x192',
@@ -949,23 +1227,49 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
                     'type': 'image/png',
                     'purpose': 'maskable',
                 },
-            ],
+            ]
+        return {
+            'id': start_url,
+            'name': name or brand_name,
+            'short_name': brand_name[:24],
+            'description': (
+                description
+                or f'{brand_name} · Portal de autoconhecimento, mapa natal e astrocartografia.'
+            ),
+            'lang': 'pt-BR',
+            'start_url': start_url,
+            'scope': '/',
+            'display': 'standalone',
+            'background_color': active_brand.theme.bg,
+            'theme_color': active_brand.theme.deep,
+            'icons': icons,
         }
 
     @app.get('/health')
     def health():
         return jsonify({'status': 'ok'})
 
+    @app.get('/marca/<token>/<filename>')
+    def brand_asset(token, filename):
+        asset_path = logo_file_path(root, token, filename)
+        if asset_path is None or not asset_path.is_file():
+            abort(404)
+        response = send_file(asset_path, mimetype='image/png')
+        response.headers['Cache-Control'] = 'public, max-age=31536000, immutable'
+        return response
+
     @app.get('/manifest.webmanifest')
     def pwa_manifest():
+        user = _current_user()
+        brand = _resolve_user_branding(user)
         payload = json.dumps(
-            _build_pwa_manifest(),
+            _build_pwa_manifest(brand=brand),
             ensure_ascii=False,
         )
         return Response(
             payload,
             mimetype='application/manifest+json',
-            headers={'Cache-Control': 'public, max-age=3600'},
+            headers={'Cache-Control': 'private, max-age=300'},
         )
 
     @app.get('/sw.js')
@@ -989,13 +1293,40 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
         response.headers['Cache-Control'] = 'public, max-age=86400'
         return response
 
+    def _pop_birth_edit_feedback(chart_id=None):
+        feedback = session.get('birth_edit_feedback')
+        if not isinstance(feedback, dict):
+            return None
+        if chart_id is not None and feedback.get('chart_id') != chart_id:
+            return None
+        return session.pop('birth_edit_feedback', None)
+
     @app.get('/')
     def index():
         return render_template(
             'index.html',
             appointments=store.list_appointments(owner_user_id=g.user['id']),
             error=request.args.get('error'),
+            birth_edit_feedback=_pop_birth_edit_feedback(),
         )
+
+    @app.get('/api/atendimentos')
+    def api_appointments():
+        appointments = store.list_appointments(owner_user_id=g.user['id'])
+        items = []
+        for item in appointments:
+            chart_id = item.get('latest_chart_id')
+            if not chart_id:
+                continue
+            data = item.get('data') or {}
+            items.append({
+                'appointment_id': item['id'],
+                'chart_id': chart_id,
+                'name': data.get('name', ''),
+                'birth_label': data.get('birth_label', ''),
+                'location_label': data.get('location_label', ''),
+            })
+        return jsonify({'items': items})
 
     @app.get('/admin/atendimentos')
     def admin_appointments():
@@ -1048,11 +1379,18 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
 
     @app.post('/admin/usuarios')
     def admin_create_user():
+        role = request.form.get('role', 'astrologer')
+        white_label_enabled = (
+            True
+            if role == 'admin'
+            else request.form.get('white_label_enabled') == '1'
+        )
         try:
             store.create_user(
                 request.form.get('email', ''),
                 request.form.get('name', ''),
-                request.form.get('role', 'astrologer'),
+                role,
+                white_label_enabled=white_label_enabled,
             )
         except ValueError as exc:
             return redirect(url_for('admin_users', error=str(exc)))
@@ -1071,6 +1409,138 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             ))
         store.set_user_active(user_id, activate)
         return redirect(url_for('admin_users'))
+
+    @app.post('/admin/usuarios/<int:user_id>/editar')
+    def admin_update_user(user_id):
+        target = store.get_user(user_id)
+        if target is None:
+            abort(404)
+        is_server_admin = target['email'] in auth_config.admin_emails
+        is_self = target['id'] == g.user['id']
+
+        name = request.form.get('name', target['name'])
+        if is_server_admin:
+            email = target['email']
+            role = 'admin'
+            active = True
+            white_label_enabled = True
+        elif is_self:
+            email = request.form.get('email', target['email'])
+            role = target['role']
+            active = True
+            white_label_enabled = (
+                True
+                if role == 'admin'
+                else request.form.get('white_label_enabled') == '1'
+            )
+        else:
+            email = request.form.get('email', target['email'])
+            role = request.form.get('role', target['role'])
+            active = request.form.get('active', '1' if target['active'] else '0') == '1'
+            white_label_enabled = request.form.get('white_label_enabled') == '1'
+
+        try:
+            store.update_user(
+                user_id,
+                email=email,
+                name=name,
+                role=role,
+                active=active,
+                white_label_enabled=white_label_enabled,
+            )
+        except ValueError as exc:
+            return redirect(url_for('admin_users', error=str(exc)))
+        return redirect(url_for('admin_users'))
+
+    @app.post('/admin/usuarios/<int:user_id>/remover')
+    def admin_delete_user(user_id):
+        target = store.get_user(user_id)
+        if target is None:
+            abort(404)
+        if target['id'] == g.user['id'] or target['email'] in auth_config.admin_emails:
+            return redirect(url_for(
+                'admin_users',
+                error='Este usuário não pode ser removido por aqui.',
+            ))
+        old_branding = store.get_user_branding(user_id)
+        if old_branding and old_branding.get('logo_token'):
+            remove_logo_files(root, old_branding['logo_token'])
+        store.delete_user(user_id)
+        return redirect(url_for('admin_users'))
+
+    @app.get('/configuracoes/marca')
+    def brand_settings():
+        if not g.user.get('white_label_enabled'):
+            abort(403)
+        saved_branding = store.get_user_branding(g.user['id']) or {}
+        effective_brand = _resolve_user_branding(g.user)
+        return render_template(
+            'brand_settings.html',
+            saved_branding=saved_branding,
+            effective_brand=effective_brand,
+            themes=BRAND_THEMES,
+            default_brand=DEFAULT_BRAND,
+            error=request.args.get('error'),
+            saved=request.args.get('salvo') == '1',
+            restored=request.args.get('restaurado') == '1',
+        )
+
+    @app.post('/configuracoes/marca')
+    def save_brand_settings():
+        if not g.user.get('white_label_enabled'):
+            abort(403)
+        existing = store.get_user_branding(g.user['id']) or {}
+        old_token = existing.get('logo_token', '')
+        old_filename = existing.get('logo_filename', '')
+        old_theme_id = existing.get('theme_id', 'cabala')
+
+        try:
+            validated = validate_branding_form(request.form)
+            remove_logo = request.form.get('remove_logo') == '1'
+            logo_file = request.files.get('logo')
+            has_new_upload = bool(logo_file and (logo_file.filename or '').strip())
+
+            next_token = old_token
+            next_filename = old_filename
+            token_to_cleanup = ''
+
+            if remove_logo:
+                next_token = ''
+                next_filename = ''
+                token_to_cleanup = old_token
+            elif has_new_upload:
+                raw_bytes = logo_file.read()
+                next_token, next_filename = process_and_save_logo(
+                    raw_bytes,
+                    root,
+                    theme_id=validated['theme_id'],
+                )
+                token_to_cleanup = old_token
+            elif old_token and validated['theme_id'] != old_theme_id:
+                next_token, next_filename = regenerate_pwa_icons(
+                    root,
+                    old_token,
+                    validated['theme_id'],
+                )
+                token_to_cleanup = old_token
+
+            validated['logo_token'] = next_token
+            validated['logo_filename'] = next_filename
+            store.upsert_user_branding(g.user['id'], validated)
+            if token_to_cleanup and token_to_cleanup != next_token:
+                remove_logo_files(root, token_to_cleanup)
+        except BrandingValidationError as exc:
+            return redirect(url_for('brand_settings', error=str(exc)))
+        return redirect(url_for('brand_settings', salvo='1'))
+
+    @app.post('/configuracoes/marca/restaurar')
+    def restore_brand_settings():
+        if not g.user.get('white_label_enabled'):
+            abort(403)
+        old_token = store.delete_user_branding(g.user['id'])
+        if old_token:
+            remove_logo_files(root, old_token)
+        return redirect(url_for('brand_settings', restaurado='1'))
 
     @app.get('/localidades')
     def locations():
@@ -1198,10 +1668,219 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
                 chart_id,
                 error=request.args.get('error'),
                 ephemeris_path=root / 'ephe',
+                birth_edit_feedback=_pop_birth_edit_feedback(chart_id),
             )
         except KeyError:
             abort(404)
         return render_template('edit.html', **context)
+
+    @app.get('/api/mapas/<int:chart_id>/dados')
+    def api_get_birth_data(chart_id):
+        try:
+            saved = store.get_chart(chart_id)
+            appointment = store.get_appointment(saved['appointment_id'])
+        except KeyError:
+            abort(404)
+        return jsonify(_build_birth_edit_payload(chart_id, appointment, saved['data']))
+
+    @app.post('/mapas/<int:chart_id>/editar-dados')
+    def edit_birth_data(chart_id):
+        is_ajax = (
+            request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+            or 'application/json' in (request.headers.get('Accept') or '')
+        )
+        try:
+            saved = store.get_chart(chart_id)
+            old_appointment = store.get_appointment(saved['appointment_id'])
+            old_chart = saved['data']
+        except KeyError:
+            abort(404)
+
+        try:
+            name = request.form.get('name', '').strip()
+            if not name:
+                raise ValueError('Informe o nome de preferência')
+
+            gender = request.form.get('gender', old_appointment.get('gender', 'female'))
+            if gender not in ('female', 'male'):
+                gender = 'female'
+
+            mode = request.form.get('time_certainty', 'exact')
+            if mode not in ('exact', 'approximate', 'unknown'):
+                raise ValueError('Escolha o grau de certeza do horário')
+
+            birth_date_raw = request.form.get('birth_date', '').strip()
+            birth_time_raw = '00:00' if mode == 'unknown' else request.form.get('birth_time', '').strip()
+            if not birth_date_raw or (mode != 'unknown' and not birth_time_raw):
+                raise ValueError('Informe a data e a hora de nascimento')
+            local = datetime.fromisoformat(birth_date_raw + 'T' + birth_time_raw)
+
+            if request.form.get('keep_existing_location') == 'yes':
+                location = dict((old_chart.get('birth') or {}).get('location') or {})
+                if not location:
+                    raise ValueError('Selecione uma cidade na lista ou informe o local manualmente')
+            elif request.form.get('manual') == 'yes':
+                if request.form.get('manual_confirmed') != 'yes':
+                    raise ValueError('Confirme as coordenadas e o fuso da localidade manual')
+                location = {
+                    'name': request.form.get('manual_name', '').strip(),
+                    'region': request.form.get('manual_region', '').strip(),
+                    'country': request.form.get('manual_country', '').strip(),
+                    'latitude': float(request.form['manual_latitude']),
+                    'longitude': float(request.form['manual_longitude']),
+                    'timezone': request.form.get('manual_timezone', '').strip(),
+                    'source': 'manual',
+                    'source_version': 'confirmado pelo astrólogo',
+                }
+            else:
+                location_id = request.form.get('location_id', '').strip()
+                if not location_id:
+                    raise ValueError('Selecione uma cidade na lista ou informe o local manualmente')
+                location = get_location(root / 'catalog.sqlite', location_id)
+
+            selected = request.form.get('selected_utc', '').strip()
+            selected_utc = datetime.fromisoformat(selected) if selected else None
+
+            choice = request.form.get('historical_review', '').strip()
+            review = None
+            if choice == 'iana':
+                review = {'kind': 'iana'}
+            elif choice == 'correction':
+                offset_raw = request.form.get('offset_minutes', '').strip()
+                if not offset_raw:
+                    raise ValueError('Informe a diferença de fuso histórico (UTC)')
+                review = {
+                    'kind': 'correction',
+                    'offset_seconds': int(offset_raw) * 60,
+                    'source': request.form.get('historical_source', '').strip() or 'Ajuste informado pelo astrólogo',
+                    'covers_window': request.form.get('covers_window') == 'yes',
+                }
+
+            doubt = request.form.get('timezone_doubt') == 'yes'
+            old_payload = _build_birth_edit_payload(chart_id, old_appointment, old_chart)
+
+            end = None
+            end_date_raw = ''
+            end_time_raw = ''
+            selected_end = ''
+            if mode != 'exact':
+                if mode == 'unknown':
+                    end = local + timedelta(days=1)
+                else:
+                    end_date_raw = request.form.get('end_date', '').strip()
+                    end_time_raw = request.form.get('end_time', '').strip()
+                    if not end_time_raw:
+                        raise ValueError('Informe o fim da faixa horária')
+                    end = datetime.fromisoformat((end_date_raw or birth_date_raw) + 'T' + end_time_raw)
+                selected_end = request.form.get('selected_end_utc', '').strip()
+
+            old_loc = old_payload['location']
+            location_changed = any(
+                old_loc.get(field) != location.get(field)
+                for field in ('name', 'region', 'country', 'latitude', 'longitude', 'timezone')
+            )
+            historical_changed = (
+                old_payload['historical_review'] != choice
+                or old_payload['offset_minutes'] != request.form.get('offset_minutes', '').strip()
+                or old_payload['historical_source'] != request.form.get('historical_source', '').strip()
+            )
+            astro_changed = (
+                old_payload['time_certainty'] != mode
+                or old_payload['birth_date'] != birth_date_raw
+                or old_payload['birth_time'] != ('' if mode == 'unknown' else birth_time_raw)
+                or old_payload['end_date'] != (end_date_raw if end_date_raw != birth_date_raw else '')
+                or old_payload['end_time'] != (end_time_raw if mode == 'approximate' else '')
+                or location_changed
+                or historical_changed
+                or (bool(selected) and selected != old_payload['selected_utc'])
+                or (bool(selected_end) and selected_end != old_payload['selected_end_utc'])
+            )
+
+            if astro_changed:
+                if mode == 'exact':
+                    if choice == 'corrections':
+                        raise ValueError('Duas regras se aplicam a faixas, não a um horário exato')
+                    new_chart = calculate_exact(
+                        local,
+                        location,
+                        root / 'ephe',
+                        selected_utc=selected_utc,
+                        historical_review=review,
+                        known_timezone_disagreement=doubt,
+                    )
+                    birth_label = local.strftime('%d/%m/%Y, %Hh%M')
+                else:
+                    if choice == 'corrections':
+                        review = split_corrections(request.form, local, end)
+                    new_chart = calculate_range(
+                        local,
+                        end,
+                        location,
+                        root / 'ephe',
+                        unknown=mode == 'unknown',
+                        selected_start=selected_utc,
+                        selected_end=datetime.fromisoformat(selected_end) if selected_end else None,
+                        historical_review=review,
+                        known_timezone_disagreement=doubt,
+                    )
+                    birth_label = local.strftime('%d/%m/%Y') + (
+                        ' · hora desconhecida'
+                        if mode == 'unknown'
+                        else f" · {local.strftime('%Hh%M')} a {end.strftime('%d/%m/%Y %Hh%M')} (aproximado)"
+                    )
+            else:
+                new_chart = old_chart
+                birth_label = old_appointment.get('birth_label', '')
+
+            updated_appointment = dict(old_appointment)
+            updated_appointment['name'] = name
+            updated_appointment['gender'] = gender
+            updated_appointment['birth_label'] = birth_label
+            updated_appointment['location_label'] = ', '.join(
+                filter(None, (location.get('name'), location.get('region'), location.get('country')))
+            )
+
+            sign_names = _load_sign_names()
+            old_gender = old_appointment.get('gender', 'female')
+            latest_revision = store.latest_revision(chart_id)
+            reconciled_revision, stale_points, stale_elements = _reconcile_revision_after_edit(
+                latest_revision,
+                old_chart,
+                new_chart,
+                old_gender,
+                gender,
+                sign_names,
+            )
+
+            store.update_appointment_and_chart(
+                chart_id,
+                updated_appointment,
+                chart_data=new_chart if astro_changed else None,
+                reconciled_revision=reconciled_revision,
+            )
+
+            if astro_changed:
+                summary = _summarize_chart_changes(old_chart, new_chart, sign_names)
+            else:
+                summary = 'Dados cadastrais atualizados (sem alteração no mapa astral).'
+
+            session['birth_edit_feedback'] = {
+                'chart_id': chart_id,
+                'name': name,
+                'summary': summary,
+                'astro_changed': astro_changed,
+                'stale_points': stale_points,
+                'stale_elements': stale_elements,
+            }
+
+            target_url = _safe_return_to(request.form.get('return_to'), chart_id, new_chart)
+            if is_ajax:
+                return jsonify({'ok': True, 'redirect': target_url})
+            return redirect(target_url)
+        except (ValueError, KeyError, OSError, EphemerisError) as exc:
+            if is_ajax:
+                return jsonify({'error': str(exc)}), 400
+            return redirect(url_for('edit', chart_id=chart_id, error=str(exc)))
 
     @app.post('/mapas/<int:chart_id>/conferir-fuso')
     def confirm_timezone(chart_id):
@@ -1314,7 +1993,11 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             if transits_payload:
                 data['transits'] = transits_payload
             revision_id, _ = store.save_revision(chart_id, data, int(request.form['version']))
-            _, document = render_revision(saved['data'], appointment, data)
+            brand = _resolve_appointment_branding(
+                saved['appointment_id'],
+                include_logo_data_uri=True,
+            )
+            _, document = render_revision(saved['data'], appointment, data, brand=brand)
             max_pages = MAX_REPORT_PAGES + 1 if transits_payload else MAX_REPORT_PAGES
             return render_template(
                 'review.html',
@@ -1333,7 +2016,16 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
         try:
             revision = store.get_revision(revision_id)
             saved = store.get_chart(revision['chart_id'])
-            html, _ = render_revision(saved['data'], store.get_appointment(saved['appointment_id']), revision['data'])
+            brand = _resolve_appointment_branding(
+                saved['appointment_id'],
+                include_logo_data_uri=True,
+            )
+            html, _ = render_revision(
+                saved['data'],
+                store.get_appointment(saved['appointment_id']),
+                revision['data'],
+                brand=brand,
+            )
             return html
         except KeyError:
             abort(404)
@@ -1344,10 +2036,15 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             revision = store.get_revision(revision_id)
             saved = store.get_chart(revision['chart_id'])
             appointment = store.get_appointment(saved['appointment_id'])
+            brand = _resolve_appointment_branding(
+                saved['appointment_id'],
+                include_logo_data_uri=True,
+            )
             _, document = render_revision(
                 saved['data'],
                 appointment,
                 revision['data'],
+                brand=brand,
             )
             filename = _pdf_filename(appointment.get('name'), 'mapaastral', revision_id)
             return Response(
@@ -1363,7 +2060,16 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
         try:
             revision = store.get_revision(revision_id)
             saved = store.get_chart(revision['chart_id'])
-            pdf = export_revision(saved['data'], store.get_appointment(saved['appointment_id']), revision['data'])
+            brand = _resolve_appointment_branding(
+                saved['appointment_id'],
+                include_logo_data_uri=True,
+            )
+            pdf = export_revision(
+                saved['data'],
+                store.get_appointment(saved['appointment_id']),
+                revision['data'],
+                brand=brand,
+            )
             export_id = store.save_export(revision_id, '1', pdf)
             return redirect(url_for('download', export_id=export_id))
         except (KeyError, PageLimitError, ValueError) as exc:
@@ -1613,6 +2319,7 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             astro_exports=store.list_astrocartography_exports(saved['appointment_id']),
             historical_review_required=bool(chart.get('birth', {}).get('historical_review_required')),
             audio_notes_map=_audio_map_for_scope(chart_id, 'astrocartography'),
+            birth_edit_feedback=_pop_birth_edit_feedback(chart_id),
             error=request.args.get('error'),
         )
 
@@ -1721,6 +2428,7 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             initial_data=initial_data,
             date_presets=_build_relocated_date_presets(),
             audio_notes_map=_audio_map_for_scope(chart_id, 'astrocartography_transits'),
+            birth_edit_feedback=_pop_birth_edit_feedback(chart_id),
             bootstrap_payload=bootstrap_payload,
         )
 
@@ -2083,6 +2791,10 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             else None
         )
         try:
+            brand = _resolve_appointment_branding(
+                saved['appointment_id'],
+                include_logo_data_uri=True,
+            )
             html, _ = render_astrocartography_pdf(
                 saved['data'],
                 appointment,
@@ -2091,6 +2803,7 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
                 root / 'catalog.sqlite',
                 root / 'ephe',
                 client_share_url=client_share_url,
+                brand=brand,
             )
             return html
         except (ValueError, EphemerisError, FileNotFoundError) as exc:
@@ -2111,6 +2824,10 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             else None
         )
         try:
+            brand = _resolve_appointment_branding(
+                saved['appointment_id'],
+                include_logo_data_uri=True,
+            )
             pdf = export_astrocartography_pdf(
                 saved['data'],
                 appointment,
@@ -2119,6 +2836,7 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
                 root / 'catalog.sqlite',
                 root / 'ephe',
                 client_share_url=client_share_url,
+                brand=brand,
             )
             export_id = store.save_astrocartography_export(draft_id, '2', pdf)
             return redirect(url_for('download_astrocartography', export_id=export_id))
@@ -2675,6 +3393,16 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
         if any(place.get('timing') for place in saved_places):
             has_client_transits = True
         birth_loc = chart.get('birth', {}).get('location')
+        country = str(draft_data.get('country') or '').strip()
+        bbox = None if country or region == 'world' else REGIONS[region]['bbox']
+        nearby_cities, _ = find_radar_cities(
+            astro_data,
+            root / 'catalog.sqlite',
+            radius_km=radius_km,
+            country=country or None,
+            bbox=bbox,
+            fallback_limit=80,
+        )
         interactive_map_data = _build_interactive_map_data(
             astro_data,
             chart_id=None,
@@ -2682,7 +3410,7 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             relocated_locations=relocated_locations,
             region=region,
             radius_km=radius_km,
-            country='',
+            country=country,
             curated_cards=curated_cards,
             mode='client',
             client_token=token,
@@ -2694,8 +3422,12 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             _visible_astrocartography_audio_keys(draft_data, 'astrocartography'),
             f'/cliente/astrocartografia/{token}/audios',
         )
+        client_brand = _resolve_appointment_branding(
+            store.get_chart(share['chart_id'])['appointment_id']
+        )
         return render_template(
             'astrocartography_client.html',
+            brand=client_brand,
             client_name=appointment['name'],
             client_token=token,
             birth_label=appointment['birth_label'],
@@ -2714,6 +3446,10 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             relocation_mechanism_guide=RELOCATION_MECHANISM_GUIDE,
             client_glossary=CLIENT_ASTRO_GLOSSARY,
             regions=REGIONS,
+            region=region,
+            radius_km=radius_km,
+            country=country,
+            nearby_cities=nearby_cities,
             interactive_map_data=interactive_map_data,
         )
 
@@ -2814,8 +3550,12 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             'ephemeris_track': ephemeris_track,
             'cities': visible_cities,
         }
+        client_brand = _resolve_appointment_branding(
+            store.get_chart(share['chart_id'])['appointment_id']
+        )
         return render_template(
             'astrocartography_client_transits.html',
+            brand=client_brand,
             client_name=appointment['name'],
             client_token=token,
             birth_label=appointment['birth_label'],
@@ -2921,19 +3661,23 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
 
     @app.get('/cliente/astrocartografia/<token>/manifest.webmanifest')
     def client_astrocartography_manifest(token):
-        _, _, _, appointment = _load_client_share(token)
+        share, _, _, appointment = _load_client_share(token)
+        client_brand = _resolve_appointment_branding(
+            store.get_chart(share['chart_id'])['appointment_id']
+        )
         start_url = f'/cliente/astrocartografia/{token}'
         client_name = (appointment.get('name') or '').strip()
         app_name = (
-            f'AstroCabala · {client_name}'
+            f'{client_brand.brand_name} · {client_name}'
             if client_name
-            else 'AstroCabala · Astrocartografia'
+            else f'{client_brand.brand_name} · Astrocartografia'
         )
         payload = json.dumps(
             _build_pwa_manifest(
                 start_url=start_url,
                 name=app_name,
-                description='Seu mapa astrocartográfico personalizado da AstroCabala.',
+                description=f'Seu mapa astrocartográfico personalizado · {client_brand.brand_name}.',
+                brand=client_brand,
             ),
             ensure_ascii=False,
         )
@@ -3066,6 +3810,109 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
         except (ValueError, TypeError, EphemerisError) as exc:
             return jsonify({'error': str(exc)}), 400
 
+    @app.get('/api/cliente/astrocartografia/<token>/radar')
+    def api_client_astrocartography_radar(token):
+        _, draft, chart, _ = _load_client_share(token)
+        draft_data = draft['data']
+        method = draft_data.get('method', 'in_mundo')
+        raw_goal = request.args.get('goal', '').strip()
+        goal_id = raw_goal if raw_goal in GOALS_BY_ID else None
+        raw_line_keys = [item.strip() for item in request.args.getlist('line_keys') if item.strip()]
+        line_keys_applied = request.args.get('line_keys_applied') == '1'
+        country = request.args.get('country', '').strip() or None
+        region = request.args.get('region', DEFAULT_REGION).strip() or DEFAULT_REGION
+        label = request.args.get('label', '').strip()
+        location_id = request.args.get('location_id', '').strip() or None
+
+        try:
+            radius_km = int(request.args.get('radius_km', str(DEFAULT_RADIUS_KM)).strip())
+            validate_radius_km(radius_km)
+
+            reference_points = None
+            exclude_ids = None
+            if 'lat' in request.args and 'lon' in request.args:
+                lat = float(request.args['lat'])
+                lon = normalize_longitude(float(request.args['lon']))
+                if not -90.0 <= lat <= 90.0:
+                    raise ValueError('Latitude deve estar entre -90 e 90 graus')
+                dlat = 8.0
+                dlon = min(45.0, 8.0 / max(0.15, math.cos(math.radians(lat))))
+                bbox = (
+                    max(-180.0, lon - dlon),
+                    min(180.0, lon + dlon),
+                    max(-85.0, lat - dlat),
+                    min(85.0, lat + dlat),
+                )
+                title_scope = f'Arredores de {label}' if label else f'Arredores de {lat:.2f}°, {lon:.2f}°'
+                country_filter = None
+                reference_points = [(lat, lon)]
+                exclude_ids = {location_id} if location_id else None
+            elif country:
+                bbox = None
+                title_scope = f'País: {country}'
+                country_filter = country
+            elif region == 'world':
+                bbox = None
+                title_scope = 'Mundo'
+                country_filter = None
+            else:
+                validate_region(region)
+                bbox = REGIONS[region]['bbox']
+                title_scope = REGIONS[region]['label']
+                country_filter = None
+
+            astro_data = calculate_astrocartography(
+                chart,
+                root / 'ephe',
+                method=method,
+                bodies=_client_draft_bodies(draft_data),
+            )
+            if goal_id:
+                goal_info = GOALS_BY_ID[goal_id]
+                allowed_keys = {
+                    f'{body}:{angle}'
+                    for pairs in goal_info['profiles'].values()
+                    for body, angle in pairs
+                }
+                astro_data = {
+                    **astro_data,
+                    'lines': [
+                        line
+                        for line in astro_data['lines']
+                        if f"{line['body']}:{line['angle']}" in allowed_keys
+                    ],
+                }
+            elif line_keys_applied:
+                allowed_keys = set(raw_line_keys)
+                astro_data = {
+                    **astro_data,
+                    'lines': [
+                        line
+                        for line in astro_data['lines']
+                        if f"{line['body']}:{line['angle']}" in allowed_keys
+                    ],
+                }
+
+            nearby, mode = find_radar_cities(
+                astro_data,
+                root / 'catalog.sqlite',
+                radius_km=radius_km,
+                country=country_filter,
+                bbox=bbox,
+                reference_points=reference_points,
+                exclude_ids=exclude_ids,
+                fallback_limit=80,
+            )
+            return jsonify({
+                'title_scope': title_scope,
+                'radius_km': radius_km,
+                'mode': mode,
+                'total': len(nearby),
+                'cities': nearby[:80],
+            })
+        except (ValueError, TypeError, EphemerisError) as exc:
+            return jsonify({'error': str(exc)}), 400
+
     @app.get('/api/cliente/astrocartografia/<token>/cidades')
     def api_client_astrocartography_cities(token):
         _load_client_share(token)
@@ -3075,6 +3922,14 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
     def api_client_astrocartography_search(token):
         _load_client_share(token)
         return jsonify(search(root / 'catalog.sqlite', request.args.get('q', '')))
+
+    @app.get('/api/cliente/astrocartografia/<token>/paises')
+    def api_client_astrocartography_countries(token):
+        _load_client_share(token)
+        query = request.args.get('q', '').strip()
+        if len(query) < 2:
+            return jsonify([])
+        return jsonify(search_countries(root / 'catalog.sqlite', query, limit=15))
 
     @app.get('/api/cliente/astrocartografia/<token>/geometria')
     def api_client_astrocartography_geometry(token):
@@ -3253,6 +4108,7 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             include_fast=include_fast,
             client_share_url=client_share_url,
             audio_notes_map=_audio_map_for_scope(chart_id, 'transits'),
+            birth_edit_feedback=_pop_birth_edit_feedback(chart_id),
             notice=request.args.get('notice'),
             error=request.args.get('error'),
         )
@@ -3372,8 +4228,12 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             f'/cliente/transitos/{token}/audios',
         )
 
+        client_brand = _resolve_appointment_branding(
+            store.get_chart(share['chart_id'])['appointment_id']
+        )
         return render_template(
             'transits_client.html',
+            brand=client_brand,
             client_token=token,
             client_name=appointment['name'],
             birth_label=appointment['birth_label'],
@@ -3387,12 +4247,27 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
 
     @app.get('/cliente/transitos/<token>/manifest.webmanifest')
     def client_transits_manifest(token):
-        _, _, appointment, _ = _load_transit_share(token)
+        share, _, appointment, _ = _load_transit_share(token)
+        client_brand = _resolve_appointment_branding(
+            store.get_chart(share['chart_id'])['appointment_id']
+        )
         first_name = (appointment['name'].split() or ['Cliente'])[0]
-        return _build_pwa_manifest(
-            start_url=f'/cliente/transitos/{token}',
-            name=f'Trânsitos · {first_name}',
-            description=f'Acompanhamento de trânsitos astrológicos de {appointment["name"]} · AstroCabala',
+        payload = json.dumps(
+            _build_pwa_manifest(
+                start_url=f'/cliente/transitos/{token}',
+                name=f'Trânsitos · {first_name}',
+                description=(
+                    f'Acompanhamento de trânsitos astrológicos de {appointment["name"]} '
+                    f'· {client_brand.brand_name}'
+                ),
+                brand=client_brand,
+            ),
+            ensure_ascii=False,
+        )
+        return Response(
+            payload,
+            mimetype='application/manifest+json',
+            headers={'Cache-Control': 'private, max-age=300'},
         )
 
     @app.post('/api/audio/transcribe')

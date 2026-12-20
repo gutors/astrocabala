@@ -1,16 +1,18 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#183e33">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="AstroCabala">
-<link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
-<link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='icons/apple-touch-icon.png') }}">
+<meta name="apple-mobile-web-app-title" content="{{ brand.brand_name }}">
+<link rel="icon" type="{{ brand.favicon_mime }}" href="{{ brand.favicon_url }}">
+<link rel="apple-touch-icon" sizes="180x180" href="{{ brand.apple_touch_icon_url }}">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="stylesheet" href="{{ url_for('static', filename='tokens.css') }}">
+{% include '_brand_theme_vars.html' %}
 <link rel="stylesheet" href="{{ url_for('static', filename='pwa_install.css') }}">
-<title>AstroCabala</title><style>
+<link rel="stylesheet" href="{{ url_for('static', filename='chart_switcher.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='birth_edit_drawer.css') }}">
+<title>{{ brand.brand_name }}</title><style>
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}header.site {
   background: var(--deep);
   color: white;
@@ -35,6 +37,8 @@ header.site > a img {
   display: block;
   width: 32px;
   height: 32px;
+  object-fit: contain;
+  border-radius: 5px;
   flex: 0 0 auto;
 }
 .header-actions {
@@ -479,16 +483,19 @@ table.data th {
     padding: 6px 6px;
   }
 }
-</style></head><body>
+</style></head><body data-brand-name="{{ brand.brand_name }}" data-brand-icon="{{ brand.icon_192_url }}">
 <header class="site">
-  <a href="/" aria-label="AstroCabala — Início">
-    <img src="{{ url_for('static', filename='logo-astrocabala-light.svg') }}" width="32" height="32" alt="">
-    <span>AstroCabala</span>
+  <a href="/" aria-label="{{ brand.brand_name }} — Início">
+    <img src="{{ brand.logo_light_url }}" width="32" height="32" alt="">
+    <span>{{ brand.brand_name }}</span>
   </a>
   {% block header_actions %}{% endblock %}
   {% if current_user %}
   <nav class="user-menu" aria-label="Conta">
     <span class="user-menu-divider" aria-hidden="true"></span>
+    {% if current_user.white_label_enabled %}
+    <a href="/configuracoes/marca">Minha marca</a>
+    {% endif %}
     {% if current_user.role == 'admin' %}
     <a href="/admin/atendimentos">Administração</a>
     {% endif %}
@@ -554,7 +561,7 @@ table.data th {
   hidden
 >
   <div class="mobile-drawer-head">
-    <span class="mobile-drawer-brand">AstroCabala</span>
+    <span class="mobile-drawer-brand">{{ brand.brand_name }}</span>
     <button
       type="button"
       class="mobile-drawer-close"
@@ -569,6 +576,9 @@ table.data th {
   </div>
   <nav class="mobile-drawer-nav" aria-label="Navegação">
     <a href="/">Atendimentos</a>
+    {% if current_user.white_label_enabled %}
+    <a href="/configuracoes/marca">Minha marca</a>
+    {% endif %}
     {% if current_user.role == 'admin' %}
     <a href="/admin/atendimentos">Administração</a>
     <a href="/admin/usuarios">Usuários</a>
@@ -648,6 +658,9 @@ table.data th {
   });
 })();
 </script>
+{% include '_birth_edit_drawer.html' %}
 {% endif %}
+<script src="{{ url_for('static', filename='chart_switcher.js') }}" defer></script>
+<script src="{{ url_for('static', filename='birth_edit_drawer.js') }}" defer></script>
 <script src="{{ url_for('static', filename='pwa_install.js') }}" defer></script>
 </body></html>

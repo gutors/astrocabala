@@ -55,6 +55,8 @@ summary:focus-visible {
   display: block;
   width: 40px;
   height: 40px;
+  object-fit: contain;
+  border-radius: 6px;
   flex: 0 0 auto;
 }
 
@@ -792,6 +794,8 @@ summary:focus-visible {
   display: block;
   width: 38px;
   height: 38px;
+  object-fit: contain;
+  border-radius: 6px;
   flex: 0 0 auto;
 }
 
@@ -819,6 +823,125 @@ summary:focus-visible {
   text-underline-offset: 2px;
 }
 
+.client-footer-contacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.client-footer-contact-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 11px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--deep);
+  font: 600 13px/1.2 system-ui, sans-serif;
+  text-decoration: none;
+  transition: background-color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard);
+}
+
+.client-radar-panel {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 22px;
+  box-shadow: var(--shadow-hairline);
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: clip;
+}
+
+.client-radar-panel .astro-radar-body-wrap,
+.client-radar-panel .studio-radar-filters-grid,
+.client-radar-panel .client-radar-field {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.client-radar-panel .astro-radar-table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.client-radar-panel .astro-radar-summary h2 {
+  font-size: 1.5rem;
+  color: var(--deep);
+}
+
+.client-radar-hint {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.client-radar-filters {
+  margin-top: 14px;
+}
+
+.client-radar-filters h3 {
+  font-size: 1.05rem;
+  color: var(--deep);
+}
+
+.client-radar-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--deep);
+}
+
+.client-radar-field input {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 15px/1.3 system-ui, sans-serif;
+}
+
+.client-radar-field .astro-country-search {
+  flex: 0 0 auto;
+  width: 100%;
+  max-width: none;
+  margin-top: 0;
+}
+
+.client-radar-field .astro-country-search input {
+  padding: 10px 12px;
+  font-size: 15px;
+}
+
+.client-radar-apply-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 9px 16px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  color: var(--accent);
+  font: 600 14px/1.2 system-ui, sans-serif;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard);
+}
+
+.client-radar-apply-btn:hover {
+  background: var(--accent-wash);
+}
+
+.client-footer-contact-link:hover {
+  background: var(--accent-wash);
+  border-color: var(--accent);
+}
+
 @media (max-width: 900px) {
   .client-curated-grid,
   .client-steps-grid,
@@ -840,5 +963,43 @@ summary:focus-visible {
 @media (max-width: 720px) {
   #explorar-mapa {
     padding: 18px 12px;
+  }
+
+  .client-radar-panel {
+    padding: 16px;
+  }
+
+  .client-radar-panel .studio-radar-filters-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .client-radar-panel .astro-radar-table {
+    table-layout: fixed;
+    font-size: 12.5px;
+  }
+
+  .client-radar-panel .astro-radar-table th,
+  .client-radar-panel .astro-radar-table td {
+    padding: 6px 4px;
+  }
+
+  .client-radar-panel .astro-radar-table th:nth-child(1),
+  .client-radar-panel .astro-radar-table td:nth-child(1) {
+    width: 27%;
+  }
+
+  .client-radar-panel .astro-radar-table th:nth-child(2),
+  .client-radar-panel .astro-radar-table td:nth-child(2) {
+    width: 26%;
+  }
+
+  .client-radar-panel .astro-radar-table th:nth-child(3),
+  .client-radar-panel .astro-radar-table td:nth-child(3) {
+    width: 23%;
+  }
+
+  .client-radar-panel .astro-radar-table th:nth-child(4),
+  .client-radar-panel .astro-radar-table td:nth-child(4) {
+    width: 24%;
   }
 }

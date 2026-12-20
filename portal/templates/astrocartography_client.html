@@ -3,16 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#183e33">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="AstroCabala">
-  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
-  <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='icons/apple-touch-icon.png') }}">
+  <meta name="apple-mobile-web-app-title" content="{{ brand.brand_name }}">
+  <link rel="icon" type="{{ brand.favicon_mime }}" href="{{ brand.favicon_url }}">
+  <link rel="apple-touch-icon" sizes="180x180" href="{{ brand.apple_touch_icon_url }}">
   <link rel="manifest" href="/cliente/astrocartografia/{{ client_token }}/manifest.webmanifest">
-  <title>Mapa Astrocartográfico · {{ client_name }} · AstroCabala</title>
+  <title>Mapa Astrocartográfico · {{ client_name }} · {{ brand.brand_name }}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='tokens.css') }}">
+  {% include '_brand_theme_vars.html' %}
   <link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet/leaflet.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='astro_map.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='astro_client.css') }}">
@@ -20,15 +20,16 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='voice_audio.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='pwa_install.css') }}">
 </head>
-<body>
+<body data-brand-name="{{ brand.brand_name }}" data-brand-icon="{{ brand.icon_192_url }}">
   <header class="client-header">
     <div class="client-header-brand">
       <div class="client-header-mark">
         <img
-          src="{{ url_for('static', filename='logo-astrocabala-light.svg') }}"
+          src="{{ brand.logo_light_url }}"
           width="40"
           height="40"
-          alt="AstroCabala"
+          alt="{{ brand.brand_name }}"
+          class="{% if brand.has_custom_logo %}is-custom{% endif %}"
         >
         <div>
           <h1>Mapa Astrocartográfico de {{ client_name }}</h1>
@@ -70,7 +71,7 @@
       <div class="client-section-head">
         <h2>Locais Selecionados para Você</h2>
         <p>
-          Estes locais foram selecionados especialmente para você pelo seu astrólogo, considerando as suas perguntas, o seu Mapa Natal, o Mapa Astrocartográfico e o Mapa Relocado de cada localidade.
+          Estes locais foram selecionados especialmente para você na sua leitura, considerando as suas perguntas, o seu Mapa Natal, o Mapa Astrocartográfico e o Mapa Relocado de cada localidade.
         </p>
       </div>
 
@@ -342,6 +343,124 @@
       </div>
     </section>
 
+    <section class="client-section client-radar-panel astro-radar-panel" id="radar-cidades" aria-live="polite">
+      <details id="astro-radar-details" class="astro-radar-details">
+        <summary class="astro-radar-summary">
+          <h2 id="astro-radar-heading">Radar de Cidades</h2>
+          <span class="astro-radar-toggle-label" aria-hidden="true"></span>
+        </summary>
+
+        <div class="astro-radar-body-wrap">
+          <p class="astro-radar-location" id="astro-radar-location">
+            {% if country %}{{ country }}{% else %}{{ regions[region].label }}{% endif %}
+          </p>
+          <p class="client-radar-hint">
+            Clique em qualquer lugar do mapa ou escolha um local acima para atualizar o radar.
+          </p>
+          <p id="astro-radar-mode-note" class="astro-radar-mode-note" hidden></p>
+
+          <details class="studio-curation-box astro-radar-details studio-radar-filters-details client-radar-filters" id="radar-filters-details">
+            <summary class="astro-radar-summary studio-curation-summary">
+              <div class="studio-bodies-head">
+                <h3 style="margin:0">Filtros do radar</h3>
+                <span class="client-radar-hint studio-bodies-summary" id="radar-filters-summary">
+                  {% if country %}
+                  Raio: {{ radius_km }} km · País: {{ country }}
+                  {% else %}
+                  Raio: {{ radius_km }} km · Todos os países (clique para ajustar)
+                  {% endif %}
+                </span>
+              </div>
+              <span class="astro-radar-toggle-label" aria-hidden="true"></span>
+            </summary>
+            <div class="studio-bodies-body">
+              <div class="studio-radar-filters-grid">
+                <label class="client-radar-field" for="radar-radius-input">Raio do radar (km)
+                  <input
+                    type="number"
+                    id="radar-radius-input"
+                    min="10"
+                    max="1000"
+                    value="{{ radius_km }}"
+                    required
+                  >
+                </label>
+                <div class="client-radar-field">
+                  <label for="pdf-country-search">Filtrar país (opcional)</label>
+                  <div class="astro-map-search astro-country-search">
+                    <input
+                      type="search"
+                      id="pdf-country-search"
+                      value="{{ country }}"
+                      autocomplete="off"
+                      placeholder="Digite pelo menos duas letras..."
+                    >
+                    <div id="pdf-country-results" class="astro-map-search-results"></div>
+                  </div>
+                </div>
+              </div>
+              <div class="studio-radar-filters-actions">
+                <button type="button" class="client-radar-apply-btn" id="radar-filters-apply">
+                  Aplicar filtro
+                </button>
+                <button type="button" class="astro-radar-focus" id="radar-filters-reset">
+                  Restaurar padrão
+                </button>
+              </div>
+            </div>
+          </details>
+
+          <div id="astro-radar-table-wrap" class="astro-radar-table-scroll"{% if not nearby_cities %} style="display:none"{% endif %}>
+            <table class="astro-radar-table">
+              <thead>
+                <tr>
+                  <th>Cidade</th>
+                  <th>Região / País</th>
+                  <th id="astro-radar-col-line">Linha mais próxima</th>
+                  <th id="astro-radar-col-distance" class="is-num">Distância</th>
+                </tr>
+              </thead>
+              <tbody id="astro-radar-body">
+                {% for city in nearby_cities[:80] %}
+                <tr>
+                  <td>
+                    <button
+                      type="button"
+                      class="astro-radar-focus"
+                      data-radar-id="{{ city.id }}"
+                      data-radar-lat="{{ city.latitude }}"
+                      data-radar-lon="{{ city.longitude }}"
+                    >{{ city.name }}</button>
+                  </td>
+                  <td>{{ [city.region, city.country] | select | join(', ') }}</td>
+                  <td>{{ city.line_label }}</td>
+                  <td class="is-num">{{ '%.1f'|format(city.distance_km) }} km</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+            <p
+              id="astro-radar-note"
+              class="client-radar-hint"
+              style="margin-top:8px{% if nearby_cities | length <= 80 %};display:none{% endif %}"
+            >
+              {% if nearby_cities | length > 80 %}
+              Exibindo as 80 cidades mais próximas de {{ nearby_cities | length }} encontradas.
+              {% endif %}
+            </p>
+          </div>
+
+          <p
+            id="astro-radar-empty"
+            class="client-radar-hint"
+            style="margin-top:12px{% if nearby_cities %};display:none{% endif %}"
+          >
+            Nenhuma cidade com população &ge; 100.000 encontrada dentro de {{ radius_km }} km para os astros e filtros atuais.
+          </p>
+        </div>
+      </details>
+    </section>
+
     <section class="client-section" id="locais-salvos">
       <div class="client-section-head">
         <h2>Locais salvos</h2>
@@ -470,23 +589,7 @@
     </section>
   </main>
 
-  <footer class="client-footer">
-    <div class="client-footer-inner">
-      <img
-        src="{{ url_for('static', filename='logo-astrocabala.svg') }}"
-        width="38"
-        height="38"
-        alt="AstroCabala"
-      >
-      <div class="client-footer-body">
-        <p class="client-footer-brand">AstroCabala</p>
-        <p class="client-footer-author">
-          <strong>Gustavo Schmid de Jesus</strong> · Astrólogo Cabalístico ·
-          <a href="mailto:gustavoastrocabala@gmail.com">gustavoastrocabala@gmail.com</a>
-        </p>
-      </div>
-    </div>
-  </footer>
+  {% include '_client_footer.html' %}
 
   <div class="guide-drawer-backdrop" id="client-guide-drawer" hidden>
     <div class="guide-drawer" role="dialog" aria-modal="true" aria-labelledby="client-guide-drawer-title">

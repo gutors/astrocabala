@@ -169,3 +169,69 @@ class AppTests(unittest.TestCase):
             options = repeated.get_json()['start_options']
             self.assertEqual(len(options), 2)
             self.assertEqual([item['offset_label'] for item in options], ['UTC-2', 'UTC-3'])
+
+    def test_api_appointments_returns_only_owned_charts_with_chart_id(self):
+        from portal.storage import Storage
+
+        with tempfile.TemporaryDirectory() as temp:
+            app = create_app(temp)
+            app.testing = True
+            client = app.test_client()
+
+            # Trigger local dev auto-login to ensure owner user exists
+            home = client.get('/')
+            self.assertEqual(home.status_code, 200)
+
+            store = Storage(Path(temp) / 'atendimentos.sqlite')
+            owner = store.get_user_by_email('local@localhost')
+            other_id = store.create_user(
+                email='outro@astrocabala.test',
+                name='Outro Astrólogo',
+                role='astrologer',
+            )
+
+            appt_with_chart = store.create_appointment(
+                {
+                    'name': 'Ana Clara Vasconcelos',
+                    'birth_label': '14/05/1992, 08h40',
+                    'location_label': 'Maceió, AL, Brasil',
+                },
+                owner_user_id=owner['id'],
+            )
+            chart_id = store.save_chart(appt_with_chart, {'points': []})
+
+            # Appointment without chart must be excluded
+            store.create_appointment(
+                {
+                    'name': 'Sem Mapa',
+                    'birth_label': '01/01/1990',
+                    'location_label': 'Recife, PE',
+                },
+                owner_user_id=owner['id'],
+            )
+
+            # Another user's appointment must be excluded
+            other_appt = store.create_appointment(
+                {
+                    'name': 'Cliente de Outro',
+                    'birth_label': '10/10/1985',
+                    'location_label': 'São Paulo, SP',
+                },
+                owner_user_id=other_id,
+            )
+            store.save_chart(other_appt, {'points': []})
+
+            resp = client.get('/api/atendimentos')
+            self.assertEqual(resp.status_code, 200)
+            items = resp.get_json()['items']
+            self.assertEqual(len(items), 1)
+            self.assertEqual(items[0]['chart_id'], chart_id)
+            self.assertEqual(items[0]['name'], 'Ana Clara Vasconcelos')
+            self.assertEqual(items[0]['birth_label'], '14/05/1992, 08h40')
+            self.assertEqual(items[0]['location_label'], 'Maceió, AL, Brasil')
+
+            admin_page = client.get('/admin/atendimentos')
+            self.assertEqual(admin_page.status_code, 200)
+            self.assertIn(b'id="chart-switcher"', admin_page.data)
+            self.assertIn(b'id="switcher-trigger"', admin_page.data)
+            self.assertIn(b'Novo atendimento', admin_page.data)

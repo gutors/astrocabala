@@ -2,8 +2,11 @@
 
 {% block header_actions %}
 <nav class="header-actions" aria-label="Navegação do mapa">
-  <a href="/mapas/{{ chart_id }}">Voltar ao mapa natal</a>
-  <a class="header-link" href="/">Atendimentos</a>
+  <a href="/mapas/{{ chart_id }}">
+    <span class="header-nav-label-full">Voltar ao mapa natal</span>
+    <span class="header-nav-label-short">Mapa natal</span>
+  </a>
+  {% include '_chart_switcher.html' %}
 </nav>
 {% endblock %}
 
@@ -41,6 +44,7 @@
   </div>
 </div>
 
+{% include '_birth_edit_feedback.html' %}
 {% if error %}
   <p class="transit-alert is-error" role="alert">{{ error }}</p>
 {% endif %}

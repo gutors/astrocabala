@@ -2,7 +2,7 @@
 
 {% block header_actions %}
 <nav class="header-actions" aria-label="Navegação do mapa">
-  <a href="/">Atendimentos</a>
+  {% include '_chart_switcher.html' %}
 </nav>
 {% endblock %}
 
@@ -837,6 +837,7 @@
     {% endif %}
   </div>
 </div>
+{% include '_birth_edit_feedback.html' %}
 {% if error %}
   <p class="error" role="alert">{{ error }}</p>
 {% endif %}
@@ -875,6 +876,12 @@
 
     {% set selected = revision.comments | map(attribute='title') | list %}
     {% set core_keys = ['ascendant', 'sun', 'moon'] %}
+    {% set stale_map = {} %}
+    {% if birth_edit_feedback and birth_edit_feedback.stale_points %}
+      {% for sp in birth_edit_feedback.stale_points %}
+        {% set _ = stale_map.update({sp.key: sp}) %}
+      {% endfor %}
+    {% endif %}
 
     <h2>Tríade da Personalidade</h2>
     <p class="hint">Ascendente, Sol e Lua vêm com leitura inicial simples e explicação do significado de cada ponto no PDF. Edite livremente como quiser.</p>
@@ -889,6 +896,11 @@
           <label>
             <input type="checkbox" name="points" value="{{ key }}" {% if label in selected %}checked{% endif %}>{{ label }}
           </label>
+          {% if key in stale_map %}
+            <div class="point-stale-badge" role="note">
+              Signo mudou ({{ stale_map[key].old_sign }} → {{ stale_map[key].new_sign }}) · revise seu comentário autoral
+            </div>
+          {% endif %}
           <textarea name="comment_{{ key }}" aria-label="Comentário sobre {{ label }}">{{ match[0].text if match else '' }}</textarea>
         </div>
       {% endif %}

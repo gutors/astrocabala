@@ -9,7 +9,7 @@ const OFFLINE_HTML = `<!doctype html>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#183e33">
-  <title>Sem conexão · AstroCabala</title>
+  <title>Sem conexão</title>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -54,7 +54,7 @@ const OFFLINE_HTML = `<!doctype html>
 <body>
   <main class="card">
     <h1>Você está sem conexão</h1>
-    <p>Verifique sua internet e tente novamente para abrir a AstroCabala.</p>
+    <p>Verifique sua internet e tente novamente para abrir o portal.</p>
     <button type="button" onclick="window.location.reload()">Tentar novamente</button>
   </main>
 </body>
