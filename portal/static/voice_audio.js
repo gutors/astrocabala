@@ -471,7 +471,7 @@
     var savedAudio = supportsSavedAudio ? getSavedAudio(audioKey) : null;
 
     function render() {
-      bar.innerHTML = '';
+      bar.replaceChildren();
       timerEl = null;
 
       if (mode === 'recording_dictate' || mode === 'recording_audio') {

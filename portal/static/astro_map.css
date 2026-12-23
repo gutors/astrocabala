@@ -62,20 +62,47 @@ body {
   font-size: 13.5px;
 }
 
+@supports not selector(:popover-open) {
+  [popover]:not(.\:popover-open) {
+    display: none;
+  }
+}
+
 .astro-info-popover {
-  margin: 0 0 12px;
-  padding: 12px 14px;
+  padding: 14px 16px;
   border-radius: var(--radius-md);
   background: var(--paper);
   border: 1px solid var(--line);
-  box-shadow: var(--shadow-hairline);
-  display: flex;
+  box-shadow: var(--shadow-dropdown);
+  width: min(460px, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+  max-height: min(75dvh, 520px);
+  overflow-y: auto;
   flex-direction: column;
   gap: 8px;
 }
 
-.astro-info-popover[hidden] {
-  display: none;
+.astro-info-popover:is(:popover-open, .\:popover-open) {
+  display: flex;
+}
+
+.astro-info-popover::backdrop {
+  background: rgba(12, 28, 23, 0.22);
+}
+
+@media (min-width: 701px) {
+  @supports (position-area: block-end) {
+    .astro-info-popover {
+      inset: auto;
+      margin: 8px 0 0;
+      position-area: block-end span-inline-start;
+      position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+    }
+
+    .astro-info-popover::backdrop {
+      background: transparent;
+    }
+  }
 }
 
 .astro-info-popover-head {
@@ -125,7 +152,7 @@ body {
 }
 
 .astro-map-legend-box {
-  max-width: none;
+  width: min(500px, calc(100vw - 24px));
 }
 
 .astro-map-group {
@@ -1085,7 +1112,7 @@ h3 {
 }
 
 .studio-sect-popover {
-  margin-bottom: 14px;
+  width: min(500px, calc(100vw - 24px));
 }
 
 .studio-sect-box {
@@ -2478,28 +2505,34 @@ h3 {
   background: var(--paper);
 }
 
-/* Guide Drawer */
-.guide-drawer-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 2400;
-  background: rgba(16, 36, 32, 0.52);
-  display: flex;
-  justify-content: flex-end;
-}
-
-.guide-drawer-backdrop[hidden] {
-  display: none;
-}
-
+/* Guide Drawer (native <dialog>) */
 .guide-drawer {
-  width: min(640px, 100vw);
-  height: 100vh;
-  background: var(--paper);
+  width: min(640px, 100%);
+  max-width: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0 0 0 auto;
+  padding: 0;
+  border: 0;
   border-left: 1px solid var(--line);
+  background: var(--paper);
+  color: inherit;
   box-shadow: var(--shadow-drawer);
+}
+
+.guide-drawer[open] {
   display: flex;
   flex-direction: column;
+}
+
+.guide-drawer:modal {
+  overscroll-behavior: contain;
+}
+
+.guide-drawer::backdrop {
+  background: rgba(16, 36, 32, 0.52);
+  overflow: hidden;
+  overscroll-behavior: contain;
 }
 
 .guide-drawer-head {

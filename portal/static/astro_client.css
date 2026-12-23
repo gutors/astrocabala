@@ -288,24 +288,32 @@ summary:focus-visible {
   color: var(--paper);
 }
 
+@supports not selector(:popover-open) {
+  [popover]:not(.\:popover-open) {
+    display: none;
+  }
+}
+
 .client-timing-popover {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: calc(100% + 6px);
-  z-index: 30;
-  padding: 12px 14px;
+  padding: 14px 16px;
   border-radius: var(--radius-md);
   background: var(--paper);
   border: 1px solid var(--line-accent);
-  box-shadow: 0 12px 28px rgba(24, 62, 51, 0.14);
-  display: flex;
+  box-shadow: var(--shadow-dropdown);
+  width: min(360px, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+  max-height: min(75dvh, 460px);
+  overflow-y: auto;
   flex-direction: column;
   gap: 6px;
 }
 
-.client-timing-popover[hidden] {
-  display: none;
+.client-timing-popover:is(:popover-open, .\:popover-open) {
+  display: flex;
+}
+
+.client-timing-popover::backdrop {
+  background: rgba(12, 28, 23, 0.22);
 }
 
 .client-timing-popover-title {
@@ -344,18 +352,42 @@ summary:focus-visible {
 }
 
 .client-map-legend-popover {
-  padding: 12px 14px;
+  padding: 14px 16px;
   border-radius: var(--radius-md);
   background: var(--paper);
   border: 1px solid var(--line);
-  box-shadow: var(--shadow-hairline);
-  display: flex;
+  box-shadow: var(--shadow-dropdown);
+  width: min(480px, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+  max-height: min(75dvh, 520px);
+  overflow-y: auto;
   flex-direction: column;
   gap: 8px;
 }
 
-.client-map-legend-popover[hidden] {
-  display: none;
+.client-map-legend-popover:is(:popover-open, .\:popover-open) {
+  display: flex;
+}
+
+.client-map-legend-popover::backdrop {
+  background: rgba(12, 28, 23, 0.22);
+}
+
+@media (min-width: 701px) {
+  @supports (position-area: block-end) {
+    .client-timing-popover,
+    .client-map-legend-popover {
+      inset: auto;
+      margin: 8px 0 0;
+      position-area: block-end span-inline-start;
+      position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+    }
+
+    .client-timing-popover::backdrop,
+    .client-map-legend-popover::backdrop {
+      background: transparent;
+    }
+  }
 }
 
 .client-map-legend-head {

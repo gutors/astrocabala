@@ -1,6 +1,5 @@
 (function () {
   var drawer = document.getElementById('birth-edit-drawer');
-  var backdrop = document.getElementById('birth-edit-backdrop');
   var form = document.getElementById('birth-edit-form');
   var loadingBox = document.getElementById('birth-edit-loading');
   var errorBox = document.getElementById('birth-edit-error');
@@ -9,7 +8,7 @@
   var cancelBtn = document.getElementById('birth-edit-cancel');
   var submitBtn = document.getElementById('birth-edit-submit');
 
-  if (!drawer || !backdrop || !form) {
+  if (!drawer || !form) {
     return;
   }
 
@@ -168,7 +167,7 @@
     citySelectedBox.hidden = false;
     cityCombobox.hidden = true;
     manualBox.hidden = true;
-    placeResults.innerHTML = '';
+    placeResults.replaceChildren();
     state.activeTimezone = timezone || '';
     scheduleDstCheck();
   }
@@ -188,7 +187,7 @@
   }
 
   function renderDstOptions(container, notice, options, radioName, hiddenInput, currentVal) {
-    container.innerHTML = '';
+    container.replaceChildren();
     if (!Array.isArray(options) || options.length < 2) {
       notice.hidden = true;
       if (hiddenInput) {
@@ -368,14 +367,9 @@
     loadingBox.hidden = false;
     form.hidden = true;
 
-    backdrop.hidden = false;
-    drawer.hidden = false;
-    document.body.style.overflow = 'hidden';
-
-    window.requestAnimationFrame(function () {
-      backdrop.classList.add('is-open');
-      drawer.classList.add('is-open');
-    });
+    if (!drawer.open) {
+      drawer.showModal();
+    }
 
     fetch('/api/mapas/' + chartId + '/dados', {
       credentials: 'same-origin',
@@ -410,35 +404,42 @@
   }
 
   function closeDrawer() {
-    if (!state.isOpen) {
+    if (!state.isOpen && !drawer.open) {
       return;
     }
     state.isOpen = false;
-    backdrop.classList.remove('is-open');
-    drawer.classList.remove('is-open');
-    document.body.style.overflow = '';
-
-    window.setTimeout(function () {
-      if (!state.isOpen) {
-        backdrop.hidden = true;
-        drawer.hidden = true;
-      }
-    }, 220);
-
-    if (state.triggerEl && typeof state.triggerEl.focus === 'function') {
-      state.triggerEl.focus();
+    if (drawer.open) {
+      drawer.close();
     }
   }
 
+  drawer.addEventListener('close', function () {
+    state.isOpen = false;
+  });
+
   closeBtn.addEventListener('click', closeDrawer);
   cancelBtn.addEventListener('click', closeDrawer);
-  backdrop.addEventListener('click', closeDrawer);
 
-  document.addEventListener('keydown', function (event) {
-    if (event.key === 'Escape' && state.isOpen) {
-      closeDrawer();
-    }
-  });
+  if (!('closedBy' in HTMLDialogElement.prototype)) {
+    var outside = function (event) {
+      var rect = drawer.getBoundingClientRect();
+      return (
+        event.clientX < rect.left ||
+        event.clientX > rect.right ||
+        event.clientY < rect.top ||
+        event.clientY > rect.bottom
+      );
+    };
+    var pressedOutside = false;
+    drawer.addEventListener('pointerdown', function (event) {
+      pressedOutside = outside(event);
+    });
+    drawer.addEventListener('pointerup', function (event) {
+      if (pressedOutside && outside(event)) {
+        closeDrawer();
+      }
+    });
+  }
 
   certaintyToggle.addEventListener('click', function () {
     var opening = certaintyBox.hidden;
@@ -478,7 +479,7 @@
     manualConfirmedInput.value = '';
     restoreCityBtn.hidden = !state.originalLocation;
     placeSearchInput.value = '';
-    placeResults.innerHTML = '';
+    placeResults.replaceChildren();
     placeSearchInput.focus();
   });
 
@@ -510,7 +511,7 @@
     var q = placeSearchInput.value.trim();
     window.clearTimeout(state.searchTimer);
     if (q.length < 2) {
-      placeResults.innerHTML = '';
+      placeResults.replaceChildren();
       return;
     }
     state.searchTimer = window.setTimeout(function () {
@@ -521,7 +522,7 @@
           return res.ok ? res.json() : [];
         })
         .then(function (items) {
-          placeResults.innerHTML = '';
+          placeResults.replaceChildren();
           if (!Array.isArray(items) || !items.length) {
             return;
           }
@@ -545,7 +546,7 @@
           });
         })
         .catch(function () {
-          placeResults.innerHTML = '';
+          placeResults.replaceChildren();
         });
     }, 200);
   });

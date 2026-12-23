@@ -79,32 +79,30 @@ table.data tr[hidden] {
   border-color: var(--error);
   color: var(--error-ink);
 }
-.user-modal-backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(16, 38, 32, 0.56);
-  z-index: 950;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-}
-.user-modal-backdrop[hidden] {
-  display: none;
-}
 .user-modal-card {
-  width: 100%;
-  max-width: 440px;
-  max-height: 90vh;
+  width: min(440px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  max-height: 90dvh;
   overflow-y: auto;
   background: var(--paper);
+  color: inherit;
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   padding: 20px;
   box-shadow: var(--shadow-modal);
+}
+.user-modal-card[open] {
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+.user-modal-card:modal {
+  overscroll-behavior: contain;
+}
+.user-modal-card::backdrop {
+  background: rgba(16, 38, 32, 0.56);
+  overflow: hidden;
+  overscroll-behavior: contain;
 }
 .user-modal-head {
   display: flex;
@@ -328,76 +326,72 @@ table.data tr[hidden] {
   </form>
 </div>
 
-<div class="user-modal-backdrop" id="edit-user-modal" hidden>
-  <div class="user-modal-card" role="dialog" aria-modal="true" aria-labelledby="edit-user-title">
-    <div class="user-modal-head">
-      <h2 id="edit-user-title">Editar usuário</h2>
-      <button type="button" class="user-modal-close" data-close-modal="edit-user-modal" aria-label="Fechar">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <line x1="18" y1="6" x2="6" y2="18"></line>
-          <line x1="6" y1="6" x2="18" y2="18"></line>
-        </svg>
-      </button>
-    </div>
-    <form class="user-modal-form" id="edit-user-form" method="post" action="">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <label>Nome
-        <input id="edit-user-name" name="name" autocomplete="off">
-      </label>
-      <label>E-mail
-        <input type="email" id="edit-user-email" name="email" required autocomplete="off">
-      </label>
-      <label>Perfil
-        <select id="edit-user-role" name="role">
-          {% for role in roles %}
-          <option value="{{ role }}">
-            {{ 'Administrador' if role == 'admin' else 'Astrólogo' }}
-          </option>
-          {% endfor %}
-        </select>
-      </label>
-      <label>Situação
-        <select id="edit-user-active" name="active">
-          <option value="1">Ativo</option>
-          <option value="0">Desativado</option>
-        </select>
-      </label>
-      <label style="display:flex;align-items:center;gap:8px;margin-top:4px;font-weight:500">
-        <input type="checkbox" id="edit-user-white-label" name="white_label_enabled" value="1">
-        <span>Permitir marca própria (white-label)</span>
-      </label>
-      <div class="user-modal-footer">
-        <button type="button" class="secondary" data-close-modal="edit-user-modal">Cancelar</button>
-        <button type="submit">Salvar</button>
-      </div>
-    </form>
+<dialog class="user-modal-card" id="edit-user-modal" closedby="any" aria-labelledby="edit-user-title">
+  <div class="user-modal-head">
+    <h2 id="edit-user-title">Editar usuário</h2>
+    <button type="button" class="user-modal-close" data-close-modal="edit-user-modal" aria-label="Fechar">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <line x1="18" y1="6" x2="6" y2="18"></line>
+        <line x1="6" y1="6" x2="18" y2="18"></line>
+      </svg>
+    </button>
   </div>
-</div>
+  <form class="user-modal-form" id="edit-user-form" method="post" action="">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Nome
+      <input id="edit-user-name" name="name" autocomplete="off">
+    </label>
+    <label>E-mail
+      <input type="email" id="edit-user-email" name="email" required autocomplete="off">
+    </label>
+    <label>Perfil
+      <select id="edit-user-role" name="role">
+        {% for role in roles %}
+        <option value="{{ role }}">
+          {{ 'Administrador' if role == 'admin' else 'Astrólogo' }}
+        </option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Situação
+      <select id="edit-user-active" name="active">
+        <option value="1">Ativo</option>
+        <option value="0">Desativado</option>
+      </select>
+    </label>
+    <label style="display:flex;align-items:center;gap:8px;margin-top:4px;font-weight:500">
+      <input type="checkbox" id="edit-user-white-label" name="white_label_enabled" value="1">
+      <span>Permitir marca própria (white-label)</span>
+    </label>
+    <div class="user-modal-footer">
+      <button type="button" class="secondary" data-close-modal="edit-user-modal">Cancelar</button>
+      <button type="submit">Salvar</button>
+    </div>
+  </form>
+</dialog>
 
-<div class="user-modal-backdrop" id="delete-user-modal" hidden>
-  <div class="user-modal-card" role="dialog" aria-modal="true" aria-labelledby="delete-user-title">
-    <div class="user-modal-head">
-      <h2 id="delete-user-title">Remover usuário</h2>
-      <button type="button" class="user-modal-close" data-close-modal="delete-user-modal" aria-label="Fechar">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <line x1="18" y1="6" x2="6" y2="18"></line>
-          <line x1="6" y1="6" x2="18" y2="18"></line>
-        </svg>
-      </button>
-    </div>
-    <p class="user-modal-note" id="delete-user-summary"></p>
-    <p class="user-modal-note">
-      O acesso ao portal será removido. Os atendimentos vinculados a este usuário continuarão salvos sem responsável.
-    </p>
-    <form class="user-modal-form" id="delete-user-form" method="post" action="">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <div class="user-modal-footer">
-        <button type="button" class="secondary" data-close-modal="delete-user-modal">Cancelar</button>
-        <button type="submit" class="button-danger">Remover</button>
-      </div>
-    </form>
+<dialog class="user-modal-card" id="delete-user-modal" closedby="any" aria-labelledby="delete-user-title">
+  <div class="user-modal-head">
+    <h2 id="delete-user-title">Remover usuário</h2>
+    <button type="button" class="user-modal-close" data-close-modal="delete-user-modal" aria-label="Fechar">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <line x1="18" y1="6" x2="6" y2="18"></line>
+        <line x1="6" y1="6" x2="18" y2="18"></line>
+      </svg>
+    </button>
   </div>
-</div>
+  <p class="user-modal-note" id="delete-user-summary"></p>
+  <p class="user-modal-note">
+    O acesso ao portal será removido. Os atendimentos vinculados a este usuário continuarão salvos sem responsável.
+  </p>
+  <form class="user-modal-form" id="delete-user-form" method="post" action="">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="user-modal-footer">
+      <button type="button" class="secondary" data-close-modal="delete-user-modal" autofocus>Cancelar</button>
+      <button type="submit" class="button-danger">Remover</button>
+    </div>
+  </form>
+</dialog>
 
 <script>
 (function () {
@@ -485,30 +479,23 @@ table.data tr[hidden] {
   var deleteForm = document.getElementById('delete-user-form');
   var deleteSummary = document.getElementById('delete-user-summary');
 
-  var lastTrigger = null;
-
-  function openModal(modal, focusEl, trigger) {
+  function openModal(modal, focusEl) {
     if (!modal) {
       return;
     }
-    lastTrigger = trigger || null;
-    modal.hidden = false;
-    document.body.style.overflow = 'hidden';
+    if (!modal.open) {
+      modal.showModal();
+    }
     if (focusEl) {
       focusEl.focus();
     }
   }
 
   function closeModal(modal) {
-    if (!modal || modal.hidden) {
+    if (!modal || !modal.open) {
       return;
     }
-    modal.hidden = true;
-    document.body.style.overflow = '';
-    if (lastTrigger) {
-      lastTrigger.focus();
-      lastTrigger = null;
-    }
+    modal.close();
   }
 
   Array.prototype.slice.call(
@@ -534,7 +521,7 @@ table.data tr[hidden] {
       editRole.disabled = isServerAdmin || isSelf;
       editActive.disabled = isServerAdmin || isSelf;
 
-      openModal(editModal, editName, button);
+      openModal(editModal, editName);
     });
   });
 
@@ -553,7 +540,7 @@ table.data tr[hidden] {
           : 'Tem certeza que deseja remover ' + email + '?';
 
       var cancelBtn = deleteModal.querySelector('[data-close-modal]');
-      openModal(deleteModal, cancelBtn, button);
+      openModal(deleteModal, cancelBtn);
     });
   });
 
@@ -566,23 +553,31 @@ table.data tr[hidden] {
     });
   });
 
-  [editModal, deleteModal].forEach(function (modal) {
-    if (!modal) {
-      return;
-    }
-    modal.addEventListener('click', function (event) {
-      if (event.target === modal) {
-        closeModal(modal);
+  if (!('closedBy' in HTMLDialogElement.prototype)) {
+    [editModal, deleteModal].forEach(function (modal) {
+      if (!modal) {
+        return;
       }
+      var outside = function (event) {
+        var rect = modal.getBoundingClientRect();
+        return (
+          event.clientX < rect.left ||
+          event.clientX > rect.right ||
+          event.clientY < rect.top ||
+          event.clientY > rect.bottom
+        );
+      };
+      var pressedOutside = false;
+      modal.addEventListener('pointerdown', function (event) {
+        pressedOutside = outside(event);
+      });
+      modal.addEventListener('pointerup', function (event) {
+        if (pressedOutside && outside(event)) {
+          closeModal(modal);
+        }
+      });
     });
-  });
-
-  document.addEventListener('keydown', function (event) {
-    if (event.key === 'Escape') {
-      closeModal(editModal);
-      closeModal(deleteModal);
-    }
-  });
+  }
 })();
 </script>
 {% endblock %}

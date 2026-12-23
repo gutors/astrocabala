@@ -276,17 +276,15 @@
 </form>
 
 <!-- Guia do Astrólogo Modal -->
-<div class="transit-modal-backdrop" id="transit-guide-modal" role="dialog" aria-modal="true" aria-labelledby="transit-guide-title" hidden>
-  <div class="transit-modal-dialog">
-    <div class="transit-modal-head">
-      <h2 id="transit-guide-title">Guia de Leitura · Trânsitos dos 5 Lentos</h2>
-      <button type="button" class="button secondary" id="close-transit-guide-btn" style="padding:7px 12px;font-size:13.5px">Fechar</button>
-    </div>
-    <p><strong>1. Foco nos 5 lentos:</strong> Júpiter, Saturno, Urano, Netuno e Plutão marcam capítulos reais de meses ou anos. Marte e Vênus entram apenas como gatilhos opcionais para investigar uma semana específica.</p>
-    <p><strong>2. Casa do trânsito (verde) → Casa natal (dourado):</strong> A casa por onde o planeta passa mostra o palco atual; o aspecto ao planeta natal mostra onde e como esse movimento repercute.</p>
-    <p><strong>3. Curadoria:</strong> Marque 2 a 4 aspectos essenciais em <em>Fixar p/ Cliente</em> ou <em>Incluir no PDF</em> e clique em <strong>Salvar curadoria</strong>.</p>
+<dialog class="transit-modal-dialog" id="transit-guide-modal" closedby="any" aria-labelledby="transit-guide-title">
+  <div class="transit-modal-head">
+    <h2 id="transit-guide-title">Guia de Leitura · Trânsitos dos 5 Lentos</h2>
+    <button type="button" class="button secondary" id="close-transit-guide-btn" style="padding:7px 12px;font-size:13.5px">Fechar</button>
   </div>
-</div>
+  <p><strong>1. Foco nos 5 lentos:</strong> Júpiter, Saturno, Urano, Netuno e Plutão marcam capítulos reais de meses ou anos. Marte e Vênus entram apenas como gatilhos opcionais para investigar uma semana específica.</p>
+  <p><strong>2. Casa do trânsito (verde) → Casa natal (dourado):</strong> A casa por onde o planeta passa mostra o palco atual; o aspecto ao planeta natal mostra onde e como esse movimento repercute.</p>
+  <p><strong>3. Curadoria:</strong> Marque 2 a 4 aspectos essenciais em <em>Fixar p/ Cliente</em> ou <em>Incluir no PDF</em> e clique em <strong>Salvar curadoria</strong>.</p>
+</dialog>
 
 <script type="application/json" id="transits-bootstrap">
   {{ {"chartId": chart_id, "apiUrl": "/api/mapas/" ~ chart_id ~ "/transitos", "transitData": transit_data, "ephemerisTrack": ephemeris_track} | tojson }}

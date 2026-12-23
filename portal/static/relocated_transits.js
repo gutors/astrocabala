@@ -1119,9 +1119,9 @@
     const city = getSelectedCity();
     if (!city) {
       if (headerEl) {
-        headerEl.innerHTML = '';
+        headerEl.replaceChildren();
       }
-      container.innerHTML = '';
+      container.replaceChildren();
       return;
     }
 

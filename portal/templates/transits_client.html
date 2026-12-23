@@ -263,17 +263,15 @@
 
   {% include '_client_footer.html' %}
 
-  <div class="transit-modal-backdrop" id="client-guide-modal" role="dialog" aria-modal="true" aria-labelledby="client-guide-title" hidden>
-    <div class="transit-modal-dialog">
-      <div class="transit-modal-head">
-        <h2 id="client-guide-title">Como ler seus trânsitos</h2>
-        <button type="button" class="client-focus-btn" id="close-client-guide-btn" style="padding:7px 12px;font-size:13.5px">Fechar</button>
-      </div>
-      <p><strong>O que são trânsitos?</strong> São os movimentos reais dos planetas lentos (Júpiter, Saturno, Urano, Netuno e Plutão) conversando com o seu Mapa Natal.</p>
-      <p><strong>Como ler a ponte de casas:</strong> A etiqueta verde indica a área da vida onde o movimento começa agora; a etiqueta dourada mostra onde ele repercute no seu mapa.</p>
-      <p><strong>Como usar no dia a dia:</strong> Trânsitos funcionam como previsão do clima — ajudam a escolher o melhor momento para estruturar, conversar, expandir ou descansar.</p>
+  <dialog class="transit-modal-dialog" id="client-guide-modal" closedby="any" aria-labelledby="client-guide-title">
+    <div class="transit-modal-head">
+      <h2 id="client-guide-title">Como ler seus trânsitos</h2>
+      <button type="button" class="client-focus-btn" id="close-client-guide-btn" style="padding:7px 12px;font-size:13.5px">Fechar</button>
     </div>
-  </div>
+    <p><strong>O que são trânsitos?</strong> São os movimentos reais dos planetas lentos (Júpiter, Saturno, Urano, Netuno e Plutão) conversando com o seu Mapa Natal.</p>
+    <p><strong>Como ler a ponte de casas:</strong> A etiqueta verde indica a área da vida onde o movimento começa agora; a etiqueta dourada mostra onde ele repercute no seu mapa.</p>
+    <p><strong>Como usar no dia a dia:</strong> Trânsitos funcionam como previsão do clima — ajudam a escolher o melhor momento para estruturar, conversar, expandir ou descansar.</p>
+  </dialog>
 
   <script>
     (function () {
@@ -281,15 +279,31 @@
       const openBtn = document.getElementById('open-client-transit-guide');
       const closeBtn = document.getElementById('close-client-guide-btn');
       if (openBtn && modal) {
-        openBtn.addEventListener('click', () => { modal.hidden = false; });
+        openBtn.addEventListener('click', () => {
+          if (!modal.open) {
+            modal.showModal();
+          }
+        });
       }
       if (closeBtn && modal) {
-        closeBtn.addEventListener('click', () => { modal.hidden = true; });
+        closeBtn.addEventListener('click', () => {
+          if (modal.open) {
+            modal.close();
+          }
+        });
       }
-      if (modal) {
-        modal.addEventListener('click', (e) => {
-          if (e.target === modal) {
-            modal.hidden = true;
+      if (modal && !('closedBy' in HTMLDialogElement.prototype)) {
+        const outside = (e) => {
+          const r = modal.getBoundingClientRect();
+          return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+        };
+        let pressedOutside = false;
+        modal.addEventListener('pointerdown', (e) => {
+          pressedOutside = outside(e);
+        });
+        modal.addEventListener('pointerup', (e) => {
+          if (pressedOutside && outside(e) && modal.open) {
+            modal.close();
           }
         });
       }

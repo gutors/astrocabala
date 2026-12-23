@@ -457,34 +457,33 @@
     font-size: 15.5px;
   }
 
-  .intake-modal-backdrop {
-    position: fixed;
-    inset: 0;
-    background: rgba(16, 38, 32, 0.56);
-    z-index: 950;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 16px;
-  }
-
-  .intake-modal-backdrop[hidden] {
-    display: none;
-  }
-
   .intake-modal-card {
-    width: 100%;
-    max-width: 490px;
-    max-height: 90vh;
+    width: min(490px, calc(100vw - 32px));
+    max-width: calc(100vw - 32px);
+    max-height: 90dvh;
     overflow-y: auto;
     background: var(--paper);
+    color: inherit;
     border: 1px solid var(--line);
     border-radius: var(--radius-lg);
     padding: 20px;
     box-shadow: var(--shadow-modal);
+  }
+
+  .intake-modal-card[open] {
     display: flex;
     flex-direction: column;
     gap: 14px;
+  }
+
+  .intake-modal-card:modal {
+    overscroll-behavior: contain;
+  }
+
+  .intake-modal-card::backdrop {
+    background: rgba(16, 38, 32, 0.56);
+    overflow: hidden;
+    overscroll-behavior: contain;
   }
 
   .intake-modal-head {
@@ -873,12 +872,11 @@
   </aside>
 </div>
 
-<div class="intake-modal-backdrop" id="manual-modal" hidden>
-  <div class="intake-modal-card" role="dialog" aria-modal="true" aria-labelledby="manual-modal-title">
-    <div class="intake-modal-head">
-      <h2 id="manual-modal-title">Informar local manualmente</h2>
-      <button type="button" class="intake-modal-close" id="manual-modal-close" aria-label="Fechar">×</button>
-    </div>
+<dialog class="intake-modal-card" id="manual-modal" closedby="any" aria-labelledby="manual-modal-title">
+  <div class="intake-modal-head">
+    <h2 id="manual-modal-title">Informar local manualmente</h2>
+    <button type="button" class="intake-modal-close" id="manual-modal-close" aria-label="Fechar">×</button>
+  </div>
 
     <div class="intake-guide-tip">
       <strong>Como encontrar fácil:</strong> no Google Maps, clique com o botão direito (ou toque e segure no celular) no local de nascimento para copiar as coordenadas (ex.: <code>-9.6658, -35.7353</code>) e cole abaixo.
@@ -947,8 +945,7 @@
       <button type="button" class="secondary" id="manual-modal-cancel">Cancelar</button>
       <button type="button" id="manual-modal-save">Confirmar local</button>
     </div>
-  </div>
-</div>
+</dialog>
 
 <script>
 (function () {
@@ -1087,7 +1084,7 @@
 
   /* --- Aviso contextual: horário repetido por fim de horário de verão --- */
   function renderDstOptions(container, noticeEl, options, radioName, hiddenInput) {
-    container.innerHTML = '';
+    container.replaceChildren();
     if (!options || options.length <= 1) {
       noticeEl.hidden = true;
       hiddenInput.value = '';
@@ -1195,7 +1192,7 @@
   placeSearch.addEventListener('input', function () {
     var query = placeSearch.value.trim();
     var current = ++searchSerial;
-    placeResults.innerHTML = '';
+    placeResults.replaceChildren();
     if (query.length < 2) {
       placeResults.classList.remove('is-open');
       return;
@@ -1208,7 +1205,7 @@
         if (current !== searchSerial) {
           return;
         }
-        placeResults.innerHTML = '';
+        placeResults.replaceChildren();
         if (!rows.length) {
           var empty = document.createElement('div');
           empty.className = 'intake-city-item';
@@ -1265,13 +1262,16 @@
     }
   });
 
-  /* --- Modal guiado de local manual --- */
+  /* --- Modal guiado de local manual (native <dialog closedby="any">) --- */
   function setManualModal(open) {
-    manualModal.hidden = !open;
     manualModalError.hidden = true;
-    document.body.style.overflow = open ? 'hidden' : '';
     if (open) {
+      if (!manualModal.open) {
+        manualModal.showModal();
+      }
       mCoords.focus();
+    } else if (manualModal.open) {
+      manualModal.close();
     }
   }
 
@@ -1287,16 +1287,26 @@
   cancelManualBtn.addEventListener('click', function () {
     setManualModal(false);
   });
-  manualModal.addEventListener('click', function (event) {
-    if (event.target === manualModal) {
-      setManualModal(false);
-    }
-  });
-  document.addEventListener('keydown', function (event) {
-    if (event.key === 'Escape' && !manualModal.hidden) {
-      setManualModal(false);
-    }
-  });
+  if (!('closedBy' in HTMLDialogElement.prototype)) {
+    var manualOutside = function (event) {
+      var rect = manualModal.getBoundingClientRect();
+      return (
+        event.clientX < rect.left ||
+        event.clientX > rect.right ||
+        event.clientY < rect.top ||
+        event.clientY > rect.bottom
+      );
+    };
+    var manualPressedOutside = false;
+    manualModal.addEventListener('pointerdown', function (event) {
+      manualPressedOutside = manualOutside(event);
+    });
+    manualModal.addEventListener('pointerup', function (event) {
+      if (manualPressedOutside && manualOutside(event)) {
+        setManualModal(false);
+      }
+    });
+  }
 
   mCoords.addEventListener('input', function () {
     var parts = mCoords.value.split(',');

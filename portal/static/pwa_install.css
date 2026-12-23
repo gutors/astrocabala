@@ -1,25 +1,10 @@
-/* Estilos do modal / bottom sheet de instalação do PWA AstroCabala */
-
-.pwa-modal-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 1200;
-  background: rgba(15, 36, 30, 0.58);
-  backdrop-filter: blur(2px);
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  padding: 0;
-}
-
-.pwa-modal-backdrop[hidden] {
-  display: none;
-}
+/* Estilos do modal / bottom sheet de instalação do PWA AstroCabala (native <dialog>) */
 
 .pwa-modal {
   width: 100%;
   max-width: 460px;
-  max-height: 90vh;
+  max-height: 90dvh;
+  margin: auto auto 0;
   overflow-y: auto;
   background: var(--paper);
   color: var(--ink);
@@ -30,6 +15,17 @@
   padding: 20px 22px calc(24px + env(safe-area-inset-bottom, 0px));
   font: 15px/1.5 system-ui, -apple-system, sans-serif;
   animation: pwa-sheet-up var(--dur-sheet) var(--ease-sheet);
+}
+
+.pwa-modal:modal {
+  overscroll-behavior: contain;
+}
+
+.pwa-modal::backdrop {
+  background: rgba(15, 36, 30, 0.58);
+  backdrop-filter: blur(2px);
+  overflow: hidden;
+  overscroll-behavior: contain;
 }
 
 .pwa-modal-handle {
@@ -217,17 +213,13 @@
 }
 
 @media (min-width: 640px) {
-  .pwa-modal-backdrop {
-    align-items: center;
-    padding: 24px;
-  }
-
   .pwa-modal {
+    margin: auto;
     border-radius: 16px;
     border-bottom: 1px solid var(--line-subtle);
     padding: 24px 26px;
     box-shadow: var(--shadow-modal);
-    animation: pwa-dialog-in 0var(--dur-standard) var(--ease-standard);
+    animation: pwa-dialog-in var(--dur-standard) var(--ease-standard);
   }
 
   .pwa-modal-handle {

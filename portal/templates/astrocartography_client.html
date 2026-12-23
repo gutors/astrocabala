@@ -121,6 +121,7 @@
                 <button
                   type="button"
                   class="client-timing-info-btn"
+                  popovertarget="timing-info-{{ card.location_id }}"
                   aria-label="Entender o status {{ rt_city.verdict.pill_label }}"
                   aria-expanded="false"
                   aria-controls="timing-info-{{ card.location_id }}"
@@ -131,9 +132,9 @@
             <div
               class="client-timing-popover"
               id="timing-info-{{ card.location_id }}"
+              popover="auto"
               role="region"
               aria-label="Explicação do status do céu"
-              hidden
             >
               <p class="client-timing-popover-title">
                 <strong>{{ rt_city.verdict.pill_label }}</strong> · Momento do céu em {{ rt_city.month_year }}
@@ -276,6 +277,7 @@
             type="button"
             class="client-timing-info-btn client-map-info-btn"
             id="client-map-legend-trigger"
+            popovertarget="client-map-legend-popover"
             aria-label="Entender o significado de ASC, DSC, MC, IC e Zênite"
             aria-expanded="false"
             aria-controls="client-map-legend-popover"
@@ -286,9 +288,9 @@
         <div
           class="client-map-legend-popover"
           id="client-map-legend-popover"
+          popover="auto"
           role="region"
           aria-label="Significado de ASC, DSC, MC, IC e Zênite"
-          hidden
         >
           <div class="client-map-legend-head">
             <strong>O que significam as siglas e o Zênite no mapa</strong>
@@ -296,6 +298,8 @@
               type="button"
               class="client-map-legend-close"
               id="client-map-legend-close"
+              popovertarget="client-map-legend-popover"
+              popovertargetaction="hide"
               aria-label="Fechar explicação"
             >×</button>
           </div>
@@ -518,6 +522,7 @@
                 <button
                   type="button"
                   class="client-timing-info-btn"
+                  popovertarget="timing-info-{{ place.timing_id }}"
                   aria-label="Entender o status {{ place.timing.verdict.pill_label }}"
                   aria-expanded="false"
                   aria-controls="timing-info-{{ place.timing_id }}"
@@ -528,9 +533,9 @@
             <div
               class="client-timing-popover"
               id="timing-info-{{ place.timing_id }}"
+              popover="auto"
               role="region"
               aria-label="Explicação do status do céu"
-              hidden
             >
               <p class="client-timing-popover-title">
                 <strong>{{ place.timing.verdict.pill_label }}</strong> · Momento do céu em {{ place.timing.month_year }}
@@ -591,17 +596,16 @@
 
   {% include '_client_footer.html' %}
 
-  <div class="guide-drawer-backdrop" id="client-guide-drawer" hidden>
-    <div class="guide-drawer" role="dialog" aria-modal="true" aria-labelledby="client-guide-drawer-title">
-      <div class="guide-drawer-head">
-        <h2 id="client-guide-drawer-title">Como Ler seu Mapa Astrocartográfico</h2>
-        <button type="button" class="guide-close-btn" id="close-client-guide" aria-label="Fechar guia">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <line x1="18" y1="6" x2="6" y2="18"/>
-            <line x1="6" y1="6" x2="18" y2="18"/>
-          </svg>
-        </button>
-      </div>
+  <dialog class="guide-drawer" id="client-guide-drawer" closedby="any" aria-labelledby="client-guide-drawer-title">
+    <div class="guide-drawer-head">
+      <h2 id="client-guide-drawer-title">Como Ler seu Mapa Astrocartográfico</h2>
+      <button type="button" class="guide-close-btn" id="close-client-guide" aria-label="Fechar guia">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"/>
+          <line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
       <div class="guide-drawer-body">
         <h3 style="margin-top:0">{{ relocation_mechanism_guide.title }}</h3>
         <div class="guide-language-box">
@@ -707,12 +711,11 @@
           <li><strong>750 a 1000 km (~8°):</strong> influência muito fraca — limite da faixa de atuação.</li>
         </ul>
       </div>
-    </div>
-  </div>
+  </dialog>
 
   <script id="astro-map-data" type="application/json">{{ interactive_map_data | tojson }}</script>
-  <script src="{{ url_for('static', filename='vendor/leaflet/leaflet.js') }}"></script>
-  <script src="{{ url_for('static', filename='astro_map.js') }}"></script>
+  <script src="{{ url_for('static', filename='vendor/leaflet/leaflet.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='astro_map.js') }}" defer></script>
   <script src="{{ url_for('static', filename='pwa_install.js') }}" defer></script>
 </body>
 </html>

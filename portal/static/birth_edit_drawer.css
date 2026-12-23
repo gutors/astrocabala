@@ -1,43 +1,31 @@
-.birth-edit-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 990;
-  background: rgba(15, 36, 29, 0.52);
-  backdrop-filter: blur(2px);
-  opacity: 0;
-  transition: opacity var(--dur-base) var(--ease-standard);
-}
-
-.birth-edit-backdrop.is-open {
-  opacity: 1;
-}
-
-.birth-edit-backdrop[hidden] {
-  display: none;
-}
-
 .birth-edit-drawer {
-  position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 1000;
-  width: min(500px, 94vw);
-  background: var(--paper);
+  width: min(500px, 100%);
+  max-width: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0 0 0 auto;
+  padding: 0;
+  border: 0;
   border-left: 1px solid var(--line);
+  background: var(--paper);
+  color: inherit;
   box-shadow: var(--shadow-drawer);
+}
+
+.birth-edit-drawer[open] {
   display: flex;
   flex-direction: column;
-  transform: translateX(100%);
-  transition: transform var(--dur-sheet) cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.birth-edit-drawer.is-open {
-  transform: translateX(0);
+.birth-edit-drawer:modal {
+  overscroll-behavior: contain;
 }
 
-.birth-edit-drawer[hidden] {
-  display: none;
+.birth-edit-drawer::backdrop {
+  background: rgba(15, 36, 29, 0.52);
+  backdrop-filter: blur(2px);
+  overflow: hidden;
+  overscroll-behavior: contain;
 }
 
 .birth-edit-head {
@@ -644,20 +632,14 @@
 
 @media (max-width: 700px) {
   .birth-edit-drawer {
-    top: auto;
-    left: 0;
-    right: 0;
-    bottom: 0;
     width: 100%;
-    max-height: 92vh;
+    max-width: 100%;
+    height: auto;
+    max-height: 92dvh;
+    margin: auto 0 0;
     border-left: 0;
     border-top: 1px solid var(--line);
     border-radius: 14px 14px 0 0;
-    transform: translateY(100%);
-  }
-
-  .birth-edit-drawer.is-open {
-    transform: translateY(0);
   }
 
   .birth-edit-sheet-handle {

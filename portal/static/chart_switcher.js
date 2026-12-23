@@ -309,7 +309,7 @@
       countEl.textContent = visible.length + '/' + state.items.length;
 
       if (visible.length === 0) {
-        listbox.innerHTML = '';
+        listbox.replaceChildren();
         listbox.hidden = true;
         emptyBox.hidden = false;
         emptyText.innerHTML =
@@ -556,6 +556,9 @@
         scrollHighlightedIntoView();
       }
     } else if (event.key === 'Enter') {
+      if (event.isComposing || event.keyCode === 229) {
+        return;
+      }
       if (total > 0 && state.visibleItems[state.highlightedIndex]) {
         event.preventDefault();
         navigateToChart(state.visibleItems[state.highlightedIndex].chart_id);

@@ -139,39 +139,30 @@
     font-size: 12.5px;
     color: var(--muted);
   }
-  .mandala-modal-backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: 980;
-    background: rgba(15, 36, 29, 0.56);
-    backdrop-filter: blur(3px);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 20px;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.2s ease;
-  }
-  .mandala-modal-backdrop.is-open {
-    opacity: 1;
-    pointer-events: auto;
-  }
   .mandala-modal-dialog {
-    width: min(1080px, 100%);
-    max-height: min(90vh, 860px);
+    width: min(1080px, calc(100vw - 40px));
+    max-width: calc(100vw - 40px);
+    max-height: min(90dvh, 860px);
+    padding: 0;
     background: var(--paper);
+    color: inherit;
     border: 1px solid var(--line);
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-modal);
+    overflow: hidden;
+  }
+  .mandala-modal-dialog[open] {
     display: flex;
     flex-direction: column;
-    overflow: hidden;
-    transform: translateY(10px) scale(0.985);
-    transition: transform var(--dur-sheet) var(--ease-sheet);
   }
-  .mandala-modal-backdrop.is-open .mandala-modal-dialog {
-    transform: translateY(0) scale(1);
+  .mandala-modal-dialog:modal {
+    overscroll-behavior: contain;
+  }
+  .mandala-modal-dialog::backdrop {
+    background: rgba(15, 36, 29, 0.56);
+    backdrop-filter: blur(3px);
+    overflow: hidden;
+    overscroll-behavior: contain;
   }
   .mandala-modal-head {
     display: flex;
@@ -744,13 +735,11 @@
     .edit-kbd-hint {
       display: none;
     }
-    .mandala-modal-backdrop {
-      padding: 0;
-      align-items: flex-end;
-    }
     .mandala-modal-dialog {
       width: 100%;
-      max-height: 94vh;
+      max-width: 100%;
+      max-height: 94dvh;
+      margin: auto 0 0;
       border-radius: 14px 14px 0 0;
     }
     .mandala-modal-head {
@@ -1191,16 +1180,13 @@
   </aside>
 </div>
 
-<div
-  class="mandala-modal-backdrop"
+<dialog
+  class="mandala-modal-dialog"
   id="mandala-modal"
-  role="dialog"
-  aria-modal="true"
+  closedby="any"
   aria-labelledby="mandala-modal-title"
-  aria-hidden="true"
 >
-  <div class="mandala-modal-dialog">
-    <div class="mandala-modal-head">
+  <div class="mandala-modal-head">
       <div class="mandala-modal-title">
         <h2 id="mandala-modal-title">Mandala natal · {{ appointment.name }}</h2>
         <p>{{ appointment.birth_label }} · {{ appointment.location_label }} · {{ mandala.settings_label }}</p>
@@ -1334,8 +1320,7 @@
         </div>
       </div>
     </div>
-  </div>
-</div>
+</dialog>
 
 <script>
   (function () {
@@ -1805,33 +1790,34 @@
         syncMandalaHighlights();
       }
 
-      function setMandalaOpen(open, triggerEl) {
+      function setMandalaOpen(open) {
         mandalaState.open = open;
-        if (open && triggerEl) {
-          mandalaState.lastTrigger = triggerEl;
-        }
-        mandalaModal.classList.toggle('is-open', open);
-        mandalaModal.setAttribute('aria-hidden', open ? 'false' : 'true');
-        document.body.style.overflow = open ? 'hidden' : '';
         if (open) {
+          if (!mandalaModal.open) {
+            mandalaModal.showModal();
+          }
           syncMandalaTabs();
           syncMandalaHighlights();
           if (closeMandalaBtn) {
             closeMandalaBtn.focus();
           }
-        } else if (mandalaState.lastTrigger) {
-          mandalaState.lastTrigger.focus();
+        } else if (mandalaModal.open) {
+          mandalaModal.close();
         }
       }
 
+      mandalaModal.addEventListener('close', function () {
+        mandalaState.open = false;
+      });
+
       if (openMandalaBtn) {
         openMandalaBtn.addEventListener('click', function () {
-          setMandalaOpen(true, openMandalaBtn);
+          setMandalaOpen(true);
         });
       }
       if (sidebarMandalaBtn) {
         sidebarMandalaBtn.addEventListener('click', function () {
-          setMandalaOpen(true, sidebarMandalaBtn);
+          setMandalaOpen(true);
         });
       }
       if (closeMandalaBtn) {
@@ -1839,11 +1825,27 @@
           setMandalaOpen(false);
         });
       }
+      if (!('closedBy' in HTMLDialogElement.prototype)) {
+        var mandalaOutside = function (event) {
+          var rect = mandalaModal.getBoundingClientRect();
+          return (
+            event.clientX < rect.left ||
+            event.clientX > rect.right ||
+            event.clientY < rect.top ||
+            event.clientY > rect.bottom
+          );
+        };
+        var mandalaPressedOutside = false;
+        mandalaModal.addEventListener('pointerdown', function (event) {
+          mandalaPressedOutside = mandalaOutside(event);
+        });
+        mandalaModal.addEventListener('pointerup', function (event) {
+          if (mandalaPressedOutside && mandalaOutside(event)) {
+            setMandalaOpen(false);
+          }
+        });
+      }
       mandalaModal.addEventListener('click', function (event) {
-        if (event.target === mandalaModal) {
-          setMandalaOpen(false);
-          return;
-        }
         var deskTab = event.target.closest('[data-mandala-desk-tab]');
         if (deskTab) {
           mandalaState.deskTab = deskTab.getAttribute('data-mandala-desk-tab');
@@ -1914,10 +1916,6 @@
       });
 
       document.addEventListener('keydown', function (event) {
-        if (event.key === 'Escape' && mandalaState.open) {
-          setMandalaOpen(false);
-          return;
-        }
         var tag = (event.target && event.target.tagName) || '';
         if (
           (event.key === 'm' || event.key === 'M') &&
@@ -1928,7 +1926,7 @@
           tag !== 'INPUT' &&
           tag !== 'SELECT'
         ) {
-          setMandalaOpen(!mandalaState.open, openMandalaBtn);
+          setMandalaOpen(!mandalaState.open);
         }
       });
 

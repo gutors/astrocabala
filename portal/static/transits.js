@@ -779,24 +779,41 @@
     });
   }
 
-  // Modal do guia
+  // Modal do guia (native <dialog closedby="any"> with Safari light-dismiss fallback)
   const guideModal = document.getElementById('transit-guide-modal');
   const openGuideBtn = document.getElementById('open-transit-guide-btn');
   const closeGuideBtn = document.getElementById('close-transit-guide-btn');
   if (guideModal && openGuideBtn) {
     openGuideBtn.addEventListener('click', () => {
-      guideModal.hidden = false;
+      if (!guideModal.open) {
+        guideModal.showModal();
+      }
     });
   }
   if (guideModal && closeGuideBtn) {
     closeGuideBtn.addEventListener('click', () => {
-      guideModal.hidden = true;
+      if (guideModal.open) {
+        guideModal.close();
+      }
     });
   }
-  if (guideModal) {
-    guideModal.addEventListener('click', (event) => {
-      if (event.target === guideModal) {
-        guideModal.hidden = true;
+  if (guideModal && !('closedBy' in HTMLDialogElement.prototype)) {
+    const outside = (event) => {
+      const rect = guideModal.getBoundingClientRect();
+      return (
+        event.clientX < rect.left ||
+        event.clientX > rect.right ||
+        event.clientY < rect.top ||
+        event.clientY > rect.bottom
+      );
+    };
+    let pressedOutside = false;
+    guideModal.addEventListener('pointerdown', (event) => {
+      pressedOutside = outside(event);
+    });
+    guideModal.addEventListener('pointerup', (event) => {
+      if (pressedOutside && outside(event) && guideModal.open) {
+        guideModal.close();
       }
     });
   }

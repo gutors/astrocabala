@@ -238,37 +238,36 @@
       return modalBackdrop;
     }
 
-    modalBackdrop = document.createElement('div');
-    modalBackdrop.className = 'pwa-modal-backdrop';
+    modalBackdrop = document.createElement('dialog');
+    modalBackdrop.className = 'pwa-modal';
     modalBackdrop.id = 'pwa-install-modal';
-    modalBackdrop.hidden = true;
+    modalBackdrop.setAttribute('closedby', 'any');
+    modalBackdrop.setAttribute('aria-labelledby', 'pwa-modal-title');
 
     var brandIcon = escapeHtmlText(getBrandIcon());
     var brandName = escapeHtmlText(getBrandName());
     modalBackdrop.innerHTML =
-      '<div class="pwa-modal" role="dialog" aria-modal="true" aria-labelledby="pwa-modal-title">' +
-        '<div class="pwa-modal-handle" aria-hidden="true"></div>' +
-        '<div class="pwa-modal-head">' +
-          '<div class="pwa-modal-brand">' +
-            '<img class="pwa-modal-app-icon" src="' + brandIcon + '" width="48" height="48" alt="">' +
-            '<div>' +
-              '<h2 class="pwa-modal-title" id="pwa-modal-title">Instalar ' + brandName + '</h2>' +
-              '<p class="pwa-modal-subtitle" id="pwa-modal-subtitle"></p>' +
-            '</div>' +
+      '<div class="pwa-modal-handle" aria-hidden="true"></div>' +
+      '<div class="pwa-modal-head">' +
+        '<div class="pwa-modal-brand">' +
+          '<img class="pwa-modal-app-icon" src="' + brandIcon + '" width="48" height="48" alt="">' +
+          '<div>' +
+            '<h2 class="pwa-modal-title" id="pwa-modal-title">Instalar ' + brandName + '</h2>' +
+            '<p class="pwa-modal-subtitle" id="pwa-modal-subtitle"></p>' +
           '</div>' +
-          '<button type="button" class="pwa-modal-close" id="pwa-modal-close" aria-label="Fechar instruções">' +
-            '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-              '<line x1="18" y1="6" x2="6" y2="18"></line>' +
-              '<line x1="6" y1="6" x2="18" y2="18"></line>' +
-            '</svg>' +
-          '</button>' +
         '</div>' +
-        '<p class="pwa-modal-intro" id="pwa-modal-intro"></p>' +
-        '<p class="pwa-modal-callout" id="pwa-modal-callout" hidden></p>' +
-        '<ol class="pwa-steps" id="pwa-modal-steps"></ol>' +
-        '<p class="pwa-modal-tip" id="pwa-modal-tip" hidden></p>' +
-        '<div class="pwa-modal-actions" id="pwa-modal-actions"></div>' +
-      '</div>';
+        '<button type="button" class="pwa-modal-close" id="pwa-modal-close" aria-label="Fechar instruções">' +
+          '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+            '<line x1="18" y1="6" x2="6" y2="18"></line>' +
+            '<line x1="6" y1="6" x2="18" y2="18"></line>' +
+          '</svg>' +
+        '</button>' +
+      '</div>' +
+      '<p class="pwa-modal-intro" id="pwa-modal-intro"></p>' +
+      '<p class="pwa-modal-callout" id="pwa-modal-callout" hidden></p>' +
+      '<ol class="pwa-steps" id="pwa-modal-steps"></ol>' +
+      '<p class="pwa-modal-tip" id="pwa-modal-tip" hidden></p>' +
+      '<div class="pwa-modal-actions" id="pwa-modal-actions"></div>';
 
     document.body.appendChild(modalBackdrop);
 
@@ -277,30 +276,35 @@
       closeBtn.addEventListener('click', closeModal);
     }
 
-    modalBackdrop.addEventListener('click', function (event) {
-      if (event.target === modalBackdrop) {
-        closeModal();
-      }
-    });
-
-    document.addEventListener('keydown', function (event) {
-      if (event.key === 'Escape' && modalBackdrop && !modalBackdrop.hidden) {
-        closeModal();
-      }
-    });
+    if (!('closedBy' in HTMLDialogElement.prototype)) {
+      var outside = function (event) {
+        var rect = modalBackdrop.getBoundingClientRect();
+        return (
+          event.clientX < rect.left ||
+          event.clientX > rect.right ||
+          event.clientY < rect.top ||
+          event.clientY > rect.bottom
+        );
+      };
+      var pressedOutside = false;
+      modalBackdrop.addEventListener('pointerdown', function (event) {
+        pressedOutside = outside(event);
+      });
+      modalBackdrop.addEventListener('pointerup', function (event) {
+        if (pressedOutside && outside(event)) {
+          closeModal();
+        }
+      });
+    }
 
     return modalBackdrop;
   }
 
   function closeModal() {
-    if (!modalBackdrop) {
+    if (!modalBackdrop || !modalBackdrop.open) {
       return;
     }
-    modalBackdrop.hidden = true;
-    document.body.style.overflow = '';
-    if (lastTrigger && typeof lastTrigger.focus === 'function' && !lastTrigger.hidden) {
-      lastTrigger.focus();
-    }
+    modalBackdrop.close();
   }
 
   function openTutorialModal(context) {
@@ -326,7 +330,7 @@
       calloutEl.hidden = true;
     }
 
-    stepsEl.innerHTML = '';
+    stepsEl.replaceChildren();
     for (var i = 0; i < data.steps.length; i += 1) {
       var li = document.createElement('li');
       li.className = 'pwa-step';
@@ -343,7 +347,7 @@
       tipEl.hidden = true;
     }
 
-    actionsEl.innerHTML = '';
+    actionsEl.replaceChildren();
     if (data.showCopyLink && navigator.clipboard && navigator.clipboard.writeText) {
       var copyBtn = document.createElement('button');
       copyBtn.type = 'button';
@@ -367,8 +371,9 @@
     doneBtn.addEventListener('click', closeModal);
     actionsEl.appendChild(doneBtn);
 
-    backdrop.hidden = false;
-    document.body.style.overflow = 'hidden';
+    if (!backdrop.open) {
+      backdrop.showModal();
+    }
 
     var closeBtn = document.getElementById('pwa-modal-close');
     if (closeBtn) {

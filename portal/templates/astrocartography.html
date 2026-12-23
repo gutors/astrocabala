@@ -91,6 +91,7 @@
           type="button"
           class="astro-info-btn"
           id="studio-sect-info-btn"
+          popovertarget="studio-sect-info-popover"
           aria-label="Entender a diferença entre Mapa Diurno e Mapa Noturno"
           aria-expanded="false"
           aria-controls="studio-sect-info-popover"
@@ -103,9 +104,9 @@
       <div
         class="astro-info-popover studio-sect-popover"
         id="studio-sect-info-popover"
+        popover="auto"
         role="region"
         aria-label="Diferença entre Mapa Diurno e Mapa Noturno"
-        hidden
       >
         <div class="astro-info-popover-head">
           <strong>Diferença entre Mapa Diurno e Mapa Noturno (Seita)</strong>
@@ -113,6 +114,8 @@
             type="button"
             class="astro-info-popover-close"
             id="studio-sect-info-close"
+            popovertarget="studio-sect-info-popover"
+            popovertargetaction="hide"
             aria-label="Fechar explicação"
           >×</button>
         </div>
@@ -327,6 +330,7 @@
         type="button"
         class="astro-info-btn astro-map-legend-btn"
         id="astro-map-legend-btn"
+        popovertarget="astro-map-legend-box"
         aria-label="Entender os marcadores e linhas do mapa"
         aria-expanded="false"
         aria-controls="astro-map-legend-box"
@@ -336,9 +340,9 @@
     <div
       class="astro-info-popover astro-map-legend-box"
       id="astro-map-legend-box"
+      popover="auto"
       role="region"
       aria-label="Legenda dos marcadores e linhas do mapa"
-      hidden
     >
       <div class="astro-info-popover-head">
         <strong>O que significam os marcadores e linhas no mapa</strong>
@@ -346,6 +350,8 @@
           type="button"
           class="astro-info-popover-close"
           id="astro-map-legend-close"
+          popovertarget="astro-map-legend-box"
+          popovertargetaction="hide"
           aria-label="Fechar legenda"
         >×</button>
       </div>
@@ -1121,17 +1127,16 @@
   </div>
 </section>
 
-<div class="guide-drawer-backdrop" id="astrologer-guide-drawer" hidden>
-  <div class="guide-drawer" role="dialog" aria-modal="true" aria-labelledby="astrologer-guide-title">
-    <div class="guide-drawer-head">
-      <h2 id="astrologer-guide-title">Guia do Astrólogo · Protocolo em 3 Etapas</h2>
-      <button type="button" class="guide-close-btn" id="close-astrologer-guide" aria-label="Fechar guia">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <line x1="18" y1="6" x2="6" y2="18"/>
-          <line x1="6" y1="6" x2="18" y2="18"/>
-        </svg>
-      </button>
-    </div>
+<dialog class="guide-drawer" id="astrologer-guide-drawer" closedby="any" aria-labelledby="astrologer-guide-title">
+  <div class="guide-drawer-head">
+    <h2 id="astrologer-guide-title">Guia do Astrólogo · Protocolo em 3 Etapas</h2>
+    <button type="button" class="guide-close-btn" id="close-astrologer-guide" aria-label="Fechar guia">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <line x1="18" y1="6" x2="6" y2="18"/>
+        <line x1="6" y1="6" x2="18" y2="18"/>
+      </svg>
+    </button>
+  </div>
     <div class="guide-drawer-body">
       <h3 style="margin-top:0">{{ astrologer_guide.relocation_mechanism.title }}</h3>
       <div class="guide-language-box">
@@ -1206,12 +1211,11 @@
         <p><strong>Prefira:</strong> {{ astrologer_guide.neutral_language.prefer }}</p>
       </div>
     </div>
-  </div>
-</div>
+</dialog>
 
 <script id="astro-map-data" type="application/json">{{ interactive_map_data | tojson }}</script>
-<script src="{{ url_for('static', filename='vendor/leaflet/leaflet.js') }}"></script>
-<script src="{{ url_for('static', filename='astro_map.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/leaflet/leaflet.js') }}" defer></script>
+<script src="{{ url_for('static', filename='astro_map.js') }}" defer></script>
 <script>
   (function () {
     var section = document.getElementById('contexto-natal');

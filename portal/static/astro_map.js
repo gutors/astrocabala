@@ -1119,7 +1119,7 @@
         : '';
     renderCrossingsSection(payload, placeLabel);
 
-    inspectorActionsEl.innerHTML = '';
+    inspectorActionsEl.replaceChildren();
     if (isClientMode) {
       if (payload.is_curated && payload.curated_note) {
         const noteBox = document.createElement('div');
@@ -1576,7 +1576,7 @@
     const goal = goalsById[selectedGoalId];
     if (!goal) {
       goalProfilesEl.hidden = true;
-      goalProfilesEl.innerHTML = '';
+      goalProfilesEl.replaceChildren();
       return;
     }
     const profileOrder = ['fluxo', 'construcao', 'transformacao'];
@@ -1700,58 +1700,36 @@
     });
   }
 
-  const mapLegendBtnEl = document.getElementById('astro-map-legend-btn');
-  const mapLegendBoxEl = document.getElementById('astro-map-legend-box');
-  const mapLegendCloseEl = document.getElementById('astro-map-legend-close');
-  if (mapLegendBtnEl && mapLegendBoxEl) {
-    const closeAstroMapLegend = () => {
-      mapLegendBoxEl.hidden = true;
-      mapLegendBtnEl.setAttribute('aria-expanded', 'false');
-    };
-    mapLegendBtnEl.addEventListener('click', (ev) => {
-      ev.stopPropagation();
-      const willOpen = mapLegendBoxEl.hidden;
-      mapLegendBoxEl.hidden = !willOpen;
-      mapLegendBtnEl.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
-    });
-    if (mapLegendCloseEl) {
-      mapLegendCloseEl.addEventListener('click', closeAstroMapLegend);
-    }
-    document.addEventListener('keydown', (ev) => {
-      if (ev.key === 'Escape' && !mapLegendBoxEl.hidden) {
-        closeAstroMapLegend();
-      }
-    });
+  // Feature-detect native Popover API and conditionally load polyfill only when missing
+  if (!Object.hasOwn(HTMLElement.prototype, 'popover')) {
+    import('https://unpkg.com/@oddbird/popover-polyfill@latest/dist/popover.min.js').catch(() => {});
   }
 
+  // Keep aria-expanded synced on triggers for all native [popover] panels (including dynamic cards)
+  document.addEventListener(
+    'toggle',
+    (ev) => {
+      const popover = ev.target;
+      if (!(popover instanceof HTMLElement) || !popover.hasAttribute('popover') || !popover.id) {
+        return;
+      }
+      const isOpen = ev.newState === 'open';
+      document
+        .querySelectorAll('[popovertarget="' + CSS.escape(popover.id) + '"]')
+        .forEach((trigger) => {
+          if (trigger.getAttribute('popovertargetaction') !== 'hide') {
+            trigger.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+          }
+        });
+    },
+    true
+  );
+
+  // Prevent clicking the sect info button inside <summary> from toggling the parent <details>
   const sectInfoBtnEl = document.getElementById('studio-sect-info-btn');
-  const sectInfoPopoverEl = document.getElementById('studio-sect-info-popover');
-  const sectInfoCloseEl = document.getElementById('studio-sect-info-close');
-  if (sectInfoBtnEl && sectInfoPopoverEl) {
-    const closeSectInfo = () => {
-      sectInfoPopoverEl.hidden = true;
-      sectInfoBtnEl.setAttribute('aria-expanded', 'false');
-    };
+  if (sectInfoBtnEl) {
     sectInfoBtnEl.addEventListener('click', (ev) => {
-      ev.preventDefault();
       ev.stopPropagation();
-      const willOpen = sectInfoPopoverEl.hidden;
-      if (willOpen) {
-        const natalDetails = sectInfoBtnEl.closest('details');
-        if (natalDetails && !natalDetails.open) {
-          natalDetails.open = true;
-        }
-      }
-      sectInfoPopoverEl.hidden = !willOpen;
-      sectInfoBtnEl.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
-    });
-    if (sectInfoCloseEl) {
-      sectInfoCloseEl.addEventListener('click', closeSectInfo);
-    }
-    document.addEventListener('keydown', (ev) => {
-      if (ev.key === 'Escape' && !sectInfoPopoverEl.hidden) {
-        closeSectInfo();
-      }
     });
   }
 
@@ -1927,7 +1905,9 @@
           '">' +
           escapeHtml(timing.verdict.pill_label || 'Neutro') +
           '</span>' +
-          '<button type="button" class="client-timing-info-btn" aria-label="Entender o status ' +
+          '<button type="button" class="client-timing-info-btn" popovertarget="timing-info-' +
+          escapeHtml(timingId) +
+          '" aria-label="Entender o status ' +
           escapeHtml(timing.verdict.pill_label || '') +
           '" aria-expanded="false" aria-controls="timing-info-' +
           escapeHtml(timingId) +
@@ -1938,7 +1918,7 @@
           '</div>' +
           '<div class="client-timing-popover" id="timing-info-' +
           escapeHtml(timingId) +
-          '" role="region" aria-label="Explicação do status do céu" hidden>' +
+          '" popover="auto" role="region" aria-label="Explicação do status do céu">' +
           '<p class="client-timing-popover-title"><strong>' +
           escapeHtml(timing.verdict.pill_label || '') +
           '</strong> · Momento do céu em ' +
@@ -2001,7 +1981,7 @@
       return;
     }
     if (!state.savedPlaces.length) {
-      savedGridEl.innerHTML = '';
+      savedGridEl.replaceChildren();
       savedGridEl.hidden = true;
       savedEmptyEl.hidden = false;
       return;
@@ -2215,19 +2195,23 @@
     });
   });
 
-  // Guide Drawer (Astrologer or Client)
-  function bindDrawer(openBtnId, closeBtnId, backdropId) {
+  // Guide Drawer (native <dialog closedby="any"> with Safari light-dismiss fallback)
+  function bindDrawer(openBtnId, closeBtnId, dialogId) {
     const openBtn = document.getElementById(openBtnId);
     const closeBtn = document.getElementById(closeBtnId);
-    const backdrop = document.getElementById(backdropId);
-    if (!backdrop) {
+    const dialog = document.getElementById(dialogId);
+    if (!dialog) {
       return;
     }
     const close = () => {
-      backdrop.hidden = true;
+      if (dialog.open) {
+        dialog.close();
+      }
     };
     const open = () => {
-      backdrop.hidden = false;
+      if (!dialog.open) {
+        dialog.showModal();
+      }
       if (closeBtn) {
         closeBtn.focus();
       }
@@ -2238,102 +2222,55 @@
     if (closeBtn) {
       closeBtn.addEventListener('click', close);
     }
-    backdrop.addEventListener('click', (ev) => {
-      if (ev.target === backdrop) {
-        close();
-      }
-    });
-    document.addEventListener('keydown', (ev) => {
-      if (ev.key === 'Escape' && !backdrop.hidden) {
-        close();
-      }
-    });
+    if (!('closedBy' in HTMLDialogElement.prototype)) {
+      const outside = (ev) => {
+        const rect = dialog.getBoundingClientRect();
+        return (
+          ev.clientX < rect.left ||
+          ev.clientX > rect.right ||
+          ev.clientY < rect.top ||
+          ev.clientY > rect.bottom
+        );
+      };
+      let pressedOutside = false;
+      dialog.addEventListener('pointerdown', (ev) => {
+        pressedOutside = outside(ev);
+      });
+      dialog.addEventListener('pointerup', (ev) => {
+        if (pressedOutside && outside(ev)) {
+          close();
+        }
+      });
+    }
   }
   bindDrawer('open-astrologer-guide', 'close-astrologer-guide', 'astrologer-guide-drawer');
   bindDrawer('open-client-guide', 'close-client-guide', 'client-guide-drawer');
 
-  // Client timing status info popovers ("i" button) and jump to guide section (delegated for dynamic saved places)
-  const closeAllTimingPopovers = (exceptId) => {
-    document.querySelectorAll('[data-timing-info-trigger]').forEach((btn) => {
-      const targetId = btn.getAttribute('data-timing-info-trigger');
-      const popover = targetId ? document.getElementById(targetId) : null;
-      if (targetId && targetId === exceptId) {
-        return;
-      }
-      btn.setAttribute('aria-expanded', 'false');
-      if (popover) {
-        popover.hidden = true;
-      }
-    });
-  };
+  // Jump from timing status popover to guide section (delegated for dynamic saved places)
   document.addEventListener('click', (ev) => {
-    const infoBtn = ev.target.closest('[data-timing-info-trigger]');
-    if (infoBtn) {
-      ev.stopPropagation();
-      const targetId = infoBtn.getAttribute('data-timing-info-trigger');
-      const popover = targetId ? document.getElementById(targetId) : null;
-      if (!popover) {
-        return;
-      }
-      const willOpen = popover.hidden;
-      closeAllTimingPopovers(willOpen ? targetId : null);
-      popover.hidden = !willOpen;
-      infoBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
-      return;
-    }
-
     const guideBtn = ev.target.closest('[data-open-guide-section]');
-    if (guideBtn) {
-      const sectionId = guideBtn.getAttribute('data-open-guide-section');
-      const backdrop = document.getElementById('client-guide-drawer');
-      closeAllTimingPopovers(null);
-      if (!backdrop) {
-        return;
-      }
-      backdrop.hidden = false;
-      const target = sectionId ? document.getElementById(sectionId) : null;
-      if (target) {
-        requestAnimationFrame(() => {
-          target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        });
-      }
+    if (!guideBtn) {
       return;
     }
-
-    if (!ev.target.closest('.client-compact-timing')) {
-      closeAllTimingPopovers(null);
+    const sectionId = guideBtn.getAttribute('data-open-guide-section');
+    const parentPopover = guideBtn.closest('[popover]');
+    if (parentPopover && typeof parentPopover.hidePopover === 'function') {
+      parentPopover.hidePopover();
+    }
+    const dialog = document.getElementById('client-guide-drawer');
+    if (!dialog) {
+      return;
+    }
+    if (!dialog.open) {
+      dialog.showModal();
+    }
+    const target = sectionId ? document.getElementById(sectionId) : null;
+    if (target) {
+      requestAnimationFrame(() => {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
     }
   });
-  document.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Escape') {
-      closeAllTimingPopovers(null);
-    }
-  });
-
-  // Client map legend popover ("i" button next to local search: ASC, DSC, MC, IC & Zenith)
-  const mapLegendTrigger = document.getElementById('client-map-legend-trigger');
-  const mapLegendPopover = document.getElementById('client-map-legend-popover');
-  const mapLegendClose = document.getElementById('client-map-legend-close');
-  if (mapLegendTrigger && mapLegendPopover) {
-    const closeMapLegend = () => {
-      mapLegendPopover.hidden = true;
-      mapLegendTrigger.setAttribute('aria-expanded', 'false');
-    };
-    mapLegendTrigger.addEventListener('click', (ev) => {
-      ev.stopPropagation();
-      const willOpen = mapLegendPopover.hidden;
-      mapLegendPopover.hidden = !willOpen;
-      mapLegendTrigger.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
-    });
-    if (mapLegendClose) {
-      mapLegendClose.addEventListener('click', closeMapLegend);
-    }
-    document.addEventListener('keydown', (ev) => {
-      if (ev.key === 'Escape' && !mapLegendPopover.hidden) {
-        closeMapLegend();
-      }
-    });
-  }
 
   // Copy exclusive client link buttons
   document.querySelectorAll('[data-copy-url]').forEach((btn) => {
@@ -2373,7 +2310,7 @@
     inputEl.addEventListener('input', async () => {
       const current = ++searchSerial;
       const query = inputEl.value.trim();
-      resultsEl.innerHTML = '';
+      resultsEl.replaceChildren();
       if (query.length < 2) {
         resultsEl.classList.remove('is-open');
         return;
@@ -2540,6 +2477,9 @@
     radarRadiusInput.addEventListener('keydown', (ev) => {
       if (ev.key === 'Enter') {
         ev.preventDefault();
+        if (ev.isComposing || ev.keyCode === 229) {
+          return;
+        }
         applyRadarFilters({ forceDefaultScope: false });
       }
     });
@@ -2554,7 +2494,7 @@
       if (pdfCountryHidden) {
         pdfCountryHidden.value = query;
       }
-      countrySearchResults.innerHTML = '';
+      countrySearchResults.replaceChildren();
       if (query.length < 2) {
         countrySearchResults.classList.remove('is-open');
         return;
@@ -2589,6 +2529,9 @@
         countrySearchResults.classList.remove('is-open');
       } else if (ev.key === 'Enter') {
         ev.preventDefault();
+        if (ev.isComposing || ev.keyCode === 229) {
+          return;
+        }
         countrySearchResults.classList.remove('is-open');
         applyRadarFilters({ forceDefaultScope: true });
       }

@@ -151,7 +151,7 @@
   const dateInputEl = document.getElementById('crt-date-input');
 
   function cloneCityData(city) {
-    return JSON.parse(JSON.stringify(city));
+    return structuredClone(city);
   }
 
   function escapeHtml(text) {
@@ -777,7 +777,7 @@
       return;
     }
 
-    aspectsSlot.innerHTML = '';
+    aspectsSlot.replaceChildren();
     aspectsSlot.hidden = true;
   }
 

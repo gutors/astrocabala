@@ -850,7 +850,7 @@
       pills.push(website);
     }
 
-    previewFooterContacts.innerHTML = '';
+    previewFooterContacts.replaceChildren();
     pills.forEach(function (label) {
       var span = document.createElement('span');
       span.className = 'preview-contact-pill';
