@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1080" width="1080" height="1080">
+  <defs>
+    <radialGradient id="bg11" cx="50%" cy="42%" r="65%">
+      <stop offset="0%" stop-color="#193b31"/>
+      <stop offset="56%" stop-color="#102922"/>
+      <stop offset="100%" stop-color="#091914"/>
+    </radialGradient>
+    <linearGradient id="goldRing11" gradientUnits="userSpaceOnUse" x1="72" y1="72" x2="1008" y2="1008">
+      <stop offset="0%" stop-color="#f5dc96"/>
+      <stop offset="50%" stop-color="#c99a3e"/>
+      <stop offset="100%" stop-color="#ebd084"/>
+    </linearGradient>
+  </defs>
+  <rect width="1080" height="1080" fill="url(#bg11)"/>
+  <circle cx="540" cy="540" r="468" fill="none" stroke="url(#goldRing11)" stroke-width="5.5" stroke-opacity="0.78"/>
+  <g transform="translate(240.61 135.87) scale(9.8000)">
+  <path d="M 7.5 49 L 21 14 L 34.5 49" fill="none" stroke="#dfc074" stroke-width="2.65" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="4.5" y1="49" x2="11" y2="49" stroke="#dfc074" stroke-width="1.65" stroke-linecap="round"/>
+  <line x1="31" y1="49" x2="37.5" y2="49" stroke="#dfc074" stroke-width="1.65" stroke-linecap="round"/>
+  <line x1="12.5" y1="36.5" x2="29.5" y2="36.5" stroke="#dfc074" stroke-width="1.75"/>
+  <circle cx="21" cy="14" r="2.65" fill="#f5de9c"/>
+  <path d="M 56.5 18 A 19 19 0 1 0 56.5 46 A 14.8 14.8 0 1 1 56.5 18 Z" fill="#dfc074" fill-opacity="0.16" stroke="#dfc074" stroke-width="2.15" stroke-linejoin="round"/>
+  <polygon points="50,23.5 56.8,35.8 43.2,35.8" fill="none" stroke="#f5de9c" stroke-width="1.65" stroke-linejoin="round"/>
+  <polygon points="50,40.5 56.8,28.2 43.2,28.2" fill="none" stroke="#f5de9c" stroke-width="1.65" stroke-linejoin="round"/>
+  <circle cx="50" cy="32" r="1.75" fill="#f5de9c"/>
+</g>
+  <line x1="252" y1="684" x2="512" y2="684" stroke="#d8b25c" stroke-width="2.4" stroke-opacity="0.72"/>
+  <line x1="568" y1="684" x2="828" y2="684" stroke="#d8b25c" stroke-width="2.4" stroke-opacity="0.72"/>
+  <polygon points="540,674 550,684 540,694 530,684" fill="#f5de9c"/>
+  <text
+    x="540"
+    y="770"
+    text-anchor="middle"
+    font-family="Georgia, 'Times New Roman', serif"
+    font-size="60"
+    font-weight="700"
+    letter-spacing="11"
+    fill="#ebd087"
+  >ASTROCABALA</text>
+</svg>

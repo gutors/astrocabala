@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1080" width="1080" height="1080">
+  <defs>
+    <radialGradient id="bg6" cx="50%" cy="45%" r="64%">
+      <stop offset="0%" stop-color="#193b31"/>
+      <stop offset="55%" stop-color="#102922"/>
+      <stop offset="100%" stop-color="#091914"/>
+    </radialGradient>
+    <linearGradient id="goldRing6" gradientUnits="userSpaceOnUse" x1="74" y1="74" x2="1006" y2="1006">
+      <stop offset="0%" stop-color="#f5dc96"/>
+      <stop offset="50%" stop-color="#c99a3e"/>
+      <stop offset="100%" stop-color="#ebd084"/>
+    </linearGradient>
+  </defs>
+  <rect width="1080" height="1080" fill="url(#bg6)"/>
+  <circle cx="540" cy="540" r="466" fill="none" stroke="url(#goldRing6)" stroke-width="5.5" stroke-opacity="0.78"/>
+  <g transform="translate(161.18 145.06) scale(12.4000)">
+  <path d="M 7.5 49 L 21 14 L 34.5 49" fill="none" stroke="#dfc074" stroke-width="2.65" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="4.5" y1="49" x2="11" y2="49" stroke="#dfc074" stroke-width="1.65" stroke-linecap="round"/>
+  <line x1="31" y1="49" x2="37.5" y2="49" stroke="#dfc074" stroke-width="1.65" stroke-linecap="round"/>
+  <line x1="12.5" y1="36.5" x2="29.5" y2="36.5" stroke="#dfc074" stroke-width="1.75"/>
+  <circle cx="21" cy="14" r="2.65" fill="#f5de9c"/>
+  <path d="M 56.5 18 A 19 19 0 1 0 56.5 46 A 14.8 14.8 0 1 1 56.5 18 Z" fill="#dfc074" fill-opacity="0.16" stroke="#dfc074" stroke-width="2.15" stroke-linejoin="round"/>
+  <polygon points="50,23.5 56.8,35.8 43.2,35.8" fill="none" stroke="#f5de9c" stroke-width="1.65" stroke-linejoin="round"/>
+  <polygon points="50,40.5 56.8,28.2 43.2,28.2" fill="none" stroke="#f5de9c" stroke-width="1.65" stroke-linejoin="round"/>
+  <circle cx="50" cy="32" r="1.75" fill="#f5de9c"/>
+</g>
+</svg>

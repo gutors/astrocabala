@@ -1,0 +1,918 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AstroCabala — Variações de Foto de Perfil</title>
+  <style>
+    :root {
+      --bg: #f4f6f4;
+      --surface: #ffffff;
+      --border: #d7e0da;
+      --ink: #172e2b;
+      --muted: #526862;
+      --brand: #183e33;
+      --gold: #b5842a;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      padding: 32px 24px 64px;
+    }
+    header {
+      max-width: 1260px;
+      margin: 0 auto 28px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 18px;
+    }
+    header h1 {
+      margin: 0 0 6px;
+      font-family: Georgia, serif;
+      font-size: 26px;
+      color: var(--brand);
+      letter-spacing: 0.04em;
+    }
+    header p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .badge {
+      display: inline-block;
+      background: #e9efe9;
+      color: var(--brand);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    section {
+      max-width: 1260px;
+      margin: 0 auto 42px;
+    }
+    .section-title {
+      margin: 0 0 6px;
+      font-family: Georgia, serif;
+      font-size: 20px;
+      color: var(--brand);
+    }
+    .section-sub {
+      margin: 0 0 18px;
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+      gap: 22px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      box-shadow: 0 2px 10px rgba(24, 62, 51, 0.05);
+    }
+    .card-title-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .card-header h2 {
+      margin: 0;
+      font-family: Georgia, serif;
+      font-size: 17.5px;
+      color: var(--brand);
+    }
+    .pill-new {
+      flex: 0 0 auto;
+      background: #fdf6e6;
+      color: #8f651d;
+      border: 1px solid #e3c888;
+      border-radius: 999px;
+      padding: 2px 9px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .card-header p {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--muted);
+    }
+    .previews {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .preview-block {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .circle-stage {
+      display: flex;
+      justify-content: center;
+      padding: 12px 0;
+      background: #f8faf8;
+      border: 1px dashed var(--border);
+      border-radius: 12px;
+    }
+    .ring-ig {
+      padding: 4px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #f09433, #dc2743, #bc1888);
+      display: inline-flex;
+    }
+    .avatar-lg {
+      width: 172px;
+      height: 172px;
+      border-radius: 50%;
+      border: 4px solid #ffffff;
+      display: block;
+      object-fit: cover;
+    }
+    .mini-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .mini-box {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 9px 10px;
+      border-radius: 10px;
+      font-size: 11px;
+      line-height: 1.3;
+      min-width: 0;
+      overflow: hidden;
+    }
+    .mini-text {
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+    .mini-box strong {
+      display: block;
+      font-size: 12px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .mini-box span {
+      display: block;
+      opacity: 0.72;
+      font-size: 10.5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .light-surface {
+      background: #ffffff;
+      border: 1px solid #e2e8e4;
+      color: #1c2421;
+    }
+    .dark-surface {
+      background: #121514;
+      border: 1px solid #262c29;
+      color: #f4f7f5;
+    }
+    .avatar-sm {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      flex: 0 0 38px;
+      display: block;
+    }
+    .square-thumb {
+      width: 92px;
+      height: 92px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      display: block;
+    }
+    .card-actions {
+      margin-top: auto;
+      display: flex;
+      gap: 10px;
+      padding-top: 6px;
+    }
+    .btn {
+      flex: 1;
+      text-align: center;
+      text-decoration: none;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      background: var(--brand);
+      color: #ffffff;
+    }
+    .btn:hover {
+      background: #123128;
+    }
+    .btn-secondary {
+      background: #eef3f0;
+      color: var(--brand);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover {
+      background: #e1eae5;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>AstroCabala · Fotos de Perfil</h1>
+      <p>Variações prontas em 1080×1080 px (PNG) e vetor (SVG), com margem segura para recorte circular no Instagram, Gmail e WhatsApp.</p>
+    </div>
+    <span class="badge">14 variações · PNG 1080×1080 + SVG</span>
+  </header>
+
+  <section>
+    <h2 class="section-title">Variações com o nome ASTROCABALA (baseadas na 04 e 05)</h2>
+    <p class="section-sub">8 novas opções explorando moldura de medalhão, versões sem anel com nome maior, ouro noturno, tipografia dourada e subtítulo.</p>
+    <div class="grid">
+      
+      <article class="card">
+        <div class="card-header">
+          <div class="card-title-row">
+            <h2>07 · Verde Selo Celestial + Nome</h2>
+            <span class="pill-new">Nova</span>
+          </div>
+          <p>Variação da 04 com moldura de medalhão (duplo anel dourado pontilhado e pontos cardeais).</p>
+        </div>
+        <div class="previews">
+          <div class="preview-block">
+            <span class="label">Recorte circular (Instagram / WhatsApp)</span>
+            <div class="circle-stage">
+              <div class="ring-ig">
+                <img class="avatar-lg" src="07-verde-selo-com-nome.png" alt="07 · Verde Selo Celestial + Nome">
+              </div>
+            </div>
+          </div>
+          <div class="preview-block">
+            <span class="label">Miniatura (Gmail / comentários)</span>
+            <div class="mini-row">
+              <div class="mini-box light-surface">
+                <img class="avatar-sm" src="07-verde-selo-com-nome.png" alt="07 · Verde Selo Celestial + Nome">
+                <div class="mini-text">
+                  <strong>AstroCabala</strong>
+                  <span>gustavoastrocabala@gmail.com</span>
+                </div>
+              </div>
+              <div class="mini-box dark-surface">
+                <img class="avatar-sm" src="07-verde-selo-com-nome.png" alt="07 · Verde Selo Celestial + Nome">
+                <div class="mini-text">
+                  <strong>astrocabala</strong>
+                  <span>Astrologia Cabalística</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="preview-block">
+            <span class="label">Arquivo original (1080×1080)</span>
+            <img class="square-thumb" src="07-verde-selo-com-nome.png" alt="07 · Verde Selo Celestial + Nome">
+          </div>
+        </div>
+        <div class="card-actions">
+          <a class="btn" href="07-verde-selo-com-nome.png" download>Baixar PNG (1080×1080)</a>
+          <a class="btn btn-secondary" href="07-verde-selo-com-nome.svg" download>Baixar SVG</a>
+        </div>
+      </article>
+      <article class="card">
+        <div class="card-header">
+          <div class="card-title-row">
+            <h2>08 · Claro Selo Celestial + Nome</h2>
+            <span class="pill-new">Nova</span>
+          </div>
+          <p>Variação da 05 com moldura de medalhão em ouro antigo e anel pontilhado verde suave.</p>
+        </div>
+        <div class="previews">
+          <div class="preview-block">
+            <span class="label">Recorte circular (Instagram / WhatsApp)</span>
+            <div class="circle-stage">
+              <div class="ring-ig">
+                <img class="avatar-lg" src="08-claro-selo-com-nome.png" alt="08 · Claro Selo Celestial + Nome">
+              </div>
+            </div>
+          </div>
+          <div class="preview-block">
+            <span class="label">Miniatura (Gmail / comentários)</span>
+            <div class="mini-row">
+              <div class="mini-box light-surface">
+                <img class="avatar-sm" src="08-claro-selo-com-nome.png" alt="08 · Claro Selo Celestial + Nome">
+                <div class="mini-text">
+                  <strong>AstroCabala</strong>
+                  <span>gustavoastrocabala@gmail.com</span>
+                </div>
+              </div>
+              <div class="mini-box dark-surface">
+                <img class="avatar-sm" src="08-claro-selo-com-nome.png" alt="08 · Claro Selo Celestial + Nome">
+                <div class="mini-text">
+                  <strong>astrocabala</strong>
+                  <span>Astrologia Cabalística</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="preview-block">
+            <span class="label">Arquivo original (1080×1080)</span>
+            <img class="square-thumb" src="08-claro-selo-com-nome.png" alt="08 · Claro Selo Celestial + Nome">
+          </div>
+        </div>
+        <div class="card-actions">
+          <a class="btn" href="08-claro-selo-com-nome.png" download>Baixar PNG (1080×1080)</a>
+          <a class="btn btn-secondary" href="08-claro-selo-com-nome.svg" download>Baixar SVG</a>
+        </div>
+      </article>
+      <article class="card">
+        <div class="card-header">
+          <div class="card-title-row">
+            <h2>09 · Verde Sem Anel (Nome Maior)</h2>
+            <span class="pill-new">Nova</span>
+          </div>
+          <p>Sem borda circular para dar mais área ao monograma e ao nome ASTROCABALA — ótimo em miniaturas.</p>
+        </div>
+        <div class="previews">
+          <div class="preview-block">
+            <span class="label">Recorte circular (Instagram / WhatsApp)</span>
+            <div class="circle-stage">
+              <div class="ring-ig">
+                <img class="avatar-lg" src="09-verde-limpo-com-nome.png" alt="09 · Verde Sem Anel (Nome Maior)">
+              </div>
+            </div>
+          </div>
+          <div class="preview-block">
+            <span class="label">Miniatura (Gmail / comentários)</span>
+            <div class="mini-row">
+              <div class="mini-box light-surface">
+                <img class="avatar-sm" src="09-verde-limpo-com-nome.png" alt="09 · Verde Sem Anel (Nome Maior)">
+                <div class="mini-text">
+                  <strong>AstroCabala</strong>
+                  <span>gustavoastrocabala@gmail.com</span>
+                </div>
+              </div>
+              <div class="mini-box dark-surface">
+                <img class="avatar-sm" src="09-verde-limpo-com-nome.png" alt="09 · Verde Sem Anel (Nome Maior)">
+                <div class="mini-text">
+                  <strong>astrocabala</strong>
+                  <span>Astrologia Cabalística</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="preview-block">
+            <span class="label">Arquivo original (1080×1080)</span>
+            <img class="square-thumb" src="09-verde-limpo-com-nome.png" alt="09 · Verde Sem Anel (Nome Maior)">
+          </div>
+        </div>
+        <div class="card-actions">
+          <a class="btn" href="09-verde-limpo-com-nome.png" download>Baixar PNG (1080×1080)</a>
+          <a class="btn btn-secondary" href="09-verde-limpo-com-nome.svg" download>Baixar SVG</a>
+        </div>
+      </article>
+      <article class="card">
+        <div class="card-header">
+          <div class="card-title-row">
+            <h2>10 · Claro Sem Anel (Nome Maior)</h2>
+            <span class="pill-new">Nova</span>
+          </div>
+          <p>Versão clara sem anel externo, com monograma e nome maiores e super nítidos no Gmail e Instagram.</p>
+        </div>
+        <div class="previews">
+          <div class="preview-block">
+            <span class="label">Recorte circular (Instagram / WhatsApp)</span>
+            <div class="circle-stage">
+              <div class="ring-ig">
+                <img class="avatar-lg" src="10-claro-limpo-com-nome.png" alt="10 · Claro Sem Anel (Nome Maior)">
+              </div>
+            </div>
+          </div>
+          <div class="preview-block">
+            <span class="label">Miniatura (Gmail / comentários)</span>
+            <div class="mini-row">
+              <div class="mini-box light-surface">
+                <img class="avatar-sm" src="10-claro-limpo-com-nome.png" alt="10 · Claro Sem Anel (Nome Maior)">
+                <div class="mini-text">
+                  <strong>AstroCabala</strong>
+                  <span>gustavoastrocabala@gmail.com</span>
+                </div>
+              </div>
+              <div class="mini-box dark-surface">
+                <img class="avatar-sm" src="10-claro-limpo-com-nome.png" alt="10 · Claro Sem Anel (Nome Maior)">
+                <div class="mini-text">
+                  <strong>astrocabala</strong>
+                  <span>Astrologia Cabalística</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="preview-block">
+            <span class="label">Arquivo original (1080×1080)</span>
+            <img class="square-thumb" src="10-claro-limpo-com-nome.png" alt="10 · Claro Sem Anel (Nome Maior)">
+          </div>
+        </div>
+        <div class="card-actions">
+          <a class="btn" href="10-claro-limpo-com-nome.png" download>Baixar PNG (1080×1080)</a>
+          <a class="btn btn-secondary" href="10-claro-limpo-com-nome.svg" download>Baixar SVG</a>
+        </div>
+      </article>
+      <article class="card">
+        <div class="card-header">
+          <div class="card-title-row">
+            <h2>11 · Ouro Noturno + Nome</h2>
+            <span class="pill-new">Nova</span>
+          </div>
+          <p>Monograma, anel e nome ASTROCABALA todos em ouro luminoso sobre esmeralda bem escuro.</p>
+        </div>
+        <div class="previews">
+          <div class="preview-block">
+            <span class="label">Recorte circular (Instagram / WhatsApp)</span>
+            <div class="circle-stage">
+              <div class="ring-ig">
+                <img class="avatar-lg" src="11-ouro-noturno-com-nome.png" alt="11 · Ouro Noturno + Nome">
+              </div>
+            </div>
+          </div>
+          <div class="preview-block">
+            <span class="label">Miniatura (Gmail / comentários)</span>
+            <div class="mini-row">
+              <div class="mini-box light-surface">
+                <img class="avatar-sm" src="11-ouro-noturno-com-nome.png" alt="11 · Ouro Noturno + Nome">
+                <div class="mini-text">
+                  <strong>AstroCabala</strong>
+                  <span>gustavoastrocabala@gmail.com</span>
+                </div>
+              </div>
+              <div class="mini-box dark-surface">
+                <img class="avatar-sm" src="11-ouro-noturno-com-nome.png" alt="11 · Ouro Noturno + Nome">
+                <div class="mini-text">
+                  <strong>astrocabala</strong>
+                  <span>Astrologia Cabalística</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="preview-block">
+            <span class="label">Arquivo original (1080×1080)</span>
+            <img class="square-thumb" src="11-ouro-noturno-com-nome.png" alt="11 · Ouro Noturno + Nome">
+          </div>
+        </div>
+        <div class="card-actions">
+          <a class="btn" href="11-ouro-noturno-com-nome.png" download>Baixar PNG (1080×1080)</a>
+          <a class="btn btn-secondary" href="11-ouro-noturno-com-nome.svg" download>Baixar SVG</a>
+        </div>
+      </article>
+      <article class="card">
+        <div class="card-header">
+          <div class="card-title-row">
+            <h2>12 · Verde Profundo + Nome Dourado</h2>
+            <span class="pill-new">Nova</span>
+          </div>
+          <p>Mesma base equilibrada da 04, mas com ASTROCABALA em dourado suave e duplo filete discreto.</p>
+        </div>
+        <div class="previews">
+          <div class="preview-block">
+            <span class="label">Recorte circular (Instagram / WhatsApp)</span>
+            <div class="circle-stage">
+              <div class="ring-ig">
+                <img class="avatar-lg" src="12-verde-nome-dourado.png" alt="12 · Verde Profundo + Nome Dourado">
+              </div>
+            </div>
+          </div>
+          <div class="preview-block">
+            <span class="label">Miniatura (Gmail / comentários)</span>
+            <div class="mini-row">
+              <div class="mini-box light-surface">
+                <img class="avatar-sm" src="12-verde-nome-dourado.png" alt="12 · Verde Profundo + Nome Dourado">
+                <div class="mini-text">
+                  <strong>AstroCabala</strong>
+                  <span>gustavoastrocabala@gmail.com</span>
+                </div>
+              </div>
+              <div class="mini-box dark-surface">
+                <img class="avatar-sm" src="12-verde-nome-dourado.png" alt="12 · Verde Profundo + Nome Dourado">
+                <div class="mini-text">
+                  <strong>astrocabala</strong>
+                  <span>Astrologia Cabalística</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="preview-block">
+            <span class="label">Arquivo original (1080×1080)</span>
+            <img class="square-thumb" src="12-verde-nome-dourado.png" alt="12 · Verde Profundo + Nome Dourado">
+          </div>
+        </div>
+        <div class="card-actions">
+          <a class="btn" href="12-verde-nome-dourado.png" download>Baixar PNG (1080×1080)</a>
+          <a class="btn btn-secondary" href="12-verde-nome-dourado.svg" download>Baixar SVG</a>
+        </div>
+      </article>
+      <article class="card">
+        <div class="card-header">
+          <div class="card-title-row">
+            <h2>13 · Verde + Nome + Subtítulo</h2>
+            <span class="pill-new">Nova</span>
+          </div>
+          <p>Assinatura completa com ASTROCABALA e o subtítulo ASTROLOGIA CABALÍSTICA em dourado.</p>
+        </div>
+        <div class="previews">
+          <div class="preview-block">
+            <span class="label">Recorte circular (Instagram / WhatsApp)</span>
+            <div class="circle-stage">
+              <div class="ring-ig">
+                <img class="avatar-lg" src="13-verde-subtitulo.png" alt="13 · Verde + Nome + Subtítulo">
+              </div>
+            </div>
+          </div>
+          <div class="preview-block">
+            <span class="label">Miniatura (Gmail / comentários)</span>
+            <div class="mini-row">
+              <div class="mini-box light-surface">
+                <img class="avatar-sm" src="13-verde-subtitulo.png" alt="13 · Verde + Nome + Subtítulo">
+                <div class="mini-text">
+                  <strong>AstroCabala</strong>
+                  <span>gustavoastrocabala@gmail.com</span>
+                </div>
+              </div>
+              <div class="mini-box dark-surface">
+                <img class="avatar-sm" src="13-verde-subtitulo.png" alt="13 · Verde + Nome + Subtítulo">
+                <div class="mini-text">
+                  <strong>astrocabala</strong>
+                  <span>Astrologia Cabalística</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="preview-block">
+            <span class="label">Arquivo original (1080×1080)</span>
+            <img class="square-thumb" src="13-verde-subtitulo.png" alt="13 · Verde + Nome + Subtítulo">
+          </div>
+        </div>
+        <div class="card-actions">
+          <a class="btn" href="13-verde-subtitulo.png" download>Baixar PNG (1080×1080)</a>
+          <a class="btn btn-secondary" href="13-verde-subtitulo.svg" download>Baixar SVG</a>
+        </div>
+      </article>
+      <article class="card">
+        <div class="card-header">
+          <div class="card-title-row">
+            <h2>14 · Claro + Nome + Subtítulo</h2>
+            <span class="pill-new">Nova</span>
+          </div>
+          <p>Versão pergaminho claro com ASTROCABALA e o subtítulo ASTROLOGIA CABALÍSTICA abaixo.</p>
+        </div>
+        <div class="previews">
+          <div class="preview-block">
+            <span class="label">Recorte circular (Instagram / WhatsApp)</span>
+            <div class="circle-stage">
+              <div class="ring-ig">
+                <img class="avatar-lg" src="14-claro-subtitulo.png" alt="14 · Claro + Nome + Subtítulo">
+              </div>
+            </div>
+          </div>
+          <div class="preview-block">
+            <span class="label">Miniatura (Gmail / comentários)</span>
+            <div class="mini-row">
+              <div class="mini-box light-surface">
+                <img class="avatar-sm" src="14-claro-subtitulo.png" alt="14 · Claro + Nome + Subtítulo">
+                <div class="mini-text">
+                  <strong>AstroCabala</strong>
+                  <span>gustavoastrocabala@gmail.com</span>
+                </div>
+              </div>
+              <div class="mini-box dark-surface">
+                <img class="avatar-sm" src="14-claro-subtitulo.png" alt="14 · Claro + Nome + Subtítulo">
+                <div class="mini-text">
+                  <strong>astrocabala</strong>
+                  <span>Astrologia Cabalística</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="preview-block">
+            <span class="label">Arquivo original (1080×1080)</span>
+            <img class="square-thumb" src="14-claro-subtitulo.png" alt="14 · Claro + Nome + Subtítulo">
+          </div>
+        </div>
+        <div class="card-actions">
+          <a class="btn" href="14-claro-subtitulo.png" download>Baixar PNG (1080×1080)</a>
+          <a class="btn btn-secondary" href="14-claro-subtitulo.svg" download>Baixar SVG</a>
+        </div>
+      </article>
+      <article class="card">
+        <div class="card-header">
+          <div class="card-title-row">
+            <h2>04 · Verde Profundo + Nome (original)</h2>
+            
+          </div>
+          <p>Base escolhida: monograma AC com ASTROCABALA em branco e anel dourado fino.</p>
+        </div>
+        <div class="previews">
+          <div class="preview-block">
+            <span class="label">Recorte circular (Instagram / WhatsApp)</span>
+            <div class="circle-stage">
+              <div class="ring-ig">
+                <img class="avatar-lg" src="04-verde-com-nome.png" alt="04 · Verde Profundo + Nome (original)">
+              </div>
+            </div>
+          </div>
+          <div class="preview-block">
+            <span class="label">Miniatura (Gmail / comentários)</span>
+            <div class="mini-row">
+              <div class="mini-box light-surface">
+                <img class="avatar-sm" src="04-verde-com-nome.png" alt="04 · Verde Profundo + Nome (original)">
+                <div class="mini-text">
+                  <strong>AstroCabala</strong>
+                  <span>gustavoastrocabala@gmail.com</span>
+                </div>
+              </div>
+              <div class="mini-box dark-surface">
+                <img class="avatar-sm" src="04-verde-com-nome.png" alt="04 · Verde Profundo + Nome (original)">
+                <div class="mini-text">
+                  <strong>astrocabala</strong>
+                  <span>Astrologia Cabalística</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="preview-block">
+            <span class="label">Arquivo original (1080×1080)</span>
+            <img class="square-thumb" src="04-verde-com-nome.png" alt="04 · Verde Profundo + Nome (original)">
+          </div>
+        </div>
+        <div class="card-actions">
+          <a class="btn" href="04-verde-com-nome.png" download>Baixar PNG (1080×1080)</a>
+          <a class="btn btn-secondary" href="04-verde-com-nome.svg" download>Baixar SVG</a>
+        </div>
+      </article>
+      <article class="card">
+        <div class="card-header">
+          <div class="card-title-row">
+            <h2>05 · Editorial Claro + Nome (original)</h2>
+            
+          </div>
+          <p>Base escolhida: fundo marfim suave com monograma verde-profundo e ASTROCABALA.</p>
+        </div>
+        <div class="previews">
+          <div class="preview-block">
+            <span class="label">Recorte circular (Instagram / WhatsApp)</span>
+            <div class="circle-stage">
+              <div class="ring-ig">
+                <img class="avatar-lg" src="05-claro-com-nome.png" alt="05 · Editorial Claro + Nome (original)">
+              </div>
+            </div>
+          </div>
+          <div class="preview-block">
+            <span class="label">Miniatura (Gmail / comentários)</span>
+            <div class="mini-row">
+              <div class="mini-box light-surface">
+                <img class="avatar-sm" src="05-claro-com-nome.png" alt="05 · Editorial Claro + Nome (original)">
+                <div class="mini-text">
+                  <strong>AstroCabala</strong>
+                  <span>gustavoastrocabala@gmail.com</span>
+                </div>
+              </div>
+              <div class="mini-box dark-surface">
+                <img class="avatar-sm" src="05-claro-com-nome.png" alt="05 · Editorial Claro + Nome (original)">
+                <div class="mini-text">
+                  <strong>astrocabala</strong>
+                  <span>Astrologia Cabalística</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="preview-block">
+            <span class="label">Arquivo original (1080×1080)</span>
+            <img class="square-thumb" src="05-claro-com-nome.png" alt="05 · Editorial Claro + Nome (original)">
+          </div>
+        </div>
+        <div class="card-actions">
+          <a class="btn" href="05-claro-com-nome.png" download>Baixar PNG (1080×1080)</a>
+          <a class="btn btn-secondary" href="05-claro-com-nome.svg" download>Baixar SVG</a>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="section-title">Variações somente com monograma (anteriores)</h2>
+    <p class="section-sub">Mantidas como referência caso queira usar o ícone puro em algum canal.</p>
+    <div class="grid">
+      
+      <article class="card">
+        <div class="card-header">
+          <div class="card-title-row">
+            <h2>01 · Clássico Verde Profundo</h2>
+            
+          </div>
+          <p>Minimalista e fiel à identidade do sistema. Apenas o monograma AC.</p>
+        </div>
+        <div class="previews">
+          <div class="preview-block">
+            <span class="label">Recorte circular (Instagram / WhatsApp)</span>
+            <div class="circle-stage">
+              <div class="ring-ig">
+                <img class="avatar-lg" src="01-verde-profundo.png" alt="01 · Clássico Verde Profundo">
+              </div>
+            </div>
+          </div>
+          <div class="preview-block">
+            <span class="label">Miniatura (Gmail / comentários)</span>
+            <div class="mini-row">
+              <div class="mini-box light-surface">
+                <img class="avatar-sm" src="01-verde-profundo.png" alt="01 · Clássico Verde Profundo">
+                <div class="mini-text">
+                  <strong>AstroCabala</strong>
+                  <span>gustavoastrocabala@gmail.com</span>
+                </div>
+              </div>
+              <div class="mini-box dark-surface">
+                <img class="avatar-sm" src="01-verde-profundo.png" alt="01 · Clássico Verde Profundo">
+                <div class="mini-text">
+                  <strong>astrocabala</strong>
+                  <span>Astrologia Cabalística</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="preview-block">
+            <span class="label">Arquivo original (1080×1080)</span>
+            <img class="square-thumb" src="01-verde-profundo.png" alt="01 · Clássico Verde Profundo">
+          </div>
+        </div>
+        <div class="card-actions">
+          <a class="btn" href="01-verde-profundo.png" download>Baixar PNG (1080×1080)</a>
+          <a class="btn btn-secondary" href="01-verde-profundo.svg" download>Baixar SVG</a>
+        </div>
+      </article>
+      <article class="card">
+        <div class="card-header">
+          <div class="card-title-row">
+            <h2>02 · Selo Celestial Dourado</h2>
+            
+          </div>
+          <p>Moldura de medalhão com duplo anel e pontos cardeais. Apenas o monograma AC.</p>
+        </div>
+        <div class="previews">
+          <div class="preview-block">
+            <span class="label">Recorte circular (Instagram / WhatsApp)</span>
+            <div class="circle-stage">
+              <div class="ring-ig">
+                <img class="avatar-lg" src="02-selo-dourado.png" alt="02 · Selo Celestial Dourado">
+              </div>
+            </div>
+          </div>
+          <div class="preview-block">
+            <span class="label">Miniatura (Gmail / comentários)</span>
+            <div class="mini-row">
+              <div class="mini-box light-surface">
+                <img class="avatar-sm" src="02-selo-dourado.png" alt="02 · Selo Celestial Dourado">
+                <div class="mini-text">
+                  <strong>AstroCabala</strong>
+                  <span>gustavoastrocabala@gmail.com</span>
+                </div>
+              </div>
+              <div class="mini-box dark-surface">
+                <img class="avatar-sm" src="02-selo-dourado.png" alt="02 · Selo Celestial Dourado">
+                <div class="mini-text">
+                  <strong>astrocabala</strong>
+                  <span>Astrologia Cabalística</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="preview-block">
+            <span class="label">Arquivo original (1080×1080)</span>
+            <img class="square-thumb" src="02-selo-dourado.png" alt="02 · Selo Celestial Dourado">
+          </div>
+        </div>
+        <div class="card-actions">
+          <a class="btn" href="02-selo-dourado.png" download>Baixar PNG (1080×1080)</a>
+          <a class="btn btn-secondary" href="02-selo-dourado.svg" download>Baixar SVG</a>
+        </div>
+      </article>
+      <article class="card">
+        <div class="card-header">
+          <div class="card-title-row">
+            <h2>03 · Editorial Claro (Pergaminho)</h2>
+            
+          </div>
+          <p>Fundo marfim suave com monograma verde-profundo e ouro antigo.</p>
+        </div>
+        <div class="previews">
+          <div class="preview-block">
+            <span class="label">Recorte circular (Instagram / WhatsApp)</span>
+            <div class="circle-stage">
+              <div class="ring-ig">
+                <img class="avatar-lg" src="03-claro-pergaminho.png" alt="03 · Editorial Claro (Pergaminho)">
+              </div>
+            </div>
+          </div>
+          <div class="preview-block">
+            <span class="label">Miniatura (Gmail / comentários)</span>
+            <div class="mini-row">
+              <div class="mini-box light-surface">
+                <img class="avatar-sm" src="03-claro-pergaminho.png" alt="03 · Editorial Claro (Pergaminho)">
+                <div class="mini-text">
+                  <strong>AstroCabala</strong>
+                  <span>gustavoastrocabala@gmail.com</span>
+                </div>
+              </div>
+              <div class="mini-box dark-surface">
+                <img class="avatar-sm" src="03-claro-pergaminho.png" alt="03 · Editorial Claro (Pergaminho)">
+                <div class="mini-text">
+                  <strong>astrocabala</strong>
+                  <span>Astrologia Cabalística</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="preview-block">
+            <span class="label">Arquivo original (1080×1080)</span>
+            <img class="square-thumb" src="03-claro-pergaminho.png" alt="03 · Editorial Claro (Pergaminho)">
+          </div>
+        </div>
+        <div class="card-actions">
+          <a class="btn" href="03-claro-pergaminho.png" download>Baixar PNG (1080×1080)</a>
+          <a class="btn btn-secondary" href="03-claro-pergaminho.svg" download>Baixar SVG</a>
+        </div>
+      </article>
+      <article class="card">
+        <div class="card-header">
+          <div class="card-title-row">
+            <h2>06 · Ouro Noturno</h2>
+            
+          </div>
+          <p>Monograma inteiramente dourado sobre verde esmeralda escuro.</p>
+        </div>
+        <div class="previews">
+          <div class="preview-block">
+            <span class="label">Recorte circular (Instagram / WhatsApp)</span>
+            <div class="circle-stage">
+              <div class="ring-ig">
+                <img class="avatar-lg" src="06-ouro-noturno.png" alt="06 · Ouro Noturno">
+              </div>
+            </div>
+          </div>
+          <div class="preview-block">
+            <span class="label">Miniatura (Gmail / comentários)</span>
+            <div class="mini-row">
+              <div class="mini-box light-surface">
+                <img class="avatar-sm" src="06-ouro-noturno.png" alt="06 · Ouro Noturno">
+                <div class="mini-text">
+                  <strong>AstroCabala</strong>
+                  <span>gustavoastrocabala@gmail.com</span>
+                </div>
+              </div>
+              <div class="mini-box dark-surface">
+                <img class="avatar-sm" src="06-ouro-noturno.png" alt="06 · Ouro Noturno">
+                <div class="mini-text">
+                  <strong>astrocabala</strong>
+                  <span>Astrologia Cabalística</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="preview-block">
+            <span class="label">Arquivo original (1080×1080)</span>
+            <img class="square-thumb" src="06-ouro-noturno.png" alt="06 · Ouro Noturno">
+          </div>
+        </div>
+        <div class="card-actions">
+          <a class="btn" href="06-ouro-noturno.png" download>Baixar PNG (1080×1080)</a>
+          <a class="btn btn-secondary" href="06-ouro-noturno.svg" download>Baixar SVG</a>
+        </div>
+      </article>
+    </div>
+  </section>
+</body>
+</html>
