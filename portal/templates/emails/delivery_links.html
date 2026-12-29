@@ -1,0 +1,46 @@
+{% extends "emails/base_email.html" %}
+
+{% block email_heading %}Seu acesso interativo está pronto{% endblock %}
+
+{% block email_body %}
+  <p style="margin-top: 0;">Olá, <strong>{{ client_name }}</strong>,</p>
+
+  <p>
+    Seu estudo preparado por <strong>{{ brand.astrologer_name }}</strong> já está disponível para consulta no celular ou no computador.
+  </p>
+
+  {% if personal_note %}
+  <div style="margin: 18px 0; padding: 14px 16px; background-color: {{ brand.theme.surface_wash }}; border-left: 3px solid {{ brand.theme.seal_gold }}; border-radius: 6px;">
+    <div style="font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: {{ brand.theme.deep }}; font-weight: 600; margin-bottom: 4px;">
+      Mensagem do astrólogo
+    </div>
+    <div style="white-space: pre-line;">{{ personal_note }}</div>
+  </div>
+  {% endif %}
+
+  {% if astro_url %}
+  <div style="margin: 20px 0;">
+    <a href="{{ astro_url }}" style="display: inline-block; background-color: {{ brand.theme.accent }}; color: #ffffff; text-decoration: none; font-weight: 600; padding: 12px 20px; border-radius: 8px;">
+      Abrir Astrocartografia Interativa
+    </a>
+    <p style="margin: 8px 0 0; font-size: 13px; color: #5c6a65; word-break: break-all;">
+      Link direto: <a href="{{ astro_url }}" style="color: {{ brand.theme.accent }};">{{ astro_url }}</a>
+    </p>
+  </div>
+  {% endif %}
+
+  {% if transits_url %}
+  <div style="margin: 20px 0;">
+    <a href="{{ transits_url }}" style="display: inline-block; background-color: {{ brand.theme.deep }}; color: #ffffff; text-decoration: none; font-weight: 600; padding: 12px 20px; border-radius: 8px;">
+      Abrir Painel de Trânsitos
+    </a>
+    <p style="margin: 8px 0 0; font-size: 13px; color: #5c6a65; word-break: break-all;">
+      Link direto: <a href="{{ transits_url }}" style="color: {{ brand.theme.accent }};">{{ transits_url }}</a>
+    </p>
+  </div>
+  {% endif %}
+
+  <p style="margin-bottom: 0; font-size: 13px; color: #5c6a65;">
+    Guarde este e-mail para consultar seus links sempre que desejar. Se tiver qualquer dúvida sobre a leitura, basta responder esta mensagem.
+  </p>
+{% endblock %}

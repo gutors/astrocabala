@@ -139,6 +139,39 @@ class Storage:
                     logo_filename TEXT NOT NULL DEFAULT '',
                     updated_at TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS service_orders (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    appointment_id INTEGER NOT NULL REFERENCES appointments(id) ON DELETE CASCADE,
+                    owner_user_id INTEGER REFERENCES users(id),
+                    service_type TEXT NOT NULL,
+                    amount_cents INTEGER NOT NULL DEFAULT 0,
+                    status TEXT NOT NULL DEFAULT 'pending',
+                    payment_method TEXT NOT NULL DEFAULT 'pix',
+                    notes TEXT NOT NULL DEFAULT '',
+                    paid_at TEXT,
+                    delivered_at TEXT,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_service_orders_appointment
+                    ON service_orders(appointment_id, id DESC);
+                CREATE INDEX IF NOT EXISTS idx_service_orders_owner
+                    ON service_orders(owner_user_id, created_at DESC);
+                CREATE TABLE IF NOT EXISTS email_deliveries (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    appointment_id INTEGER REFERENCES appointments(id) ON DELETE SET NULL,
+                    owner_user_id INTEGER REFERENCES users(id),
+                    recipient_email TEXT NOT NULL,
+                    template_key TEXT NOT NULL,
+                    subject TEXT NOT NULL DEFAULT '',
+                    provider TEXT NOT NULL,
+                    provider_message_id TEXT NOT NULL DEFAULT '',
+                    status TEXT NOT NULL,
+                    error_message TEXT NOT NULL DEFAULT '',
+                    created_at TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_email_deliveries_appointment
+                    ON email_deliveries(appointment_id, id DESC);
             """)
             appointment_columns = {
                 row[1]
@@ -1262,3 +1295,244 @@ class Storage:
             ).fetchone()
             db.execute("DELETE FROM user_branding WHERE user_id = ?", (user_id,))
         return row[0] if row and row[0] else None
+
+    # --- Contato do cliente, Serviços/Vendas e Log de E-mails ---------------
+
+    SERVICE_TYPES = (
+        'mapa_natal',
+        'transitos',
+        'astrocartografia',
+        'combo_mapa_astro',
+        'visao_360',
+        'outro',
+    )
+
+    ORDER_STATUSES = ('pending', 'paid', 'delivered', 'cancelled')
+
+    def update_appointment_contact(
+        self,
+        appointment_id,
+        *,
+        client_email='',
+        client_whatsapp='',
+        marketing_opt_in=None,
+    ):
+        """Atualiza dados de contato do cliente no atendimento sem alterar mapa/revisões."""
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute(
+                "SELECT data FROM appointments WHERE id = ?",
+                (appointment_id,),
+            ).fetchone()
+            if row is None:
+                raise KeyError(appointment_id)
+            data = json.loads(row[0])
+            data['client_email'] = (client_email or '').strip().lower()
+            data['client_whatsapp'] = (client_whatsapp or '').strip()
+            if marketing_opt_in is not None:
+                data['marketing_opt_in'] = bool(marketing_opt_in)
+            db.execute(
+                "UPDATE appointments SET data = ? WHERE id = ?",
+                (self._json(data), appointment_id),
+            )
+        return data
+
+    @staticmethod
+    def _service_order_from_row(row):
+        if row is None:
+            return None
+        return {
+            'id': row[0],
+            'appointment_id': row[1],
+            'owner_user_id': row[2],
+            'service_type': row[3],
+            'amount_cents': row[4],
+            'status': row[5],
+            'payment_method': row[6],
+            'notes': row[7],
+            'paid_at': row[8],
+            'delivered_at': row[9],
+            'created_at': row[10],
+            'updated_at': row[11],
+        }
+
+    def create_service_order(
+        self,
+        appointment_id,
+        *,
+        owner_user_id=None,
+        service_type='mapa_natal',
+        amount_cents=0,
+        status='pending',
+        payment_method='pix',
+        notes='',
+    ):
+        if service_type not in self.SERVICE_TYPES:
+            raise ValueError(f'Tipo de serviço inválido: {service_type}')
+        if status not in self.ORDER_STATUSES:
+            raise ValueError(f'Status de pedido inválido: {status}')
+        amount = max(0, int(amount_cents or 0))
+        now = datetime.now(timezone.utc).isoformat()
+        paid_at = now if status in ('paid', 'delivered') else None
+        delivered_at = now if status == 'delivered' else None
+        with self._connect() as db:
+            order_id = db.execute(
+                """INSERT INTO service_orders(
+                       appointment_id, owner_user_id, service_type, amount_cents,
+                       status, payment_method, notes, paid_at, delivered_at,
+                       created_at, updated_at
+                   )
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (
+                    appointment_id,
+                    owner_user_id,
+                    service_type,
+                    amount,
+                    status,
+                    (payment_method or 'pix').strip()[:40],
+                    (notes or '').strip()[:500],
+                    paid_at,
+                    delivered_at,
+                    now,
+                    now,
+                ),
+            ).lastrowid
+            row = db.execute(
+                """SELECT id, appointment_id, owner_user_id, service_type, amount_cents,
+                          status, payment_method, notes, paid_at, delivered_at,
+                          created_at, updated_at
+                   FROM service_orders WHERE id = ?""",
+                (order_id,),
+            ).fetchone()
+        return self._service_order_from_row(row)
+
+    def list_service_orders(self, appointment_id):
+        with self._connect() as db:
+            rows = db.execute(
+                """SELECT id, appointment_id, owner_user_id, service_type, amount_cents,
+                          status, payment_method, notes, paid_at, delivered_at,
+                          created_at, updated_at
+                   FROM service_orders
+                   WHERE appointment_id = ?
+                   ORDER BY id DESC""",
+                (appointment_id,),
+            ).fetchall()
+        return [self._service_order_from_row(row) for row in rows]
+
+    def update_service_order_status(self, order_id, appointment_id, status):
+        if status not in self.ORDER_STATUSES:
+            raise ValueError(f'Status de pedido inválido: {status}')
+        now = datetime.now(timezone.utc).isoformat()
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute(
+                """SELECT paid_at, delivered_at FROM service_orders
+                   WHERE id = ? AND appointment_id = ?""",
+                (order_id, appointment_id),
+            ).fetchone()
+            if row is None:
+                raise KeyError(order_id)
+            paid_at = row[0]
+            delivered_at = row[1]
+            if status in ('paid', 'delivered') and not paid_at:
+                paid_at = now
+            if status == 'delivered' and not delivered_at:
+                delivered_at = now
+            db.execute(
+                """UPDATE service_orders
+                   SET status = ?, paid_at = ?, delivered_at = ?, updated_at = ?
+                   WHERE id = ? AND appointment_id = ?""",
+                (status, paid_at, delivered_at, now, order_id, appointment_id),
+            )
+            updated = db.execute(
+                """SELECT id, appointment_id, owner_user_id, service_type, amount_cents,
+                          status, payment_method, notes, paid_at, delivered_at,
+                          created_at, updated_at
+                   FROM service_orders WHERE id = ?""",
+                (order_id,),
+            ).fetchone()
+        return self._service_order_from_row(updated)
+
+    def delete_service_order(self, order_id, appointment_id):
+        with self._connect() as db:
+            cursor = db.execute(
+                "DELETE FROM service_orders WHERE id = ? AND appointment_id = ?",
+                (order_id, appointment_id),
+            )
+        return cursor.rowcount > 0
+
+    @staticmethod
+    def _email_delivery_from_row(row):
+        if row is None:
+            return None
+        return {
+            'id': row[0],
+            'appointment_id': row[1],
+            'owner_user_id': row[2],
+            'recipient_email': row[3],
+            'template_key': row[4],
+            'subject': row[5],
+            'provider': row[6],
+            'provider_message_id': row[7],
+            'status': row[8],
+            'error_message': row[9],
+            'created_at': row[10],
+        }
+
+    def record_email_delivery(
+        self,
+        *,
+        appointment_id=None,
+        owner_user_id=None,
+        recipient_email,
+        template_key,
+        subject='',
+        provider='none',
+        status='sent',
+        provider_message_id='',
+        error_message='',
+    ):
+        now = datetime.now(timezone.utc).isoformat()
+        with self._connect() as db:
+            delivery_id = db.execute(
+                """INSERT INTO email_deliveries(
+                       appointment_id, owner_user_id, recipient_email, template_key,
+                       subject, provider, provider_message_id, status, error_message,
+                       created_at
+                   )
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (
+                    appointment_id,
+                    owner_user_id,
+                    (recipient_email or '').strip().lower(),
+                    (template_key or '').strip(),
+                    (subject or '').strip()[:300],
+                    (provider or 'none').strip()[:40],
+                    (provider_message_id or '').strip()[:200],
+                    (status or 'sent').strip()[:40],
+                    (error_message or '').strip()[:500],
+                    now,
+                ),
+            ).lastrowid
+            row = db.execute(
+                """SELECT id, appointment_id, owner_user_id, recipient_email, template_key,
+                          subject, provider, provider_message_id, status, error_message,
+                          created_at
+                   FROM email_deliveries WHERE id = ?""",
+                (delivery_id,),
+            ).fetchone()
+        return self._email_delivery_from_row(row)
+
+    def list_email_deliveries(self, appointment_id, limit=20):
+        with self._connect() as db:
+            rows = db.execute(
+                """SELECT id, appointment_id, owner_user_id, recipient_email, template_key,
+                          subject, provider, provider_message_id, status, error_message,
+                          created_at
+                   FROM email_deliveries
+                   WHERE appointment_id = ?
+                   ORDER BY id DESC
+                   LIMIT ?""",
+                (appointment_id, int(limit)),
+            ).fetchall()
+        return [self._email_delivery_from_row(row) for row in rows]

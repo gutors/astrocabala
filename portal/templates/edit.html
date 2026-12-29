@@ -1177,6 +1177,165 @@
     {% else %}
       <p class="hint">Nenhum PDF exportado ainda.</p>
     {% endfor %}
+
+    <section id="sec-entrega-email" style="margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--line, #d6ddd9);">
+      <h2>Cliente, Serviços &amp; E-mail</h2>
+
+      {% if email_feedback %}
+        <p style="padding: 10px 12px; border-radius: 8px; background: #e8f5ee; color: #164b35; font-size: 13px; margin: 0 0 12px;">
+          {{ email_feedback }}
+        </p>
+      {% endif %}
+      {% if email_error %}
+        <p style="padding: 10px 12px; border-radius: 8px; background: #fdeeee; color: #7f1d1d; font-size: 13px; margin: 0 0 12px;">
+          {{ email_error }}
+        </p>
+      {% endif %}
+
+      <form method="post" action="/mapas/{{ chart_id }}/contato" style="display: grid; gap: 8px; margin-bottom: 16px;">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label style="font-size: 13px; font-weight: 600;">
+          E-mail do cliente
+          <input
+            type="email"
+            name="client_email"
+            value="{{ appointment.get('client_email', '') }}"
+            placeholder="cliente@exemplo.com"
+            style="width: 100%; box-sizing: border-box; margin-top: 4px;"
+          >
+        </label>
+        <label style="font-size: 13px; font-weight: 600;">
+          WhatsApp (opcional)
+          <input
+            type="text"
+            name="client_whatsapp"
+            value="{{ appointment.get('client_whatsapp', '') }}"
+            placeholder="(11) 99999-9999"
+            style="width: 100%; box-sizing: border-box; margin-top: 4px;"
+          >
+        </label>
+        {% if current_user and current_user.role == 'admin' %}
+          <label style="display: flex; align-items: flex-start; gap: 8px; font-size: 12.5px; color: var(--muted, #52605b);">
+            <input
+              type="checkbox"
+              name="marketing_opt_in"
+              value="yes"
+              {% if appointment.get('marketing_opt_in') %}checked{% endif %}
+              style="width: auto; margin-top: 2px;"
+            >
+            <span>Cliente autorizou sincronização na lista de clientes (Listmonk)</span>
+          </label>
+        {% endif %}
+        <button type="submit" style="width: 100%;">Salvar contato</button>
+      </form>
+
+      <details style="margin-bottom: 16px;">
+        <summary style="cursor: pointer; font-weight: 600; font-size: 14px; margin-bottom: 8px;">
+          Serviços / Vendas ({{ service_orders | length }})
+        </summary>
+        {% for order in service_orders %}
+          <div style="padding: 10px; border: 1px solid var(--line, #d6ddd9); border-radius: 8px; margin-bottom: 8px; font-size: 13px;">
+            <div style="font-weight: 600;">{{ service_type_labels.get(order.service_type, order.service_type) }}</div>
+            <div class="hint" style="margin: 2px 0 6px;">
+              {% if order.amount_cents > 0 %}{{ format_brl_cents(order.amount_cents) }} · {% endif %}
+              {{ order_status_labels.get(order.status, order.status) }} · {{ order.payment_method | upper }}
+            </div>
+            {% if order.notes %}
+              <div style="font-size: 12.5px; margin-bottom: 6px;">{{ order.notes }}</div>
+            {% endif %}
+            <form method="post" action="/mapas/{{ chart_id }}/servicos/{{ order.id }}/status" style="display: flex; gap: 6px; flex-wrap: wrap;">
+              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <select name="status" style="flex: 1; min-width: 120px;">
+                {% for key, label in order_status_labels.items() %}
+                  <option value="{{ key }}" {% if order.status == key %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+              <button type="submit">Atualizar</button>
+            </form>
+          </div>
+        {% else %}
+          <p class="hint">Nenhum serviço registrado neste atendimento.</p>
+        {% endfor %}
+
+        <form method="post" action="/mapas/{{ chart_id }}/servicos" style="display: grid; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line, #d6ddd9);">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <label style="font-size: 12.5px; font-weight: 600;">
+            Novo serviço
+            <select name="service_type" style="width: 100%; box-sizing: border-box; margin-top: 4px;">
+              {% for key, label in service_type_labels.items() %}
+                <option value="{{ key }}">{{ label }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+            <label style="font-size: 12.5px; font-weight: 600;">
+              Valor (R$)
+              <input type="text" name="amount_brl" placeholder="449,00" style="width: 100%; box-sizing: border-box; margin-top: 4px;">
+            </label>
+            <label style="font-size: 12.5px; font-weight: 600;">
+              Status
+              <select name="status" style="width: 100%; box-sizing: border-box; margin-top: 4px;">
+                {% for key, label in order_status_labels.items() %}
+                  <option value="{{ key }}" {% if key == 'paid' %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+            </label>
+          </div>
+          <label style="font-size: 12.5px; font-weight: 600;">
+            Observações (opcional)
+            <input type="text" name="notes" placeholder="Ex.: Pix confirmado · prazo 5 dias úteis" style="width: 100%; box-sizing: border-box; margin-top: 4px;">
+          </label>
+          <label style="display: flex; align-items: flex-start; gap: 8px; font-size: 12.5px;">
+            <input type="checkbox" name="send_confirmation_email" value="yes" style="width: auto; margin-top: 2px;">
+            <span>Enviar e-mail de confirmação ao cliente</span>
+          </label>
+          <button type="submit" style="width: 100%;">Registrar serviço</button>
+        </form>
+      </details>
+
+      <div style="padding: 12px; border: 1px solid var(--line, #d6ddd9); border-radius: 8px;">
+        <div style="font-weight: 600; font-size: 14px; margin-bottom: 6px;">Enviar links do mapa por e-mail</div>
+        {% if not email_provider_configured %}
+          <p class="hint" style="margin: 0 0 8px;">
+            Listmonk ainda não configurado no <code>.env</code> (veja <code>listmonk/README.md</code>).
+          </p>
+        {% endif %}
+        {% if astro_share or transit_share %}
+          <p class="hint" style="margin: 0 0 8px;">
+            Links prontos:
+            {% if astro_share %}<strong>Astrocartografia</strong>{% endif %}
+            {% if astro_share and transit_share %} · {% endif %}
+            {% if transit_share %}<strong>Trânsitos</strong>{% endif %}
+          </p>
+          <form method="post" action="/mapas/{{ chart_id }}/enviar-links" style="display: grid; gap: 8px;">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <label style="font-size: 12.5px; font-weight: 600;">
+              Mensagem pessoal (opcional)
+              <textarea name="personal_note" rows="2" placeholder="Ex.: Foi ótimo preparar seu estudo! Qualquer dúvida, responda este e-mail." style="width: 100%; box-sizing: border-box; margin-top: 4px;"></textarea>
+            </label>
+            <button type="submit" style="width: 100%;" {% if not appointment.get('client_email') %}disabled title="Salve o e-mail do cliente acima"{% endif %}>
+              Enviar links por e-mail
+            </button>
+          </form>
+        {% else %}
+          <p class="hint" style="margin: 0;">
+            Gere primeiro um link público de Astrocartografia ou de Trânsitos para habilitar o envio por e-mail.
+          </p>
+        {% endif %}
+
+        {% if email_deliveries %}
+          <div style="margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line, #d6ddd9); font-size: 12px;">
+            <strong>Últimos envios:</strong>
+            {% for item in email_deliveries[:5] %}
+              <div class="hint" style="margin-top: 4px;">
+                {{ item.created_at[:16].replace('T', ' ') }} · {{ item.recipient_email }} ·
+                {% if item.status == 'sent' %}<strong>Enviado</strong>{% else %}Falhou{% endif %}
+              </div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      </div>
+    </section>
   </aside>
 </div>
 

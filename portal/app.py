@@ -21,6 +21,13 @@ from portal.auth import (
     AuthConfig,
     create_auth_blueprint,
 )
+from portal.email_service import (
+    EMAIL_RE,
+    ORDER_STATUS_LABELS,
+    SERVICE_TYPE_LABELS,
+    create_email_provider,
+    format_brl_cents,
+)
 
 from portal.astrocartography import (
     ALL_BODIES,
@@ -441,6 +448,13 @@ def _build_edit_context(
         'level_labels': LEVEL_LABELS,
         'pending_labels': pending_labels,
         'exports': store.list_exports(saved['appointment_id']),
+        'service_orders': store.list_service_orders(saved['appointment_id']),
+        'email_deliveries': store.list_email_deliveries(saved['appointment_id']),
+        'service_type_labels': SERVICE_TYPE_LABELS,
+        'order_status_labels': ORDER_STATUS_LABELS,
+        'format_brl_cents': format_brl_cents,
+        'astro_share': store.get_astrocartography_share_for_chart(chart_id),
+        'transit_share': store.get_transit_share_for_chart(chart_id),
         'mandala': _build_mandala_context(chart, sign_names),
         'transits_editor': transits_editor,
         'error': error,
@@ -984,7 +998,7 @@ OWNERSHIP_EXPORT_ENDPOINTS = {
 }
 
 
-def create_app(data_dir=None, auth_config=None, cf_verifier=None):
+def create_app(data_dir=None, auth_config=None, cf_verifier=None, email_provider=None):
     resolved_data_dir = (
         data_dir
         or os.environ.get('PORTAL_DATA_DIR')
@@ -993,6 +1007,7 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
     root = Path(resolved_data_dir)
     root.mkdir(parents=True, exist_ok=True)
     store = Storage(root / 'atendimentos.sqlite')
+    resolved_email_provider = email_provider or create_email_provider()
     app = Flask(__name__)
 
     allowed_hosts = _parse_allowed_hosts(os.environ.get('PORTAL_ALLOWED_HOSTS'))
@@ -1672,7 +1687,361 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None):
             )
         except KeyError:
             abort(404)
+        context['email_provider_configured'] = resolved_email_provider.is_configured
+        context['email_feedback'] = request.args.get('email_feedback', '')
+        context['email_error'] = request.args.get('email_error', '')
         return render_template('edit.html', **context)
+
+    def _parse_amount_cents(raw_value):
+        cleaned = (raw_value or '').strip().replace('R$', '').replace(' ', '')
+        if not cleaned:
+            return 0
+        if ',' in cleaned and '.' in cleaned:
+            cleaned = cleaned.replace('.', '').replace(',', '.')
+        elif ',' in cleaned:
+            cleaned = cleaned.replace(',', '.')
+        try:
+            value = float(cleaned)
+        except ValueError:
+            raise ValueError('Informe um valor numérico válido (ex.: 449,00).')
+        if value < 0:
+            raise ValueError('O valor do serviço não pode ser negativo.')
+        return int(round(value * 100))
+
+    def _sync_admin_client_if_eligible(appointment_id, appointment):
+        if g.user.get('role') != 'admin':
+            return
+        if not appointment.get('marketing_opt_in'):
+            return
+        client_email = (appointment.get('client_email') or '').strip().lower()
+        if not client_email or not resolved_email_provider.is_configured:
+            return
+        orders = store.list_service_orders(appointment_id)
+        produtos = [
+            order['service_type']
+            for order in orders
+            if order['status'] in ('paid', 'delivered')
+        ]
+        ultima_compra = next(
+            (
+                (order.get('paid_at') or order.get('created_at') or '')[:10]
+                for order in orders
+                if order['status'] in ('paid', 'delivered')
+            ),
+            None,
+        )
+        resolved_email_provider.sync_admin_client(
+            email=client_email,
+            name=appointment.get('name', ''),
+            owner_role=g.user.get('role', 'astrologer'),
+            produtos_comprados=produtos,
+            ultima_compra=ultima_compra,
+            origem='portal',
+        )
+
+    @app.post('/mapas/<int:chart_id>/contato')
+    def update_client_contact(chart_id):
+        try:
+            saved = store.get_chart(chart_id)
+        except KeyError:
+            abort(404)
+        client_email = (request.form.get('client_email') or '').strip().lower()
+        client_whatsapp = (request.form.get('client_whatsapp') or '').strip()
+        if client_email and not EMAIL_RE.match(client_email):
+            return redirect(
+                url_for(
+                    'edit',
+                    chart_id=chart_id,
+                    email_error='Informe um e-mail válido para o cliente.',
+                )
+                + '#sec-entrega-email'
+            )
+        marketing_opt_in = (
+            request.form.get('marketing_opt_in') == 'yes'
+            if g.user.get('role') == 'admin'
+            else None
+        )
+        updated = store.update_appointment_contact(
+            saved['appointment_id'],
+            client_email=client_email,
+            client_whatsapp=client_whatsapp,
+            marketing_opt_in=marketing_opt_in,
+        )
+        _sync_admin_client_if_eligible(saved['appointment_id'], updated)
+        return redirect(
+            url_for(
+                'edit',
+                chart_id=chart_id,
+                email_feedback='Contato do cliente salvo com sucesso.',
+            )
+            + '#sec-entrega-email'
+        )
+
+    @app.post('/mapas/<int:chart_id>/servicos')
+    def create_service_order_route(chart_id):
+        try:
+            saved = store.get_chart(chart_id)
+            appointment = store.get_appointment(saved['appointment_id'])
+        except KeyError:
+            abort(404)
+
+        service_type = (request.form.get('service_type') or 'mapa_natal').strip()
+        status = (request.form.get('status') or 'pending').strip()
+        payment_method = (request.form.get('payment_method') or 'pix').strip()
+        notes = (request.form.get('notes') or '').strip()
+        send_confirmation = request.form.get('send_confirmation_email') == 'yes'
+
+        try:
+            amount_cents = _parse_amount_cents(request.form.get('amount_brl', ''))
+            order = store.create_service_order(
+                saved['appointment_id'],
+                owner_user_id=g.user['id'],
+                service_type=service_type,
+                amount_cents=amount_cents,
+                status=status,
+                payment_method=payment_method,
+                notes=notes,
+            )
+        except ValueError as exc:
+            return redirect(
+                url_for('edit', chart_id=chart_id, email_error=str(exc))
+                + '#sec-entrega-email'
+            )
+
+        _sync_admin_client_if_eligible(saved['appointment_id'], appointment)
+
+        if send_confirmation:
+            client_email = (appointment.get('client_email') or '').strip().lower()
+            if not client_email:
+                return redirect(
+                    url_for(
+                        'edit',
+                        chart_id=chart_id,
+                        email_error='Serviço salvo, mas cadastre o e-mail do cliente antes de enviar a confirmação.',
+                    )
+                    + '#sec-entrega-email'
+                )
+            brand = _resolve_appointment_branding(saved['appointment_id'])
+            service_label = SERVICE_TYPE_LABELS.get(order['service_type'], order['service_type'])
+            status_label = ORDER_STATUS_LABELS.get(order['status'], order['status'])
+            amount_formatted = format_brl_cents(order['amount_cents']) if order['amount_cents'] > 0 else ''
+            subject = f'Confirmação do seu estudo · {service_label}'
+            html_body = render_template(
+                'emails/order_confirmed.html',
+                brand=brand,
+                subject=subject,
+                client_name=appointment.get('name', ''),
+                service_label=service_label,
+                status_label=status_label,
+                amount_formatted=amount_formatted,
+                order_notes=order['notes'],
+            )
+            alt_body = (
+                f"Olá, {appointment.get('name', '')}.\n\n"
+                f"Registramos o seu estudo: {service_label} ({status_label}).\n"
+                + (f"Valor: {amount_formatted}\n" if amount_formatted else '')
+                + f"\n{brand.astrologer_name} · {brand.brand_name}"
+            )
+            result = resolved_email_provider.send_transactional(
+                to_email=client_email,
+                to_name=appointment.get('name', ''),
+                subject=subject,
+                html_body=html_body,
+                alt_body=alt_body,
+                sender_name=brand.brand_name,
+                reply_to=brand.contact_email,
+            )
+            store.record_email_delivery(
+                appointment_id=saved['appointment_id'],
+                owner_user_id=g.user['id'],
+                recipient_email=client_email,
+                template_key='order_confirmed',
+                subject=subject,
+                provider=result.provider,
+                status='sent' if result.ok else 'failed',
+                provider_message_id=result.message_id,
+                error_message=result.error,
+            )
+            if not result.ok:
+                return redirect(
+                    url_for(
+                        'edit',
+                        chart_id=chart_id,
+                        email_error=f'Serviço salvo, mas o e-mail falhou: {result.error}',
+                    )
+                    + '#sec-entrega-email'
+                )
+            return redirect(
+                url_for(
+                    'edit',
+                    chart_id=chart_id,
+                    email_feedback='Serviço registrado e e-mail de confirmação enviado.',
+                )
+                + '#sec-entrega-email'
+            )
+
+        return redirect(
+            url_for(
+                'edit',
+                chart_id=chart_id,
+                email_feedback='Serviço registrado com sucesso.',
+            )
+            + '#sec-entrega-email'
+        )
+
+    @app.post('/mapas/<int:chart_id>/servicos/<int:order_id>/status')
+    def update_service_order_route(chart_id, order_id):
+        try:
+            saved = store.get_chart(chart_id)
+            appointment = store.get_appointment(saved['appointment_id'])
+        except KeyError:
+            abort(404)
+
+        action = (request.form.get('action') or 'status').strip()
+        if action == 'delete':
+            store.delete_service_order(order_id, saved['appointment_id'])
+            return redirect(
+                url_for(
+                    'edit',
+                    chart_id=chart_id,
+                    email_feedback='Serviço removido.',
+                )
+                + '#sec-entrega-email'
+            )
+
+        new_status = (request.form.get('status') or '').strip()
+        try:
+            store.update_service_order_status(
+                order_id,
+                saved['appointment_id'],
+                new_status,
+            )
+        except (KeyError, ValueError) as exc:
+            return redirect(
+                url_for('edit', chart_id=chart_id, email_error=str(exc))
+                + '#sec-entrega-email'
+            )
+
+        _sync_admin_client_if_eligible(saved['appointment_id'], appointment)
+        return redirect(
+            url_for(
+                'edit',
+                chart_id=chart_id,
+                email_feedback='Status do serviço atualizado.',
+            )
+            + '#sec-entrega-email'
+        )
+
+    @app.post('/mapas/<int:chart_id>/enviar-links')
+    def send_client_links_email(chart_id):
+        try:
+            saved = store.get_chart(chart_id)
+            appointment = store.get_appointment(saved['appointment_id'])
+        except KeyError:
+            abort(404)
+
+        client_email = (
+            request.form.get('client_email')
+            or appointment.get('client_email')
+            or ''
+        ).strip().lower()
+        if not client_email or not EMAIL_RE.match(client_email):
+            return redirect(
+                url_for(
+                    'edit',
+                    chart_id=chart_id,
+                    email_error='Cadastre um e-mail válido do cliente antes de enviar os links.',
+                )
+                + '#sec-entrega-email'
+            )
+
+        astro_share = store.get_astrocartography_share_for_chart(chart_id)
+        transit_share = store.get_transit_share_for_chart(chart_id)
+        if not astro_share and not transit_share:
+            return redirect(
+                url_for(
+                    'edit',
+                    chart_id=chart_id,
+                    email_error='Gere primeiro o link de Astrocartografia ou de Trânsitos antes de enviar por e-mail.',
+                )
+                + '#sec-entrega-email'
+            )
+
+        base_url = request.url_root.rstrip('/')
+        astro_url = (
+            f"{base_url}/cliente/astrocartografia/{astro_share['token']}"
+            if astro_share
+            else ''
+        )
+        transits_url = (
+            f"{base_url}/cliente/transitos/{transit_share['token']}"
+            if transit_share
+            else ''
+        )
+        personal_note = (request.form.get('personal_note') or '').strip()[:1200]
+
+        brand = _resolve_appointment_branding(saved['appointment_id'])
+        subject = f'Seu estudo está pronto · {brand.brand_name}'
+        html_body = render_template(
+            'emails/delivery_links.html',
+            brand=brand,
+            subject=subject,
+            client_name=appointment.get('name', ''),
+            astro_url=astro_url,
+            transits_url=transits_url,
+            personal_note=personal_note,
+        )
+        alt_lines = [
+            f"Olá, {appointment.get('name', '')},",
+            '',
+            f'Seu estudo preparado por {brand.astrologer_name} está pronto:',
+        ]
+        if astro_url:
+            alt_lines.append(f'Astrocartografia interativa: {astro_url}')
+        if transits_url:
+            alt_lines.append(f'Painel de Trânsitos: {transits_url}')
+        if personal_note:
+            alt_lines.extend(['', 'Mensagem do astrólogo:', personal_note])
+        alt_lines.extend(['', f'{brand.astrologer_name} · {brand.brand_name}'])
+        alt_body = '\n'.join(alt_lines)
+
+        result = resolved_email_provider.send_transactional(
+            to_email=client_email,
+            to_name=appointment.get('name', ''),
+            subject=subject,
+            html_body=html_body,
+            alt_body=alt_body,
+            sender_name=brand.brand_name,
+            reply_to=brand.contact_email,
+        )
+        store.record_email_delivery(
+            appointment_id=saved['appointment_id'],
+            owner_user_id=g.user['id'],
+            recipient_email=client_email,
+            template_key='delivery_links',
+            subject=subject,
+            provider=result.provider,
+            status='sent' if result.ok else 'failed',
+            provider_message_id=result.message_id,
+            error_message=result.error,
+        )
+        if not result.ok:
+            return redirect(
+                url_for(
+                    'edit',
+                    chart_id=chart_id,
+                    email_error=f'Não foi possível enviar o e-mail: {result.error}',
+                )
+                + '#sec-entrega-email'
+            )
+        return redirect(
+            url_for(
+                'edit',
+                chart_id=chart_id,
+                email_feedback=f'Links enviados por e-mail para {client_email}.',
+            )
+            + '#sec-entrega-email'
+        )
 
     @app.get('/api/mapas/<int:chart_id>/dados')
     def api_get_birth_data(chart_id):

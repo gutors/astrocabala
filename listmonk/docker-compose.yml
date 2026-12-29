@@ -1,0 +1,54 @@
+services:
+  listmonk-db:
+    image: postgres:16-alpine
+    container_name: astrocabala-listmonk-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${LISTMONK_DB_USER:-listmonk}
+      POSTGRES_PASSWORD: ${LISTMONK_DB_PASSWORD:?Defina LISTMONK_DB_PASSWORD no .env}
+      POSTGRES_DB: ${LISTMONK_DB_NAME:-listmonk}
+    volumes:
+      - listmonk-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${LISTMONK_DB_USER:-listmonk} -d ${LISTMONK_DB_NAME:-listmonk}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  listmonk:
+    image: listmonk/listmonk:latest
+    container_name: astrocabala-listmonk
+    restart: unless-stopped
+    depends_on:
+      listmonk-db:
+        condition: service_healthy
+    environment:
+      LISTMONK_app__address: 0.0.0.0:9000
+      LISTMONK_db__host: listmonk-db
+      LISTMONK_db__port: 5432
+      LISTMONK_db__user: ${LISTMONK_DB_USER:-listmonk}
+      LISTMONK_db__password: ${LISTMONK_DB_PASSWORD:?Defina LISTMONK_DB_PASSWORD no .env}
+      LISTMONK_db__database: ${LISTMONK_DB_NAME:-listmonk}
+      LISTMONK_db__ssl_mode: disable
+      LISTMONK_ADMIN_USER: ${LISTMONK_ADMIN_USER:-admin}
+      LISTMONK_ADMIN_PASSWORD: ${LISTMONK_ADMIN_PASSWORD:?Defina LISTMONK_ADMIN_PASSWORD no .env}
+      TZ: America/Sao_Paulo
+    command:
+      - sh
+      - -c
+      - "./listmonk --install --idempotent --yes && ./listmonk --upgrade --yes && ./listmonk"
+    ports:
+      - "127.0.0.1:9000:9000"
+    volumes:
+      - listmonk-uploads:/listmonk/uploads
+    networks:
+      - default
+      - portal_default
+
+volumes:
+  listmonk-pgdata:
+  listmonk-uploads:
+
+networks:
+  portal_default:
+    external: true
