@@ -16,14 +16,14 @@
     />
   {{ end }}
 
-  <link href="{{ URI "/public/static/style.css" }}?v={{ .AssetVersion }}" rel="stylesheet" type="text/css" />
-  <link href="{{ URI "/public/custom.css" }}?v={{ .CustomAssetVersion }}" rel="stylesheet" type="text/css" />
-  <script src="{{ URI "/public/custom.js" }}?v={{ .CustomAssetVersion }}" async defer></script>
+  <link href="/public/static/style.css?v={{ .AssetVersion }}" rel="stylesheet" type="text/css" />
+  <link href="/public/custom.css?v={{ .CustomAssetVersion }}" rel="stylesheet" type="text/css" />
+  <script src="/public/custom.js?v={{ .CustomAssetVersion }}" async defer></script>
 
   {{ if ne .FaviconURL "" }}
     <link rel="icon" href="{{ .FaviconURL }}" type="image/x-icon" />
   {{ else }}
-    <link rel="icon" href="{{ URI "/public/static/favicon.png" }}?v={{ .AssetVersion }}" type="image/png" />
+    <link rel="icon" href="/public/static/favicon.png?v={{ .AssetVersion }}" type="image/png" />
   {{ end }}
 </head>
 <body>
@@ -34,7 +34,7 @@
           {{ if ne .LogoURL "" }}
             <img class="brand-mark" src="{{ .LogoURL }}" alt="AstroCabala" />
           {{ else }}
-            <img class="brand-mark" src="{{ URI "/public/static/logo.svg" }}?v={{ .AssetVersion }}" alt="AstroCabala" />
+            <img class="brand-mark" src="/public/static/logo.svg?v={{ .AssetVersion }}" alt="AstroCabala" />
           {{ end }}
           <span class="brand-text">
             <span class="brand-wordmark">AstroCabala</span>

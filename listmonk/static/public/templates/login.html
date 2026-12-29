@@ -1,91 +1,45 @@
 {{ define "admin-login" }}
-{{ template "admin-public-header" .}}
+{{ template "header" .}}
 
-<section>
-	{{ if .Data.Error }}
-		<div role="alert" data-variant="danger" class="mb-4">{{ .Data.Error }}</div>
-	{{ end }}
-
+<section class="login">
+	<h2>{{ .L.T "users.login"}}</h2>
 	{{ if .Data.PasswordEnabled }}
-		<h4 class="page-title">{{ .L.T "globals.buttons.login"}}</h4>
-		<form method="post" action="{{ URI "/admin/login" }}">
+	<form method="post" action="/admin/login" class="form">
+		<div>
 			<input type="hidden" name="nonce" value="{{ .Data.Nonce }}" />
 			<input type="hidden" name="next" value="{{ .Data.NextURI }}" />
-			<div data-field>
-				<label for="username">{{ .L.T "globals.fields.username" }}</label>
-				<input id="username" type="text" name="username" autocomplete="username" autofocus required minlength="3" />
-			</div>
-			<div data-field>
-				<label for="password">{{ .L.T "globals.fields.password" }}</label>
-				<input id="password" type="password" name="password" autocomplete="current-password" required minlength="8" />
-			</div>
+			<p>
+				<label for="username">{{ .L.T "users.username" }}</label>
+				<input id="username" type="text" name="username" autofocus required minlength="3" />
+			</p>
+			<p>
+				<label for="password">{{ .L.T "users.password" }}</label>
+				<input id="password" type="password" name="password" required minlength="8" />
+			</p>
 
-			<button class="w-100" type="submit">{{ .L.T "globals.buttons.login" }}</button>
-		</form>
-	{{ else if not (or .Data.PasskeyEnabled .Data.OIDCProvider) }}
-		<p>{{ .L.T "users.noLoginMethods" }}</p>
-	{{ else if not .Data.OIDCProvider }}
-		<p id="passkey-unavailable">{{ .L.T "users.passkeyUnavailable" }}</p>
-	{{ end }}
+			{{ if .Data.Error }}<p><span class="error">{{ .Data.Error }}</span></p>{{ end }}
 
-	{{ if .Data.PasskeyEnabled }}
-	<form id="passkey" method="post" action="{{ URI "/admin/login" }}" class="mt-4" hidden>
-		<input type="hidden" name="nonce" value="{{ .Data.Nonce }}" />
-		<input type="hidden" name="next" value="{{ .Data.NextURI }}" />
-		<input type="hidden" name="credential" />
-		<button type="button" data-variant="secondary" class="w-100">{{ Icon "key" }} {{ .L.T "users.loginPasskey" }}</button>
-		<small class="text-danger" aria-live="polite"></small>
+			<p class="submit"><button class="button" type="submit">{{ .L.T "users.login" }}</button></p>
+		</div>
 	</form>
-	<script type="module">
-		const form = document.getElementById('passkey');
-		const button = form.querySelector('button');
-		const error = form.querySelector('small');
-		if (window.PublicKeyCredential?.parseRequestOptionsFromJSON) {
-			document.getElementById('passkey-unavailable')?.remove();
-			form.hidden = false;
-		}
-		button.onclick = async () => {
-			error.textContent = '';
-			button.disabled = true;
-			try {
-				const body = new URLSearchParams({ nonce: form.elements.nonce.value });
-				const resp = await fetch({{ URI "/auth/passkey" }}, { method: 'POST', body });
-				const { data, message } = await resp.json();
-				if (!resp.ok) {
-					error.textContent = message;
-					return;
-				}
-
-				const publicKey = PublicKeyCredential.parseRequestOptionsFromJSON(data);
-				form.credential.value = JSON.stringify(await navigator.credentials.get({ publicKey }));
-				form.submit();
-			} catch (e) {
-				if (e.name !== 'NotAllowedError') {
-					error.textContent = {{ .L.T "users.passkeyError" }};
-				}
-			} finally {
-				button.disabled = false;
-			}
-		};
-	</script>
 	{{ end }}
-
+	
 	{{ if .Data.OIDCProvider }}
-	<form method="post" action="{{ URI "/auth/oidc" }}" class="mt-4">
-		<input type="hidden" name="nonce" value="{{ .Data.Nonce }}" />
-		<input type="hidden" name="next" value="{{ .Data.NextURI }}" />
-		<button type="submit" data-variant="secondary" class="w-100">
-			<img src="{{ .RootURL }}/public/static/auth/{{ .Data.OIDCProviderLogo }}" alt="" width="24" height="24" />
-			{{ .L.Ts "users.loginOIDC" "name" .Data.OIDCProvider }}
-		</button>
+	<form method="post" action="/auth/oidc">
+		<div>
+			<input type="hidden" name="nonce" value="{{ .Data.Nonce }}" />
+			<input type="hidden" name="next" value="{{ .Data.NextURI }}" />
+			<p><button class="button button-outline" type="submit">
+				<img src="{{ .RootURL }}/public/static/auth/{{ .Data.OIDCProviderLogo }}" alt="" />
+				{{ .L.Ts "users.loginOIDC" "name" .Data.OIDCProvider }}
+			</button></p>
+		</div>
 	</form>
 	{{ end }}
 
-	{{ if .Data.PasswordEnabled }}
-		<p class="align-center mt-4"><a href="{{ .RootURL }}/admin/forgot">{{ .L.T "users.forgotPassword" }}</a></p>
-	{{ end }}
+	<p class="center small"><a href="{{ .RootURL }}/admin/forgot">{{ .L.T "users.forgotPassword" }}</a></p>
 
 </section>
 
-{{ template "admin-public-footer" .}}
+{{ template "footer" .}}
 {{ end }}
