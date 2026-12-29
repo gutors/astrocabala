@@ -36,11 +36,12 @@ services:
     command:
       - sh
       - -c
-      - "./listmonk --install --idempotent --yes && ./listmonk --upgrade --yes && ./listmonk"
+      - "./listmonk --install --idempotent --yes && ./listmonk --upgrade --yes && ./listmonk --static-dir=/listmonk/static"
     ports:
       - "127.0.0.1:9000:9000"
     volumes:
       - listmonk-uploads:/listmonk/uploads
+      - ./static:/listmonk/static:ro
     networks:
       - default
       - portal_default

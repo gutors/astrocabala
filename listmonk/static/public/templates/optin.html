@@ -1,0 +1,42 @@
+{{ define "optin" }}
+{{ template "header" . }}
+<section class="card-section">
+  <p class="eyebrow">Confirmação de inscrição</p>
+  <h1>Confirme sua inscrição na AstroCabala</h1>
+  <p class="lead">
+    Você está se inscrevendo na lista abaixo para receber nossos conteúdos e avisos de ciclos por e-mail:
+  </p>
+
+  <form method="post" class="optin-form">
+    <ul class="selected-lists">
+      {{ range $i, $l := .Data.Lists }}
+        <input type="hidden" name="l" value="{{ $l.UUID }}" />
+        {{ if eq $l.Type "public" }}
+          <li>
+            <span class="list-dot" aria-hidden="true"></span>
+            <span>{{ $l.Name }}</span>
+          </li>
+        {{ else }}
+          <li>
+            <span class="list-dot" aria-hidden="true"></span>
+            <span>Lista privada da AstroCabala</span>
+          </li>
+        {{ end }}
+      {{ end }}
+    </ul>
+
+    <div class="actions">
+      <input type="hidden" name="confirm" value="true" />
+      <button type="submit" class="button" id="btn-unsub">
+        Confirmar minha inscrição
+      </button>
+    </div>
+  </form>
+
+  <p class="note">
+    Sem spam. Você pode gerenciar suas preferências ou cancelar sua inscrição a qualquer momento, com um clique.
+  </p>
+</section>
+
+{{ template "footer" . }}
+{{ end }}

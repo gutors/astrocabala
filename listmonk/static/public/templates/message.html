@@ -1,0 +1,19 @@
+{{ define "message" }}
+{{ template "header" . }}
+
+<section class="card-section">
+  <p class="eyebrow">AstroCabala · Comunidade</p>
+  <h1>{{ .Data.Title }}</h1>
+  <div class="message-body">
+    {{ .Data.Message }}
+  </div>
+
+  <div class="actions actions-secondary">
+    <a href="https://astrocabala.com.br" class="button button-outline">
+      Voltar para astrocabala.com.br
+    </a>
+  </div>
+</section>
+
+{{ template "footer" . }}
+{{ end }}

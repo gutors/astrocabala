@@ -64,13 +64,18 @@ No painel do **Cloudflare Zero Trust → Networks → Tunnels** (no mesmo túnel
    - **Username:** seu login SMTP do Brevo
    - **Password:** gere uma **SMTP Key** dedicada para o Listmonk.
 
-### C. Conectar o SMTP no Listmonk
+### C. Conectar o SMTP e Idioma no Listmonk
 No painel `https://newsletter.astrocabala.com.br/admin`:
 1. **Settings → General:**
+   - **Site name:** `AstroCabala · O Mapa da Alma`
    - **Root URL:** `https://newsletter.astrocabala.com.br`
    - **Default From Email:** `AstroCabala · O Mapa da Alma <lua@news.astrocabala.com.br>`
+   - **Language:** `pt-BR` (*Português (Brasil)*)
    - **Enable public subscription API:** `ON`
-2. **Settings → SMTP:**
+2. **Templates personalizados (e-mail de opt-in e páginas públicas):**
+   - Os arquivos customizados com a identidade visual da AstroCabala ficam versionados em `listmonk/static/` (`email-templates/base.html`, `email-templates/subscriber-optin.html`, `public/templates/*` e `public/static/*`) e são montados automaticamente via `--static-dir=/listmonk/static` no `docker-compose.yml`.
+   - Ao atualizar esses arquivos no servidor, reinicie o container: `docker compose up -d --force-recreate listmonk`.
+3. **Settings → SMTP:**
    - **Host:** `smtp-relay.brevo.com` | **Port:** `587` | **Auth protocol:** `LOGIN` | **TLS:** `STARTTLS`
    - **Username / Password:** credenciais SMTP do Brevo.
    - Clique em **Test connection** para validar.

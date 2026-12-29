@@ -1,0 +1,53 @@
+{{ define "subscriber-optin" }}
+{{ template "header" . }}
+<h2 style="margin: 0 0 14px 0; font-family: Georgia, 'Times New Roman', serif; font-size: 23px; line-height: 1.3; font-weight: normal; color: #102620;">
+  Confirme sua inscrição
+</h2>
+
+<p style="margin: 0 0 16px 0; color: #102620;">
+  Olá{{ if ne .Subscriber.FirstName "" }}, {{ .Subscriber.FirstName }}{{ end }}!
+</p>
+
+<p style="margin: 0 0 16px 0; color: #102620;">
+  Recebemos o seu pedido de inscrição na <strong>AstroCabala | O Mapa da Alma</strong> para a lista abaixo:
+</p>
+
+<div class="list-box" style="background-color: #ebf3ee; border: 1px solid #cfe0d8; border-left: 3px solid #c69a45; border-radius: 8px; padding: 14px 18px; margin: 18px 0 22px 0;">
+  <ul style="margin: 0; padding: 0 0 0 18px; color: #102620;">
+    {{ range $i, $l := .Lists }}
+      {{ if eq .Type "public" }}
+        <li style="margin: 4px 0; font-weight: 600;">{{ .Name }}</li>
+      {{ else }}
+        <li style="margin: 4px 0; font-weight: 600;">Lista privada da AstroCabala</li>
+      {{ end }}
+    {{ end }}
+  </ul>
+</div>
+
+<p style="margin: 0 0 16px 0; color: #102620;">
+  Para começar a receber nossos e-mails, basta clicar no botão abaixo e confirmar sua inscrição:
+</p>
+
+<div class="cta-wrap" style="margin: 26px 0 22px 0; text-align: center;">
+  <a
+    href="{{ .OptinURL }}"
+    class="button"
+    style="background-color: #12664f; color: #ffffff; display: inline-block; border-radius: 10px; padding: 14px 28px; text-align: center; text-decoration: none; font-weight: 600; font-size: 15px;"
+  >
+    Confirmar minha inscrição
+  </a>
+</div>
+
+<p class="muted" style="margin: 0 0 16px 0; color: #4b655e; font-size: 14px;">
+  Se você não fez essa solicitação, pode ignorar este e-mail com tranquilidade — nenhum envio será feito sem a sua confirmação.
+</p>
+
+<hr class="divider" style="border: 0; border-top: 1px solid #e2ece7; margin: 24px 0 16px 0;" />
+
+<p class="muted" style="margin: 0; color: #4b655e; font-size: 13px;">
+  Não quer receber e-mails da AstroCabala?
+  <a href="{{ .UnsubURL }}" style="color: #12664f;">Cancelar inscrição</a>.
+</p>
+
+{{ template "footer" }}
+{{ end }}

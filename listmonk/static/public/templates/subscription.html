@@ -1,0 +1,132 @@
+{{ define "subscription" }}
+{{ template "header" . }}
+<section class="card-section section">
+  {{ if .Data.ShowManageReq }}
+    <p class="eyebrow">Preferências de e-mail</p>
+    <h1>Gerenciar sua inscrição</h1>
+    <form method="post" class="manage-req-form" action="{{ .Data.ManageURL }}">
+      <input type="hidden" name="action" value="request-manage" />
+      <p class="lead">
+        Clique no botão abaixo para receber um link seguro no seu e-mail e gerenciar suas listas e dados na AstroCabala.
+      </p>
+      <div class="actions">
+        <button type="submit" class="button">Enviar link de gerenciamento</button>
+      </div>
+    </form>
+  {{ else if not .Data.ShowManage }}
+    <p class="eyebrow">Descadastro</p>
+    <h1>Cancelar inscrição</h1>
+    <form method="post" class="unsub-form" action="{{ .Data.UnsubURL }}">
+      <div>
+        <p class="lead">
+          Tem certeza de que deseja cancelar o recebimento dos e-mails desta lista da AstroCabala?
+        </p>
+
+        <div class="actions">
+          <button type="submit" class="button" id="btn-unsub">Confirmar descadastro</button>
+        </div>
+
+        {{ if .Data.AllowManage }}
+          <p class="note">
+            Prefere escolher quais listas continuar recebendo?
+            <a href="{{ .Data.ManageURL }}">Gerenciar minhas preferências</a>.
+          </p>
+        {{ end }}
+      </div>
+    </form>
+  {{ else if or .Data.AllowPreferences .Data.AllowBlocklist }}
+    <form method="post" class="manage-form">
+      <div>
+        <p class="eyebrow">Preferências de e-mail</p>
+        <h1>Suas inscrições na AstroCabala</h1>
+
+        {{ if .Data.AllowPreferences }}
+          <div class="field-group">
+            <label for="sub-name">Nome</label>
+            <input id="sub-name" type="text" name="name" value="{{ .Data.Subscriber.Name }}" maxlength="256" />
+          </div>
+
+          {{ if .Data.Subscriptions }}
+            <h2 class="sub-heading">Listas em que você está inscrito(a)</h2>
+            <p class="note" style="margin-top: 0; margin-bottom: 14px;">
+              Desmarque as listas das quais não deseja mais receber e-mails.
+            </p>
+            <ul class="lists">
+              {{ range $i, $l := .Data.Subscriptions }}
+                {{ if ne $l.SubscriptionStatus.Value "unsubscribed" }}
+                  <li>
+                    <input id="l-{{ $l.UUID }}" type="checkbox" name="l" value="{{ $l.UUID }}" checked />
+                    <label for="l-{{ $l.UUID }}">{{ $l.Name }}</label>
+                  </li>
+                {{ end }}
+              {{ end }}
+            </ul>
+          {{ end }}
+        {{ end }}
+
+        {{ if .Data.AllowBlocklist }}
+          <p class="small blocklist-row">
+            <input
+              id="privacy-blocklist"
+              type="checkbox"
+              name="blocklist"
+              value="true"
+              {{ if not .Data.AllowPreferences }}required{{ end }}
+            />
+            <label for="privacy-blocklist">
+              Cancelar minha inscrição de todas as listas de e-mail da AstroCabala.
+            </label>
+          </p>
+        {{ end }}
+
+        <div class="actions">
+          <button type="submit" class="button" id="btn-unsub">Salvar preferências</button>
+        </div>
+      </div>
+    </form>
+  {{ end }}
+</section>
+
+{{ if and .Data.ShowManage (or .Data.AllowExport .Data.AllowWipe) }}
+<form id="data-form" class="data-form" method="post" action="" onsubmit="return handleData()">
+  <section class="privacy-section">
+    <h2 class="sub-heading">Seus dados (LGPD)</h2>
+    {{ if .Data.AllowExport }}
+      <div class="row">
+        <input id="privacy-export" type="radio" name="data-action" value="export" required />
+        <label for="privacy-export"><strong>Exportar meus dados</strong></label>
+        <p class="note">Enviaremos por e-mail uma cópia dos dados cadastrados em sua inscrição.</p>
+      </div>
+    {{ end }}
+
+    {{ if .Data.AllowWipe }}
+      <div class="row">
+        <input id="privacy-wipe" type="radio" name="data-action" value="wipe" required />
+        <label for="privacy-wipe"><strong>Excluir meus dados</strong></label>
+        <p class="note">Remove permanentemente seu cadastro e histórico de inscrição da nossa base.</p>
+      </div>
+    {{ end }}
+
+    <div class="actions">
+      <input type="submit" value="Continuar" class="button button-outline" />
+    </div>
+  </section>
+</form>
+<script>
+  function handleData() {
+    var a = document.querySelector('input[name="data-action"]:checked').value,
+      f = document.querySelector("#data-form");
+    if (a == "export") {
+      f.action = {{ .Data.ExportURL }};
+      return true;
+    } else if (confirm("Tem certeza de que deseja excluir permanentemente todos os seus dados?")) {
+      f.action = {{ .Data.WipeURL }};
+      return true;
+    }
+    return false;
+  }
+</script>
+{{ end }}
+
+{{ template "footer" . }}
+{{ end }}

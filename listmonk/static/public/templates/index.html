@@ -1,0 +1,63 @@
+{{ define "header" }}
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+  <title>{{ .Data.Title }} · AstroCabala | O Mapa da Alma</title>
+  <meta name="description" content="{{ .Data.Description }}" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1" />
+
+  {{ if .EnablePublicArchive }}
+    <link
+      rel="alternate"
+      type="application/rss+xml"
+      title="{{ L.T "public.archiveTitle" }} - {{ .SiteName }}"
+      href="{{ .RootURL }}/archive.xml"
+    />
+  {{ end }}
+
+  <link href="{{ URI "/public/static/style.css" }}?v={{ .AssetVersion }}" rel="stylesheet" type="text/css" />
+  <link href="{{ URI "/public/custom.css" }}?v={{ .CustomAssetVersion }}" rel="stylesheet" type="text/css" />
+  <script src="{{ URI "/public/custom.js" }}?v={{ .CustomAssetVersion }}" async defer></script>
+
+  {{ if ne .FaviconURL "" }}
+    <link rel="icon" href="{{ .FaviconURL }}" type="image/x-icon" />
+  {{ else }}
+    <link rel="icon" href="{{ URI "/public/static/favicon.png" }}?v={{ .AssetVersion }}" type="image/png" />
+  {{ end }}
+</head>
+<body>
+  <div class="page-shell">
+    <main class="container wrap">
+      <header class="header">
+        <a class="brand-link" href="https://astrocabala.com.br">
+          {{ if ne .LogoURL "" }}
+            <img class="brand-mark" src="{{ .LogoURL }}" alt="AstroCabala" />
+          {{ else }}
+            <img class="brand-mark" src="{{ URI "/public/static/logo.svg" }}?v={{ .AssetVersion }}" alt="AstroCabala" />
+          {{ end }}
+          <span class="brand-text">
+            <span class="brand-wordmark">AstroCabala</span>
+            <span class="brand-subtitle">O Mapa da Alma</span>
+          </span>
+        </a>
+      </header>
+{{ end }}
+
+{{ define "footer" }}
+    </main>
+
+    <footer class="container site-footer">
+      <p class="footer-brand">AstroCabala | O Mapa da Alma</p>
+      <p class="footer-links">
+        <a href="https://astrocabala.com.br">Voltar ao site</a>
+        <span aria-hidden="true">·</span>
+        <a href="https://astrocabala.com.br/estudos/">Biblioteca de Estudos</a>
+        <span aria-hidden="true">·</span>
+        <a href="https://instagram.com/astrologia.cabala" target="_blank" rel="noreferrer">@astrologia.cabala</a>
+      </p>
+    </footer>
+  </div>
+</body>
+</html>
+{{ end }}

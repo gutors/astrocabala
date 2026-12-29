@@ -1,0 +1,203 @@
+{{ define "header" }}
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1" />
+  <base target="_blank">
+  <style>
+    body {
+      background-color: #f5f9f6;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 15px;
+      line-height: 1.65;
+      margin: 0;
+      padding: 0;
+      color: #102620;
+    }
+
+    .gutter {
+      padding: 28px 16px;
+    }
+
+    .wrap {
+      background-color: #ffffff;
+      max-width: 560px;
+      margin: 0 auto;
+      border-radius: 14px;
+      border: 1px solid #cfe0d8;
+      overflow: hidden;
+    }
+
+    .header {
+      background-color: #091914;
+      border-bottom: 2px solid #c69a45;
+      padding: 26px 32px;
+      text-align: center;
+    }
+
+    .header img {
+      display: block;
+      margin: 0 auto;
+      width: 112px;
+      max-width: 100%;
+      height: auto;
+      border: 0;
+      border-radius: 50%;
+    }
+
+    .header-tagline {
+      margin: 10px 0 0 0;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 13px;
+      letter-spacing: 0.04em;
+      color: #e0ba68;
+    }
+
+    .content {
+      padding: 32px 32px 28px 32px;
+    }
+
+    h2 {
+      margin: 0 0 14px 0;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 23px;
+      line-height: 1.3;
+      font-weight: normal;
+      color: #102620;
+    }
+
+    p {
+      margin: 0 0 16px 0;
+      color: #102620;
+    }
+
+    .muted {
+      color: #4b655e;
+      font-size: 14px;
+    }
+
+    .list-box {
+      background-color: #ebf3ee;
+      border: 1px solid #cfe0d8;
+      border-left: 3px solid #c69a45;
+      border-radius: 8px;
+      padding: 14px 18px;
+      margin: 18px 0 22px 0;
+    }
+
+    .list-box ul {
+      margin: 0;
+      padding: 0 0 0 18px;
+      color: #102620;
+    }
+
+    .list-box li {
+      margin: 4px 0;
+      font-weight: 600;
+    }
+
+    .cta-wrap {
+      margin: 26px 0 22px 0;
+      text-align: center;
+    }
+
+    .button {
+      background-color: #12664f;
+      color: #ffffff !important;
+      display: inline-block;
+      border-radius: 10px;
+      padding: 14px 28px;
+      text-align: center;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 15px;
+    }
+
+    .button:hover {
+      background-color: #0d4f3d;
+      color: #ffffff !important;
+    }
+
+    .divider {
+      border: 0;
+      border-top: 1px solid #e2ece7;
+      margin: 24px 0 16px 0;
+    }
+
+    a {
+      color: #12664f;
+    }
+
+    .footer {
+      text-align: center;
+      font-size: 12px;
+      line-height: 1.6;
+      color: #4b655e;
+      max-width: 560px;
+      margin: 18px auto 0 auto;
+    }
+
+    .footer a {
+      color: #4b655e;
+      text-decoration: underline;
+    }
+
+    @media screen and (max-width: 600px) {
+      .gutter {
+        padding: 14px 10px;
+      }
+
+      .header {
+        padding: 22px 20px;
+      }
+
+      .content {
+        padding: 24px 20px 22px 20px;
+      }
+
+      .button {
+        display: block;
+        width: 100%;
+        box-sizing: border-box;
+      }
+    }
+  </style>
+</head>
+<body style="background-color: #f5f9f6; margin: 0; padding: 0;">
+  <div class="gutter" style="padding: 28px 16px;">
+    <div class="wrap" style="background-color: #ffffff; max-width: 560px; margin: 0 auto; border-radius: 14px; border: 1px solid #cfe0d8; overflow: hidden;">
+      <div class="header" style="background-color: #091914; border-bottom: 2px solid #c69a45; padding: 26px 32px; text-align: center;">
+        <a href="https://astrocabala.com.br" target="_blank" rel="noreferrer" style="text-decoration: none;">
+          <img
+            src="https://astrocabala.com.br/assets/img/11-ouro-noturno-com-nome.png"
+            alt="AstroCabala | O Mapa da Alma"
+            width="112"
+            style="display: block; margin: 0 auto; width: 112px; max-width: 100%; height: auto; border: 0; border-radius: 50%;"
+          />
+        </a>
+        <p class="header-tagline" style="margin: 10px 0 0 0; font-family: Georgia, 'Times New Roman', serif; font-size: 13px; letter-spacing: 0.04em; color: #e0ba68;">
+          O Mapa da Alma · Astrologia Cabalística
+        </p>
+      </div>
+      <div class="content" style="padding: 32px 32px 28px 32px;">
+{{ end }}
+
+{{ define "footer" }}
+      </div>
+    </div>
+
+    <div class="footer" style="text-align: center; font-size: 12px; line-height: 1.6; color: #4b655e; max-width: 560px; margin: 18px auto 0 auto;">
+      <p style="margin: 0 0 6px 0;">
+        <strong>AstroCabala | O Mapa da Alma</strong>
+      </p>
+      <p style="margin: 0;">
+        <a href="https://astrocabala.com.br" target="_blank" rel="noreferrer" style="color: #4b655e;">astrocabala.com.br</a>
+        &nbsp;·&nbsp;
+        <a href="https://instagram.com/astrologia.cabala" target="_blank" rel="noreferrer" style="color: #4b655e;">@astrologia.cabala</a>
+      </p>
+    </div>
+  </div>
+</body>
+</html>
+{{ end }}
