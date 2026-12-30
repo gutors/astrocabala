@@ -21,6 +21,7 @@ from portal.auth import (
     AuthConfig,
     create_auth_blueprint,
 )
+from portal.crm_sync import sync_admin_order_to_crm
 from portal.email_service import (
     EMAIL_RE,
     ORDER_STATUS_LABELS,
@@ -1739,6 +1740,25 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None, email_provider
             origem='portal',
         )
 
+    def _sync_admin_order_to_crm_if_eligible(appointment, order):
+        if g.user.get('role') != 'admin' or not order:
+            return
+        client_email = (appointment.get('client_email') or '').strip().lower()
+        if not client_email:
+            return
+        try:
+            sync_admin_order_to_crm(
+                owner_role=g.user.get('role', 'astrologer'),
+                order_id=str(order['id']),
+                order_status=order.get('status', 'pending'),
+                client_email=client_email,
+                client_name=appointment.get('name', ''),
+                service_type=order.get('service_type', 'outro'),
+                amount_cents=order.get('amount_cents', 0),
+            )
+        except Exception:
+            pass
+
     @app.post('/mapas/<int:chart_id>/contato')
     def update_client_contact(chart_id):
         try:
@@ -1809,6 +1829,7 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None, email_provider
             )
 
         _sync_admin_client_if_eligible(saved['appointment_id'], appointment)
+        _sync_admin_order_to_crm_if_eligible(appointment, order)
 
         if send_confirmation:
             client_email = (appointment.get('client_email') or '').strip().lower()
@@ -1923,6 +1944,15 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None, email_provider
             )
 
         _sync_admin_client_if_eligible(saved['appointment_id'], appointment)
+        updated_order = next(
+            (
+                item
+                for item in store.list_service_orders(saved['appointment_id'])
+                if item['id'] == order_id
+            ),
+            None,
+        )
+        _sync_admin_order_to_crm_if_eligible(appointment, updated_order)
         return redirect(
             url_for(
                 'edit',
