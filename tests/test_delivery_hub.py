@@ -742,6 +742,97 @@ class TestDeliveryHubApiS2(unittest.TestCase):
             self.assertIn('mobile-drawer-delivery-btn', html, msg=f'Botão mobile drawer ausente em {path}')
             self.assertIn('delivery-modal-backdrop', html, msg=f'Modal ausente em {path}')
 
+    def test_ac14_optional_contact_fields_on_index_and_birth_edit_drawer(self):
+        admin = self.store.get_user_by_email('admin@example.com')
+        csrf = self._login(admin['id'])
+
+        # 1) Página inicial exibe campos opcionais de e-mail e WhatsApp.
+        home_resp = self.client.get('/')
+        self.assertEqual(home_resp.status_code, 200)
+        home_html = home_resp.get_data(as_text=True)
+        self.assertIn('name="client_email"', home_html)
+        self.assertIn('name="client_whatsapp"', home_html)
+        self.assertIn('id="bed-client-email"', home_html)
+        self.assertIn('id="bed-client-whatsapp"', home_html)
+
+        # 2) Criar atendimento COM e-mail e WhatsApp persiste em appointments.data.
+        calc_with = self.client.post(
+            '/calcular',
+            data={
+                'csrf': csrf,
+                'name': 'Ana Paula',
+                'gender': 'female',
+                'birth_date': '1991-05-14',
+                'birth_time': '08:40',
+                'time_certainty': 'exact',
+                'manual': 'yes',
+                'manual_confirmed': 'yes',
+                'manual_name': 'São Paulo',
+                'manual_region': 'SP',
+                'manual_country': 'BR',
+                'manual_latitude': '-23.5505',
+                'manual_longitude': '-46.6333',
+                'manual_timezone': 'America/Sao_Paulo',
+                'client_email': 'Ana.Paula@Example.com',
+                'client_whatsapp': '(11) 99999-1234',
+            },
+        )
+        self.assertEqual(calc_with.status_code, 302)
+        chart_id = int(calc_with.headers['Location'].rstrip('/').rsplit('/', 1)[-1])
+        saved = self.store.get_chart(chart_id)
+        appt = self.store.get_appointment(saved['appointment_id'])
+        self.assertEqual(appt['client_email'], 'ana.paula@example.com')
+        self.assertEqual(appt['client_whatsapp'], '(11) 99999-1234')
+
+        # 3) GET /api/mapas/<chart_id>/dados retorna os contatos no drawer.
+        dados_resp = self.client.get(f'/api/mapas/{chart_id}/dados')
+        self.assertEqual(dados_resp.status_code, 200)
+        dados = dados_resp.get_json()
+        self.assertEqual(dados['client_email'], 'ana.paula@example.com')
+        self.assertEqual(dados['client_whatsapp'], '(11) 99999-1234')
+
+        # 4) Editar dados via drawer atualiza e-mail e WhatsApp.
+        edit_resp = self.client.post(
+            f'/mapas/{chart_id}/editar-dados',
+            data={
+                'csrf': csrf,
+                'name': 'Ana Paula',
+                'gender': 'female',
+                'birth_date': '1991-05-14',
+                'birth_time': '08:40',
+                'time_certainty': 'exact',
+                'keep_existing_location': 'yes',
+                'client_email': 'novo@example.com',
+                'client_whatsapp': '(21) 98888-0000',
+            },
+        )
+        self.assertEqual(edit_resp.status_code, 302)
+        updated_appt = self.store.get_appointment(saved['appointment_id'])
+        self.assertEqual(updated_appt['client_email'], 'novo@example.com')
+        self.assertEqual(updated_appt['client_whatsapp'], '(21) 98888-0000')
+
+        # 5) Criar atendimento SEM e-mail nem WhatsApp continua funcionando (opcional).
+        calc_without = self.client.post(
+            '/calcular',
+            data={
+                'csrf': csrf,
+                'name': 'Carlos Eduardo',
+                'gender': 'male',
+                'birth_date': '1991-05-14',
+                'birth_time': '08:40',
+                'time_certainty': 'exact',
+                'manual': 'yes',
+                'manual_confirmed': 'yes',
+                'manual_name': 'São Paulo',
+                'manual_region': 'SP',
+                'manual_country': 'BR',
+                'manual_latitude': '-23.5505',
+                'manual_longitude': '-46.6333',
+                'manual_timezone': 'America/Sao_Paulo',
+            },
+        )
+        self.assertEqual(calc_without.status_code, 302)
+
 
 if __name__ == '__main__':
     unittest.main()

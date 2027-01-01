@@ -549,6 +549,8 @@ def _build_birth_edit_payload(chart_id, appointment, chart):
         'chart_id': chart_id,
         'name': appointment.get('name', ''),
         'gender': appointment.get('gender', 'female'),
+        'client_email': appointment.get('client_email', ''),
+        'client_whatsapp': appointment.get('client_whatsapp', ''),
         'birth_label': appointment.get('birth_label', ''),
         'location_label': location_label,
         'time_certainty': time_certainty,
@@ -1677,6 +1679,8 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None, email_provider
                 'birth_label': birth_label,
                 'location_label': ', '.join(filter(None, (location['name'], location['region'], location['country']))),
                 'question': request.form.get('question', ''),
+                'client_email': (request.form.get('client_email') or '').strip().lower(),
+                'client_whatsapp': (request.form.get('client_whatsapp') or '').strip(),
             }
             appointment_id = store.create_appointment(appointment, owner_user_id=g.user['id'])
             chart_id = store.save_chart(appointment_id, chart)
@@ -2246,6 +2250,14 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None, email_provider
             updated_appointment = dict(old_appointment)
             updated_appointment['name'] = name
             updated_appointment['gender'] = gender
+            if 'client_email' in request.form:
+                updated_appointment['client_email'] = (
+                    request.form.get('client_email') or ''
+                ).strip().lower()
+            if 'client_whatsapp' in request.form:
+                updated_appointment['client_whatsapp'] = (
+                    request.form.get('client_whatsapp') or ''
+                ).strip()
             updated_appointment['birth_label'] = birth_label
             updated_appointment['location_label'] = ', '.join(
                 filter(None, (location.get('name'), location.get('region'), location.get('country')))

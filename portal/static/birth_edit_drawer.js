@@ -14,6 +14,8 @@
 
   var returnToInput = document.getElementById('bed-return-to');
   var nameInput = document.getElementById('bed-name');
+  var clientEmailInput = document.getElementById('bed-client-email');
+  var clientWhatsappInput = document.getElementById('bed-client-whatsapp');
   var genderFemale = document.getElementById('bed-gender-female');
   var genderMale = document.getElementById('bed-gender-male');
   var certaintyInput = document.getElementById('bed-time-certainty');
@@ -307,6 +309,12 @@
 
     subtitleEl.textContent = [data.name, data.birth_label].filter(Boolean).join(' · ');
     nameInput.value = data.name || '';
+    if (clientEmailInput) {
+      clientEmailInput.value = data.client_email || '';
+    }
+    if (clientWhatsappInput) {
+      clientWhatsappInput.value = data.client_whatsapp || '';
+    }
     if (data.gender === 'male') {
       genderMale.checked = true;
     } else {
