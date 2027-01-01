@@ -207,6 +207,14 @@ class Storage:
                 db.execute(
                     "UPDATE users SET white_label_enabled = 1 WHERE role = 'admin'"
                 )
+            delivery_columns = {
+                row[1]
+                for row in db.execute("PRAGMA table_info(email_deliveries)").fetchall()
+            }
+            if 'channel' not in delivery_columns:
+                db.execute(
+                    "ALTER TABLE email_deliveries ADD COLUMN channel TEXT NOT NULL DEFAULT 'email'"
+                )
 
     @contextmanager
     def _connect(self):
@@ -1489,6 +1497,7 @@ class Storage:
             'status': row[8],
             'error_message': row[9],
             'created_at': row[10],
+            'channel': row[11] if len(row) > 11 and row[11] else 'email',
         }
 
     def record_email_delivery(
@@ -1503,6 +1512,7 @@ class Storage:
         status='sent',
         provider_message_id='',
         error_message='',
+        channel='email',
     ):
         now = datetime.now(timezone.utc).isoformat()
         with self._connect() as db:
@@ -1510,9 +1520,9 @@ class Storage:
                 """INSERT INTO email_deliveries(
                        appointment_id, owner_user_id, recipient_email, template_key,
                        subject, provider, provider_message_id, status, error_message,
-                       created_at
+                       created_at, channel
                    )
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
                     appointment_id,
                     owner_user_id,
@@ -1524,12 +1534,13 @@ class Storage:
                     (status or 'sent').strip()[:40],
                     (error_message or '').strip()[:500],
                     now,
+                    (channel or 'email').strip().lower()[:20],
                 ),
             ).lastrowid
             row = db.execute(
                 """SELECT id, appointment_id, owner_user_id, recipient_email, template_key,
                           subject, provider, provider_message_id, status, error_message,
-                          created_at
+                          created_at, channel
                    FROM email_deliveries WHERE id = ?""",
                 (delivery_id,),
             ).fetchone()
@@ -1540,7 +1551,7 @@ class Storage:
             rows = db.execute(
                 """SELECT id, appointment_id, owner_user_id, recipient_email, template_key,
                           subject, provider, provider_message_id, status, error_message,
-                          created_at
+                          created_at, channel
                    FROM email_deliveries
                    WHERE appointment_id = ?
                    ORDER BY id DESC

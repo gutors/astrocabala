@@ -1,44 +1,51 @@
 """Testes da Central de Entrega do Cliente (S1–S3)."""
 
+from datetime import datetime
 import os
 from pathlib import Path
 import tempfile
 import unittest
 
 from portal.app import create_app
-from portal.auth import AuthConfig
+from portal.service import calculate_exact
+from portal.auth import AuthConfig, SESSION_USER_KEY
 from portal.delivery_hub import (
     build_hub_public_items,
+    build_whatsapp_message,
+    build_whatsapp_url,
     extract_first_name,
     is_share_allowed_by_hub,
+    normalize_whatsapp_digits,
+    validate_delivery_request,
 )
+from portal.email_service import EmailSendResult
 from portal.storage import Storage
 
 
+_REAL_CHART_CACHE = None
+
+
 def _sample_chart(*, uncertainty=False):
-    chart = {
-        'utc': '1991-05-14T11:40:00+00:00',
-        'birth': {
-            'local': '1991-05-14T08:40:00',
-            'location': {
-                'name': 'São Paulo',
-                'region': 'SP',
-                'country': 'BR',
-                'latitude': -23.5505,
-                'longitude': -46.6333,
-                'timezone': 'America/Sao_Paulo',
-            },
-        },
-        'points': {
-            'sun': {'longitude': 53.2, 'sign': 'Taurus', 'degree': 23.2, 'house': 11},
-            'moon': {'longitude': 72.1, 'sign': 'Gemini', 'degree': 12.1, 'house': 12},
-            'ascendant': {'longitude': 95.0, 'sign': 'Cancer', 'degree': 5.0, 'house': 1},
-            'midheaven': {'longitude': 5.0, 'sign': 'Aries', 'degree': 5.0, 'house': 10},
-        },
-        'aspects': [],
-        'houses': [95.0 + i * 30.0 for i in range(12)],
-        'house_ranges': [],
-    }
+    global _REAL_CHART_CACHE
+    if _REAL_CHART_CACHE is None:
+        ephe_path = Path(__file__).resolve().parent.parent / 'data' / 'ephe'
+        location = {
+            'name': 'São Paulo',
+            'region': 'SP',
+            'country': 'BR',
+            'latitude': -23.5505,
+            'longitude': -46.6333,
+            'timezone': 'America/Sao_Paulo',
+            'source': 'manual',
+            'source_version': '1',
+        }
+        _REAL_CHART_CACHE = calculate_exact(
+            datetime(1991, 5, 14, 8, 40),
+            location,
+            ephe_path,
+        )
+    import copy
+    chart = copy.deepcopy(_REAL_CHART_CACHE)
     if uncertainty:
         chart['uncertainty'] = 'unknown'
     return chart
@@ -97,9 +104,11 @@ class TestDeliveryHubPublicS1(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.data_dir = Path(self.tmp.name)
-        self.ephe_path = Path(__file__).resolve().parent.parent / 'data' / 'ephe'
-        if self.ephe_path.exists():
-            os.symlink(self.ephe_path, self.data_dir / 'ephe')
+        repo_data = Path(__file__).resolve().parent.parent / 'data'
+        for name in ('ephe', 'maps', 'catalog.sqlite'):
+            src = repo_data / name
+            if src.exists():
+                os.symlink(src, self.data_dir / name)
         self.auth_config = AuthConfig(
             admin_emails=('admin@example.com',),
             google_client_id='test-google-client-id',
@@ -352,6 +361,386 @@ class TestDeliveryHubPublicS1(unittest.TestCase):
         page_resp = self.client.get(f"/cliente/entrega/{hub_initial['token']}")
         self.assertEqual(page_resp.status_code, 200)
         self.assertIn('Versão 2', page_resp.get_data(as_text=True))
+
+
+class _FakeEmailProvider:
+    name = 'listmonk'
+    is_configured = True
+
+    def __init__(self, *, should_fail=False):
+        self.should_fail = should_fail
+        self.sent = []
+        self.synced = []
+
+    def send_transactional(self, **kwargs):
+        self.sent.append(kwargs)
+        if self.should_fail:
+            return EmailSendResult(
+                ok=False,
+                provider=self.name,
+                error='Listmonk HTTP 500: erro simulado',
+            )
+        return EmailSendResult(ok=True, provider=self.name, message_id='msg-hub-1')
+
+    def sync_admin_client(self, **kwargs):
+        self.synced.append(kwargs)
+        return EmailSendResult(ok=True, provider=self.name, message_id='sub-1')
+
+
+class TestDeliveryHubApiS2(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.data_dir = Path(self.tmp.name)
+        repo_data = Path(__file__).resolve().parent.parent / 'data'
+        for name in ('ephe', 'maps', 'catalog.sqlite'):
+            src = repo_data / name
+            if src.exists():
+                os.symlink(src, self.data_dir / name)
+        self.auth_config = AuthConfig(
+            admin_emails=('admin@example.com',),
+            google_client_id='test-google-client-id',
+            google_client_secret='test-google-secret',
+        )
+        self.email_provider = _FakeEmailProvider()
+        self.app = create_app(
+            data_dir=self.data_dir,
+            auth_config=self.auth_config,
+            email_provider=self.email_provider,
+        )
+        self.client = self.app.test_client()
+        self.store = Storage(self.data_dir / 'atendimentos.sqlite')
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _login(self, user_id, csrf='test-csrf-token'):
+        with self.client.session_transaction() as sess:
+            sess[SESSION_USER_KEY] = user_id
+            sess['csrf'] = csrf
+        return csrf
+
+    def _seed_chart(self, *, owner_id, uncertainty=False, with_exports=True):
+        appt_id = self.store.create_appointment(
+            {
+                'name': 'Maria Clara Silva',
+                'birth_date': '1991-05-14',
+                'birth_time': '08:40',
+                'birth_label': '14/05/1991 · 08:40 · São Paulo, SP',
+                'location_label': 'São Paulo, SP',
+                'city': 'São Paulo, SP',
+                'gender': 'female',
+                'question': 'Qual meu próximo ciclo?',
+            },
+            owner_user_id=owner_id,
+        )
+        chart_id = self.store.save_chart(appt_id, _sample_chart(uncertainty=uncertainty))
+        if with_exports:
+            rev_id, _ = self.store.save_revision(chart_id, {'comments': []}, 0)
+            self.store.save_export(rev_id, '1', b'%PDF-1.4 natal-ready')
+            astro_draft_id = self.store.save_astrocartography_draft(
+                chart_id,
+                {'method': 'in_mundo', 'region': 'south_america', 'cities': []},
+            )
+            self.store.upsert_astrocartography_share(chart_id, astro_draft_id)
+            self.store.save_astrocartography_export(
+                astro_draft_id,
+                '2',
+                b'%PDF-1.4 astro-ready',
+            )
+            transit_draft_id = self.store.save_transit_draft(
+                chart_id,
+                {'general_message': '', 'pinned_ids': []},
+            )
+            self.store.upsert_transit_share(chart_id, transit_draft_id)
+        return appt_id, chart_id
+
+    def test_ac9_whatsapp_normalization_and_url_builder(self):
+        self.assertEqual(normalize_whatsapp_digits('(11) 98765-4321'), '5511987654321')
+        self.assertEqual(normalize_whatsapp_digits('+55 11 98765-4321'), '5511987654321')
+        self.assertEqual(normalize_whatsapp_digits('+1 415 555 0199'), '14155550199')
+        with self.assertRaises(ValueError):
+            normalize_whatsapp_digits('abc')
+        with self.assertRaises(ValueError):
+            normalize_whatsapp_digits('119876')
+
+        msg = build_whatsapp_message(
+            client_name='Maria Clara',
+            hub_url='https://app.example.com/cliente/entrega/tok',
+            brand_name='Céu de Ana',
+            astrologer_name='Ana Estrela',
+            items=['PDF · Mapa Natal Cabalístico'],
+            personal_note='Boa leitura!',
+        )
+        self.assertIn('Olá, Maria!', msg)
+        self.assertIn('Céu de Ana', msg)
+        self.assertNotIn('AstroCabala', msg)
+        url = build_whatsapp_url('5511987654321', msg)
+        self.assertTrue(url.startswith('https://wa.me/5511987654321?text='))
+
+    def test_ac7_ac13_send_email_whatsapp_and_partial_failure(self):
+        partner_id = self.store.create_user(
+            'parceira@estrelas.com',
+            'Ana Estrela',
+            'astrologer',
+            white_label_enabled=True,
+        )
+        self.store.upsert_user_branding(
+            partner_id,
+            {
+                'brand_name': 'Céu de Ana',
+                'astrologer_name': 'Ana Estrela',
+                'astrologer_role': 'Astróloga',
+                'contact_email': 'contato@ceudeana.com.br',
+                'whatsapp': '',
+                'instagram': '',
+                'website': '',
+                'theme_id': 'noite',
+                'logo_token': '',
+                'logo_filename': '',
+            },
+        )
+        appt_id, chart_id = self._seed_chart(owner_id=partner_id)
+        csrf = self._login(partner_id)
+
+        # 1) Canal email: sucesso (200), white-label, sem sync_admin_client.
+        resp = self.client.post(
+            f'/api/mapas/{chart_id}/entrega/enviar',
+            data={
+                'csrf': csrf,
+                'channel': 'email',
+                'client_email': 'maria@example.com',
+                'client_whatsapp': '(11) 98765-4321',
+                'include_natal_pdf': '1',
+                'include_astro_map': '1',
+                'include_astro_pdf': '0',
+                'include_transits': '1',
+                'personal_note': 'Nota especial',
+            },
+        )
+        self.assertEqual(resp.status_code, 200)
+        payload = resp.get_json()
+        self.assertTrue(payload['ok'])
+        self.assertTrue(payload['email_sent'])
+        self.assertEqual(payload['whatsapp_url'], '')
+        self.assertIn('/cliente/entrega/', payload['hub_url'])
+        self.assertEqual(len(self.email_provider.sent), 1)
+        self.assertEqual(len(self.email_provider.synced), 0)
+        sent_mail = self.email_provider.sent[0]
+        self.assertEqual(sent_mail['sender_name'], 'Céu de Ana')
+        self.assertEqual(sent_mail['reply_to'], 'contato@ceudeana.com.br')
+        self.assertNotIn('AstroCabala', sent_mail['html_body'])
+        self.assertIn(payload['hub_url'], sent_mail['html_body'])
+
+        # Contato persistido no atendimento (AC 13).
+        saved_appt = self.store.get_appointment(appt_id)
+        self.assertEqual(saved_appt['client_email'], 'maria@example.com')
+        self.assertEqual(saved_appt['client_whatsapp'], '(11) 98765-4321')
+
+        # 2) Canal whatsapp: gera wa.me sem chamar e-mail.
+        wa_resp = self.client.post(
+            f'/api/mapas/{chart_id}/entrega/enviar',
+            data={
+                'csrf': csrf,
+                'channel': 'whatsapp',
+                'client_email': 'maria@example.com',
+                'client_whatsapp': '(11) 98765-4321',
+                'include_natal_pdf': '1',
+                'include_transits': '1',
+            },
+        )
+        self.assertEqual(wa_resp.status_code, 200)
+        wa_payload = wa_resp.get_json()
+        self.assertTrue(wa_payload['whatsapp_url'].startswith('https://wa.me/5511987654321?text='))
+        self.assertEqual(len(self.email_provider.sent), 1)
+
+        # 3) Falha do provedor em channel='email' -> 502 + status='failed'.
+        self.email_provider.should_fail = True
+        fail_email = self.client.post(
+            f'/api/mapas/{chart_id}/entrega/enviar',
+            data={
+                'csrf': csrf,
+                'channel': 'email',
+                'client_email': 'maria@example.com',
+                'include_natal_pdf': '1',
+            },
+        )
+        self.assertEqual(fail_email.status_code, 502)
+        self.assertEqual(fail_email.get_json()['delivery']['status'], 'failed')
+
+        # 4) Falha do provedor em channel='both' -> 200 + email_sent=False + whatsapp_url + status='partial'.
+        partial = self.client.post(
+            f'/api/mapas/{chart_id}/entrega/enviar',
+            data={
+                'csrf': csrf,
+                'channel': 'both',
+                'client_email': 'maria@example.com',
+                'client_whatsapp': '+1 415 555 0199',
+                'include_natal_pdf': '1',
+            },
+        )
+        self.assertEqual(partial.status_code, 200)
+        partial_data = partial.get_json()
+        self.assertFalse(partial_data['email_sent'])
+        self.assertTrue(bool(partial_data['email_error']))
+        self.assertTrue(partial_data['whatsapp_url'].startswith('https://wa.me/14155550199?text='))
+        self.assertEqual(partial_data['delivery']['status'], 'partial')
+        self.assertEqual(partial_data['delivery']['channel'], 'both')
+
+        # GET /api/mapas/<chart_id>/entrega retorna histórico com labels.
+        state_resp = self.client.get(f'/api/mapas/{chart_id}/entrega')
+        self.assertEqual(state_resp.status_code, 200)
+        state = state_resp.get_json()
+        self.assertEqual(len(state['deliveries']), 4)
+        self.assertEqual(state['deliveries'][0]['channel_label'], 'E-mail + WhatsApp')
+        self.assertEqual(state['deliveries'][0]['status_label'], 'Parcial')
+
+    def test_ac8_ownership_and_csrf_protection(self):
+        owner_id = self.store.create_user('dono@example.com', 'Dono', 'astrologer')
+        intruder_id = self.store.create_user('intruso@example.com', 'Intruso', 'astrologer')
+        _, chart_id = self._seed_chart(owner_id=owner_id)
+
+        # Outro astrólogo não acessa GET nem POST (404).
+        csrf_intruder = self._login(intruder_id)
+        self.assertEqual(
+            self.client.get(f'/api/mapas/{chart_id}/entrega').status_code,
+            404,
+        )
+        self.assertEqual(
+            self.client.post(
+                f'/api/mapas/{chart_id}/entrega/enviar',
+                data={
+                    'csrf': csrf_intruder,
+                    'channel': 'whatsapp',
+                    'client_whatsapp': '(11) 98765-4321',
+                    'include_natal_pdf': '1',
+                },
+            ).status_code,
+            404,
+        )
+
+        # Dono sem CSRF válido recebe 403.
+        self._login(owner_id, csrf='valid-csrf')
+        no_csrf = self.client.post(
+            f'/api/mapas/{chart_id}/entrega/enviar',
+            data={
+                'csrf': 'wrong-csrf',
+                'channel': 'whatsapp',
+                'client_whatsapp': '(11) 98765-4321',
+                'include_natal_pdf': '1',
+            },
+        )
+        self.assertEqual(no_csrf.status_code, 403)
+
+    def test_ac10_validation_errors_and_uncertainty_block(self):
+        admin = self.store.get_user_by_email('admin@example.com')
+        _, uncertain_chart_id = self._seed_chart(
+            owner_id=admin['id'],
+            uncertainty=True,
+            with_exports=True,
+        )
+        csrf = self._login(admin['id'])
+
+        # Nenhum item selecionado -> 400.
+        r1 = self.client.post(
+            f'/api/mapas/{uncertain_chart_id}/entrega/enviar',
+            data={
+                'csrf': csrf,
+                'channel': 'email',
+                'client_email': 'maria@example.com',
+            },
+        )
+        self.assertEqual(r1.status_code, 400)
+
+        # E-mail inválido em channel='email' -> 400.
+        r2 = self.client.post(
+            f'/api/mapas/{uncertain_chart_id}/entrega/enviar',
+            data={
+                'csrf': csrf,
+                'channel': 'email',
+                'client_email': 'invalido',
+                'include_natal_pdf': '1',
+            },
+        )
+        self.assertEqual(r2.status_code, 400)
+
+        # WhatsApp inválido ('abc') em channel='whatsapp' -> 400.
+        r3 = self.client.post(
+            f'/api/mapas/{uncertain_chart_id}/entrega/enviar',
+            data={
+                'csrf': csrf,
+                'channel': 'whatsapp',
+                'client_whatsapp': 'abc',
+                'include_natal_pdf': '1',
+            },
+        )
+        self.assertEqual(r3.status_code, 400)
+
+        # Astrocartografia em mapa com horário incerto -> 400.
+        r4 = self.client.post(
+            f'/api/mapas/{uncertain_chart_id}/entrega/enviar',
+            data={
+                'csrf': csrf,
+                'channel': 'whatsapp',
+                'client_whatsapp': '(11) 98765-4321',
+                'include_astro_map': '1',
+            },
+        )
+        self.assertEqual(r4.status_code, 400)
+        self.assertEqual(len(self.email_provider.sent), 0)
+
+    def test_ac12_auto_generates_missing_natal_pdf_and_shares_on_demand(self):
+        admin = self.store.get_user_by_email('admin@example.com')
+        appt_id, chart_id = self._seed_chart(owner_id=admin['id'], with_exports=False)
+        csrf = self._login(admin['id'])
+
+        # Confirma que ainda não existe revisão, PDF ou share.
+        self.assertIsNone(self.store.latest_revision(chart_id))
+        self.assertEqual(self.store.list_exports(appt_id), [])
+        self.assertIsNone(self.store.get_latest_astrocartography_share_for_appointment(appt_id))
+        self.assertIsNone(self.store.get_latest_transit_share_for_appointment(appt_id))
+
+        resp = self.client.post(
+            f'/api/mapas/{chart_id}/entrega/enviar',
+            data={
+                'csrf': csrf,
+                'channel': 'whatsapp',
+                'client_whatsapp': '(11) 98765-4321',
+                'include_natal_pdf': '1',
+                'include_astro_map': '1',
+                'include_transits': '1',
+            },
+        )
+        self.assertEqual(resp.status_code, 200)
+        hub_url = resp.get_json()['hub_url']
+        token = hub_url.rsplit('/', 1)[-1]
+
+        # Recursos foram gerados automaticamente e funcionam sem login!
+        self.assertIsNotNone(self.store.latest_revision(chart_id))
+        self.assertTrue(len(self.store.list_exports(appt_id)) >= 1)
+        self.assertIsNotNone(self.store.get_latest_astrocartography_share_for_appointment(appt_id))
+        self.assertIsNotNone(self.store.get_latest_transit_share_for_appointment(appt_id))
+
+        pdf_resp = self.client.get(f'/cliente/entrega/{token}/pdf/natal')
+        self.assertEqual(pdf_resp.status_code, 200)
+        self.assertEqual(pdf_resp.mimetype, 'application/pdf')
+        self.assertTrue(pdf_resp.data.startswith(b'%PDF-'))
+
+    def test_ac11_option1_triggers_and_modal_render_on_natal_astro_and_transits(self):
+        admin = self.store.get_user_by_email('admin@example.com')
+        _, chart_id = self._seed_chart(owner_id=admin['id'], with_exports=True)
+        self._login(admin['id'])
+
+        for path in (
+            f'/mapas/{chart_id}',
+            f'/mapas/{chart_id}/astrocartografia',
+            f'/mapas/{chart_id}/transitos',
+        ):
+            resp = self.client.get(path)
+            self.assertEqual(resp.status_code, 200, msg=f'Falhou em {path}')
+            html = resp.get_data(as_text=True)
+            self.assertIn('header-delivery-btn', html, msg=f'Botão desktop ausente em {path}')
+            self.assertIn('mobile-drawer-delivery-btn', html, msg=f'Botão mobile drawer ausente em {path}')
+            self.assertIn('delivery-modal-backdrop', html, msg=f'Modal ausente em {path}')
 
 
 if __name__ == '__main__':

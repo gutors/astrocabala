@@ -12,6 +12,9 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='pwa_install.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='chart_switcher.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='birth_edit_drawer.css') }}">
+{% if chart_id is defined and appointment is defined %}
+<link rel="stylesheet" href="{{ url_for('static', filename='delivery_modal.css') }}">
+{% endif %}
 <title>{{ brand.brand_name }}</title><style>
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}header.site {
   background: var(--deep);
@@ -490,6 +493,19 @@ table.data th {
     <span>{{ brand.brand_name }}</span>
   </a>
   {% block header_actions %}{% endblock %}
+  {% if current_user and chart_id is defined and appointment is defined %}
+  <button
+    type="button"
+    class="header-delivery-btn"
+    data-open-delivery-modal
+  >
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <line x1="22" y1="2" x2="11" y2="13"></line>
+      <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+    </svg>
+    <span>Enviar ao cliente</span>
+  </button>
+  {% endif %}
   {% if current_user %}
   <nav class="user-menu" aria-label="Conta">
     <span class="user-menu-divider" aria-hidden="true"></span>
@@ -536,6 +552,9 @@ table.data th {
     aria-expanded="false"
     aria-controls="mobile-drawer"
   >
+    {% if chart_id is defined and appointment is defined %}
+    <span class="mobile-menu-delivery-dot" aria-hidden="true"></span>
+    {% endif %}
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <line x1="3" y1="6" x2="21" y2="6"></line>
       <line x1="3" y1="12" x2="21" y2="12"></line>
@@ -575,6 +594,18 @@ table.data th {
     </button>
   </div>
   <nav class="mobile-drawer-nav" aria-label="Navegação">
+    {% if chart_id is defined and appointment is defined %}
+    <span class="mobile-drawer-section-label">Atendimento atual · {{ appointment.name }}</span>
+    <button
+      type="button"
+      class="mobile-drawer-delivery-btn"
+      data-open-delivery-modal
+    >
+      <span>Enviar ao cliente (E-mail / WhatsApp)</span>
+      <span aria-hidden="true">↗</span>
+    </button>
+    <span class="mobile-drawer-section-label">Navegação</span>
+    {% endif %}
     <a href="/">Atendimentos</a>
     {% if current_user.white_label_enabled %}
     <a href="/configuracoes/marca">Minha marca</a>
@@ -659,8 +690,14 @@ table.data th {
 })();
 </script>
 {% include '_birth_edit_drawer.html' %}
+{% if chart_id is defined and appointment is defined %}
+{% include '_delivery_modal.html' %}
+{% endif %}
 {% endif %}
 <script src="{{ url_for('static', filename='chart_switcher.js') }}" defer></script>
 <script src="{{ url_for('static', filename='birth_edit_drawer.js') }}" defer></script>
+{% if current_user and chart_id is defined and appointment is defined %}
+<script src="{{ url_for('static', filename='delivery_modal.js') }}" defer></script>
+{% endif %}
 <script src="{{ url_for('static', filename='pwa_install.js') }}" defer></script>
 </body></html>

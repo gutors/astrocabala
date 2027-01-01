@@ -1,0 +1,165 @@
+<div
+  class="delivery-modal-backdrop"
+  id="delivery-modal-backdrop"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="delivery-modal-title"
+  data-chart-id="{{ chart_id }}"
+  data-csrf="{{ csrf }}"
+  hidden
+>
+  <div class="delivery-modal-sheet">
+    <div class="delivery-modal-head">
+      <div>
+        <h2 id="delivery-modal-title">Enviar para {{ appointment.name }}</h2>
+        <p>O cliente recebe um link único da Central de Entrega (white-label, sem login)</p>
+      </div>
+      <button
+        type="button"
+        class="delivery-modal-close"
+        id="delivery-modal-close"
+        aria-label="Fechar modal de entrega"
+      >&times;</button>
+    </div>
+
+    <div class="delivery-modal-body">
+      <div class="delivery-field-grid">
+        <label class="delivery-field-label">
+          E-mail do cliente
+          <input
+            type="email"
+            id="delivery-input-email"
+            value="{{ appointment.client_email or '' }}"
+            placeholder="cliente@email.com"
+            autocomplete="email"
+          >
+        </label>
+        <label class="delivery-field-label">
+          WhatsApp (DDD + número)
+          <input
+            type="tel"
+            id="delivery-input-whatsapp"
+            value="{{ appointment.client_whatsapp or '' }}"
+            placeholder="(11) 98765-4321"
+            autocomplete="tel"
+          >
+        </label>
+      </div>
+
+      <div class="delivery-check-group">
+        <div class="delivery-check-title">O que liberar na Central de Entrega</div>
+
+        <label class="delivery-check-card" id="delivery-card-natal-pdf">
+          <span class="delivery-check-left">
+            <input type="checkbox" id="delivery-check-natal-pdf" checked>
+            <span class="delivery-check-text">
+              <strong>PDF · Mapa Natal Cabalístico</strong>
+              <span>Download direto sem login</span>
+            </span>
+          </span>
+          <span class="delivery-pill delivery-pill-auto" id="delivery-pill-natal-pdf">Gerado ao enviar</span>
+        </label>
+
+        <label class="delivery-check-card" id="delivery-card-astro-map">
+          <span class="delivery-check-left">
+            <input type="checkbox" id="delivery-check-astro-map" checked>
+            <span class="delivery-check-text">
+              <strong>Astrocartografia Interativa</strong>
+              <span id="delivery-desc-astro-map">Mapa interativo com linhas e cidades</span>
+            </span>
+          </span>
+          <span class="delivery-pill delivery-pill-auto" id="delivery-pill-astro-map">Gerado ao enviar</span>
+        </label>
+
+        <label class="delivery-check-card" id="delivery-card-astro-pdf">
+          <span class="delivery-check-left">
+            <input type="checkbox" id="delivery-check-astro-pdf" checked>
+            <span class="delivery-check-text">
+              <strong>PDF · Astrocartografia Autoral</strong>
+              <span id="delivery-desc-astro-pdf">Relatório em PDF da Astrocartografia</span>
+            </span>
+          </span>
+          <span class="delivery-pill delivery-pill-auto" id="delivery-pill-astro-pdf">Gerado ao enviar</span>
+        </label>
+
+        <label class="delivery-check-card" id="delivery-card-transits">
+          <span class="delivery-check-left">
+            <input type="checkbox" id="delivery-check-transits" checked>
+            <span class="delivery-check-text">
+              <strong>Painel de Trânsitos</strong>
+              <span>Ciclos de longo alcance interativos</span>
+            </span>
+          </span>
+          <span class="delivery-pill delivery-pill-auto" id="delivery-pill-transits">Gerado ao enviar</span>
+        </label>
+      </div>
+
+      <div class="delivery-url-box">
+        <div class="delivery-url-meta">
+          <strong>Link único da Central:</strong>
+          <code id="delivery-hub-url-text">Será gerado automaticamente no primeiro envio</code>
+        </div>
+        <div class="delivery-url-actions">
+          <button
+            type="button"
+            class="delivery-mini-btn"
+            id="delivery-copy-hub-btn"
+            hidden
+          >
+            Copiar link
+          </button>
+          <a
+            href="#"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="delivery-mini-btn"
+            id="delivery-preview-client-link"
+            hidden
+          >
+            Ver como cliente
+          </a>
+        </div>
+      </div>
+
+      <label class="delivery-field-label">
+        Mensagem pessoal (opcional)
+        <textarea
+          id="delivery-input-note"
+          placeholder="Escreva uma nota carinhosa para abrir a entrega..."
+          maxlength="1200"
+        ></textarea>
+      </label>
+
+      <div class="delivery-action-stack">
+        <button
+          type="button"
+          class="delivery-btn-both"
+          data-delivery-channel="both"
+        >
+          Enviar por E-mail + Abrir WhatsApp
+        </button>
+        <button
+          type="button"
+          class="delivery-btn-email"
+          data-delivery-channel="email"
+        >
+          Só E-mail
+        </button>
+        <button
+          type="button"
+          class="delivery-btn-whatsapp"
+          data-delivery-channel="whatsapp"
+        >
+          Só WhatsApp (1 clique)
+        </button>
+      </div>
+
+      <div class="delivery-feedback" id="delivery-feedback" role="status" hidden></div>
+
+      <section class="delivery-history" id="delivery-history-section" hidden>
+        <h3 class="delivery-history-title">Histórico recente de envios</h3>
+        <ul class="delivery-history-list" id="delivery-history-list"></ul>
+      </section>
+    </div>
+  </div>
+</div>

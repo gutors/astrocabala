@@ -1,0 +1,46 @@
+{% extends "emails/base_email.html" %}
+
+{% block email_heading %}Sua Central de Entrega está pronta{% endblock %}
+
+{% block email_body %}
+  <p style="margin-top: 0;">Olá, <strong>{{ client_name }}</strong>,</p>
+
+  <p>
+    Seu estudo preparado por <strong>{{ brand.astrologer_name }}</strong> já está disponível na sua Central de Entrega para consulta no celular ou no computador, sem precisar de login.
+  </p>
+
+  {% if personal_note %}
+  <div style="margin: 18px 0; padding: 14px 16px; background-color: {{ brand.theme.surface_wash }}; border-left: 3px solid {{ brand.theme.seal_gold }}; border-radius: 6px;">
+    <div style="font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: {{ brand.theme.deep }}; font-weight: 600; margin-bottom: 4px;">
+      Mensagem de {{ brand.astrologer_name }}
+    </div>
+    <div style="white-space: pre-line;">{{ personal_note }}</div>
+  </div>
+  {% endif %}
+
+  {% if items %}
+  <div style="margin: 18px 0; padding: 14px 16px; background-color: #f7faf8; border: 1px solid {{ brand.theme.line }}; border-radius: 8px;">
+    <div style="font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: {{ brand.theme.deep }}; font-weight: 700; margin-bottom: 8px;">
+      Materiais disponíveis
+    </div>
+    <ul style="margin: 0; padding-left: 18px; color: #172e2b;">
+      {% for item in items %}
+      <li style="margin: 4px 0;">{{ item }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+
+  <div style="margin: 22px 0;">
+    <a href="{{ hub_url }}" style="display: inline-block; background-color: {{ brand.theme.accent }}; color: #ffffff; text-decoration: none; font-weight: 600; padding: 13px 22px; border-radius: 8px;">
+      Acessar Central de Entrega
+    </a>
+    <p style="margin: 10px 0 0; font-size: 13px; color: #5c6a65; word-break: break-all;">
+      Link direto: <a href="{{ hub_url }}" style="color: {{ brand.theme.accent }};">{{ hub_url }}</a>
+    </p>
+  </div>
+
+  <p style="margin-bottom: 0; font-size: 13px; color: #5c6a65;">
+    Guarde este e-mail para consultar seus mapas e baixar seus PDFs sempre que desejar. Se tiver qualquer dúvida sobre a leitura, basta responder esta mensagem.
+  </p>
+{% endblock %}

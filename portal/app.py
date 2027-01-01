@@ -23,9 +23,15 @@ from portal.auth import (
 )
 from portal.crm_sync import sync_admin_order_to_crm
 from portal.delivery_hub import (
+    DELIVERY_CHANNEL_LABELS,
+    DELIVERY_STATUS_LABELS,
     build_hub_public_items,
+    build_whatsapp_message,
+    build_whatsapp_url,
     extract_first_name,
     is_share_allowed_by_hub,
+    selected_item_labels,
+    validate_delivery_request,
 )
 from portal.email_service import (
     EMAIL_RE,
@@ -4961,6 +4967,389 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None, email_provider
         if audio['field_key'] not in visible_keys:
             abort(404)
         return _serve_audio_row(audio)
+
+    def _serialize_delivery_row(row):
+        channel = row.get('channel') or 'email'
+        status = row.get('status') or 'sent'
+        return {
+            'id': row['id'],
+            'channel': channel,
+            'channel_label': DELIVERY_CHANNEL_LABELS.get(channel, channel),
+            'status': status,
+            'status_label': DELIVERY_STATUS_LABELS.get(status, status),
+            'recipient_email': row.get('recipient_email') or '',
+            'error_message': row.get('error_message') or '',
+            'created_at': row.get('created_at') or '',
+        }
+
+    def _build_default_natal_revision_data(chart, appointment):
+        gender = appointment.get('gender', 'female')
+        default_elements = default_elements_notes(chart['points'])
+        default_comments = {
+            key: default_point_comment(key, chart['points'][key]['sign'], gender=gender)
+            for key in ('ascendant', 'sun', 'moon')
+            if chart['points'].get(key) and chart['points'][key].get('sign')
+        }
+        question_text = appointment.get('question', '')
+        return {
+            'elements': default_elements,
+            'comments': [
+                {'title': label, 'text': default_comments.get(key, '')}
+                for key, _, label in POINT_LABELS
+                if key in ('ascendant', 'sun', 'moon') and chart['points'].get(key)
+            ],
+            'tikun': '',
+            'question': question_text,
+            'answer': '',
+            'questions': [
+                {'question': question_text, 'answer': ''},
+            ],
+        }
+
+    def _ensure_delivery_resources(
+        saved,
+        appointment,
+        *,
+        include_natal_pdf=False,
+        include_astro_map=False,
+        include_astro_pdf=False,
+        include_transits=False,
+    ):
+        chart_id = saved['id']
+        appointment_id = saved['appointment_id']
+        chart = saved['data']
+
+        if include_natal_pdf and not store.list_exports(appointment_id):
+            latest_rev = store.latest_revision(chart_id)
+            if latest_rev is None:
+                default_data = _build_default_natal_revision_data(chart, appointment)
+                rev_id, _ = store.save_revision(chart_id, default_data, 0)
+                latest_rev = store.get_revision(rev_id)
+            brand_for_pdf = _resolve_appointment_branding(
+                appointment_id,
+                include_logo_data_uri=True,
+            )
+            pdf_bytes = export_revision(
+                chart,
+                appointment,
+                latest_rev['data'],
+                brand=brand_for_pdf,
+            )
+            store.save_export(latest_rev['id'], '1', pdf_bytes)
+
+        if include_astro_map or include_astro_pdf:
+            latest_draft = store.latest_astrocartography_draft(chart_id)
+            if latest_draft is None:
+                default_astro = {
+                    'method': 'in_mundo',
+                    'region': DEFAULT_REGION,
+                    'regions': [],
+                    'bodies': list(DEFAULT_BODIES),
+                    'radius_km': DEFAULT_RADIUS_KM,
+                    'country': '',
+                    'relocated_location_ids': [],
+                    'curated_cities': [],
+                    'notes': '',
+                }
+                draft_id = store.save_astrocartography_draft(chart_id, default_astro)
+                latest_draft = store.get_astrocartography_draft(draft_id)
+            if include_astro_map and not store.get_latest_astrocartography_share_for_appointment(
+                appointment_id
+            ):
+                store.upsert_astrocartography_share(chart_id, latest_draft['id'])
+            if include_astro_pdf and not store.list_astrocartography_exports(appointment_id):
+                share = store.get_latest_astrocartography_share_for_appointment(
+                    appointment_id
+                )
+                client_share_url = (
+                    url_for('client_astrocartography', token=share['token'], _external=True)
+                    if share
+                    else None
+                )
+                brand_for_pdf = _resolve_appointment_branding(
+                    appointment_id,
+                    include_logo_data_uri=True,
+                )
+                astro_pdf = export_astrocartography_pdf(
+                    chart,
+                    appointment,
+                    latest_draft['data'],
+                    root / 'maps',
+                    root / 'catalog.sqlite',
+                    root / 'ephe',
+                    client_share_url=client_share_url,
+                    brand=brand_for_pdf,
+                )
+                store.save_astrocartography_export(latest_draft['id'], '2', astro_pdf)
+
+        if include_transits and not store.get_latest_transit_share_for_appointment(
+            appointment_id
+        ):
+            latest_transit = store.latest_transit_draft(chart_id)
+            if latest_transit is None:
+                transit_draft_id = store.save_transit_draft(
+                    chart_id,
+                    {
+                        'reference_date': datetime.now().strftime('%Y-%m-%d'),
+                        'pinned_ids': [],
+                        'pdf_ids': [],
+                        'notes': {},
+                        'general_message': '',
+                    },
+                )
+            else:
+                transit_draft_id = latest_transit['id']
+            store.upsert_transit_share(chart_id, transit_draft_id)
+
+    @app.get('/api/mapas/<int:chart_id>/entrega')
+    def api_delivery_hub_state(chart_id):
+        try:
+            saved = store.get_chart(chart_id)
+            appointment = store.get_appointment(saved['appointment_id'])
+        except KeyError:
+            abort(404)
+
+        appointment_id = saved['appointment_id']
+        chart = saved['data']
+        is_uncertain = bool(chart.get('uncertainty'))
+        hub = store.get_client_delivery_hub_for_appointment(appointment_id)
+        natal_exports = store.list_exports(appointment_id)
+        astro_exports = store.list_astrocartography_exports(appointment_id)
+        astro_share = store.get_latest_astrocartography_share_for_appointment(
+            appointment_id
+        )
+        transit_share = store.get_latest_transit_share_for_appointment(
+            appointment_id
+        )
+        deliveries = [
+            _serialize_delivery_row(row)
+            for row in store.list_email_deliveries(appointment_id, limit=10)
+        ]
+        base_url = request.url_root.rstrip('/')
+        hub_url = f"{base_url}/cliente/entrega/{hub['token']}" if hub else ''
+
+        return jsonify({
+            'ok': True,
+            'chart_id': chart_id,
+            'appointment_id': appointment_id,
+            'client_name': appointment.get('name', ''),
+            'uncertainty': is_uncertain,
+            'contact': {
+                'client_email': appointment.get('client_email', ''),
+                'client_whatsapp': appointment.get('client_whatsapp', ''),
+            },
+            'hub': {
+                'exists': hub is not None,
+                'token': hub['token'] if hub else '',
+                'hub_url': hub_url,
+                'include_natal_pdf': hub['include_natal_pdf'] if hub else True,
+                'include_astro_map': (
+                    (hub['include_astro_map'] and not is_uncertain)
+                    if hub
+                    else (not is_uncertain)
+                ),
+                'include_astro_pdf': (
+                    (hub['include_astro_pdf'] and not is_uncertain)
+                    if hub
+                    else (not is_uncertain)
+                ),
+                'include_transits': hub['include_transits'] if hub else True,
+                'personal_note': hub['personal_note'] if hub else '',
+            },
+            'items': {
+                'natal_pdf': {
+                    'ready': bool(natal_exports),
+                    'available': True,
+                },
+                'astro_map': {
+                    'ready': bool(astro_share),
+                    'available': not is_uncertain,
+                },
+                'astro_pdf': {
+                    'ready': bool(astro_exports),
+                    'available': not is_uncertain,
+                },
+                'transits': {
+                    'ready': bool(transit_share),
+                    'available': True,
+                },
+            },
+            'deliveries': deliveries,
+            'email_configured': resolved_email_provider.is_configured,
+        })
+
+    @app.post('/api/mapas/<int:chart_id>/entrega/enviar')
+    def api_delivery_hub_send(chart_id):
+        try:
+            saved = store.get_chart(chart_id)
+            appointment = store.get_appointment(saved['appointment_id'])
+        except KeyError:
+            abort(404)
+
+        appointment_id = saved['appointment_id']
+        chart = saved['data']
+        is_uncertain = bool(chart.get('uncertainty'))
+
+        def _form_bool(name):
+            raw = (request.form.get(name) or '').strip().lower()
+            return raw in ('1', 'true', 'yes', 'on')
+
+        try:
+            validated = validate_delivery_request(
+                channel=request.form.get('channel', ''),
+                client_email=request.form.get('client_email', ''),
+                client_whatsapp=request.form.get('client_whatsapp', ''),
+                include_natal_pdf=_form_bool('include_natal_pdf'),
+                include_astro_map=_form_bool('include_astro_map'),
+                include_astro_pdf=_form_bool('include_astro_pdf'),
+                include_transits=_form_bool('include_transits'),
+                chart_uncertainty=is_uncertain,
+            )
+        except ValueError as exc:
+            return jsonify({'ok': False, 'error': str(exc)}), 400
+
+        try:
+            _ensure_delivery_resources(
+                saved,
+                appointment,
+                include_natal_pdf=validated['include_natal_pdf'],
+                include_astro_map=validated['include_astro_map'],
+                include_astro_pdf=validated['include_astro_pdf'],
+                include_transits=validated['include_transits'],
+            )
+        except (ValueError, PageLimitError, EphemerisError, FileNotFoundError) as exc:
+            return (
+                jsonify({
+                    'ok': False,
+                    'error': f'Não foi possível gerar o material automaticamente: {exc}',
+                }),
+                400,
+            )
+
+        updated_appointment = store.update_appointment_contact(
+            appointment_id,
+            client_email=validated['client_email'],
+            client_whatsapp=validated['client_whatsapp'],
+        )
+        personal_note = (request.form.get('personal_note') or '').strip()[:1200]
+        hub = store.upsert_client_delivery_hub(
+            appointment_id,
+            include_natal_pdf=validated['include_natal_pdf'],
+            include_astro_map=validated['include_astro_map'],
+            include_astro_pdf=validated['include_astro_pdf'],
+            include_transits=validated['include_transits'],
+            personal_note=personal_note,
+        )
+
+        base_url = request.url_root.rstrip('/')
+        hub_url = f"{base_url}/cliente/entrega/{hub['token']}"
+        brand = _resolve_appointment_branding(appointment_id)
+        items = selected_item_labels(
+            include_natal_pdf=validated['include_natal_pdf'],
+            include_astro_map=validated['include_astro_map'],
+            include_astro_pdf=validated['include_astro_pdf'],
+            include_transits=validated['include_transits'],
+        )
+        channel = validated['channel']
+
+        whatsapp_url = ''
+        if channel in ('whatsapp', 'both'):
+            wa_message = build_whatsapp_message(
+                client_name=updated_appointment.get('name', ''),
+                hub_url=hub_url,
+                brand_name=brand.brand_name,
+                astrologer_name=brand.astrologer_name,
+                items=items,
+                personal_note=hub['personal_note'],
+            )
+            whatsapp_url = build_whatsapp_url(
+                validated['whatsapp_digits'],
+                wa_message,
+            )
+
+        email_sent = False
+        email_error = ''
+        provider_name = 'whatsapp'
+        provider_message_id = ''
+        subject = f'Sua Central de Entrega está pronta · {brand.brand_name}'
+        delivery_status = 'sent'
+        http_status = 200
+
+        if channel in ('email', 'both'):
+            html_body = render_template(
+                'emails/delivery_hub.html',
+                brand=brand,
+                subject=subject,
+                client_name=updated_appointment.get('name', ''),
+                hub_url=hub_url,
+                items=items,
+                personal_note=hub['personal_note'],
+            )
+            alt_lines = [
+                f"Olá, {updated_appointment.get('name', '')},",
+                '',
+                f'Seu estudo preparado por {brand.astrologer_name} está disponível na sua Central de Entrega:',
+                hub_url,
+            ]
+            if items:
+                alt_lines.append('')
+                alt_lines.append('Materiais disponíveis:')
+                for item in items:
+                    alt_lines.append(f'- {item}')
+            if hub['personal_note']:
+                alt_lines.extend(['', f'Mensagem de {brand.astrologer_name}:', hub['personal_note']])
+            alt_lines.extend(['', f'{brand.astrologer_name} · {brand.brand_name}'])
+            alt_body = '\n'.join(alt_lines)
+
+            result = resolved_email_provider.send_transactional(
+                to_email=validated['client_email'],
+                to_name=updated_appointment.get('name', ''),
+                subject=subject,
+                html_body=html_body,
+                alt_body=alt_body,
+                sender_name=brand.brand_name,
+                reply_to=brand.contact_email,
+            )
+            provider_name = result.provider
+            provider_message_id = result.message_id
+            if result.ok:
+                email_sent = True
+                delivery_status = 'sent'
+                http_status = 200
+            else:
+                email_sent = False
+                email_error = result.error
+                if channel == 'both':
+                    delivery_status = 'partial'
+                    http_status = 200
+                else:
+                    delivery_status = 'failed'
+                    http_status = 502
+
+        delivery_row = store.record_email_delivery(
+            appointment_id=appointment_id,
+            owner_user_id=g.user['id'],
+            recipient_email=validated['client_email'] or validated['whatsapp_digits'],
+            template_key='delivery_hub',
+            subject=subject,
+            provider=provider_name,
+            status=delivery_status,
+            provider_message_id=provider_message_id,
+            error_message=email_error,
+            channel=channel,
+        )
+
+        return (
+            jsonify({
+                'ok': http_status == 200,
+                'hub_url': hub_url,
+                'email_sent': email_sent,
+                'email_error': email_error,
+                'whatsapp_url': whatsapp_url,
+                'delivery': _serialize_delivery_row(delivery_row),
+            }),
+            http_status,
+        )
 
     def _load_delivery_hub(token):
         try:
