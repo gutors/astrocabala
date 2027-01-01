@@ -833,6 +833,29 @@ class TestDeliveryHubApiS2(unittest.TestCase):
         )
         self.assertEqual(calc_without.status_code, 302)
 
+    def test_review_fix_pass_whatsapp_popup_and_option1_parity(self):
+        # 1) delivery_modal.js não passa 'noopener' no window.open síncrono (evita retorno null)
+        #    e zera waWindow.opener = null antes do redirecionamento.
+        js_path = Path(__file__).resolve().parent.parent / 'portal' / 'static' / 'delivery_modal.js'
+        js_text = js_path.read_text(encoding='utf-8')
+        self.assertNotIn("window.open('', '_blank', 'noopener')", js_text)
+        self.assertIn("waWindow = window.open('', '_blank')", js_text)
+        self.assertIn('waWindow.opener = null', js_text)
+
+        # 2) Mobile drawer exibe o item "Ver Central de Entrega" (paridade Opção 1).
+        user_id = self.store.create_user('fixpass@example.com', 'Fix Pass', 'astrologer')
+        _, chart_id = self._seed_chart(owner_id=user_id)
+        self._login(user_id)
+        page_html = self.client.get(f'/mapas/{chart_id}').get_data(as_text=True)
+        self.assertIn('data-open-delivery-hub-preview', page_html)
+        self.assertIn('Ver Central de Entrega', page_html)
+
+        # 3) CSS mobile (<= 560px) mantém 2 colunas em .delivery-action-stack (Só E-mail + Só WhatsApp lado a lado).
+        css_path = Path(__file__).resolve().parent.parent / 'portal' / 'static' / 'delivery_modal.css'
+        css_text = css_path.read_text(encoding='utf-8')
+        mobile_block = css_text.split('@media (max-width: 560px)', 1)[1]
+        self.assertNotIn('.delivery-action-stack', mobile_block)
+
 
 if __name__ == '__main__':
     unittest.main()

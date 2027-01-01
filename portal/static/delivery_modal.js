@@ -184,7 +184,14 @@
     clearFeedback();
     var waWindow = null;
     if (channel === 'whatsapp' || channel === 'both') {
-      waWindow = window.open('', '_blank', 'noopener');
+      waWindow = window.open('', '_blank');
+      if (waWindow) {
+        try {
+          waWindow.opener = null;
+        } catch (_err) {
+          // Alguns navegadores restringem escrita em opener
+        }
+      }
     }
 
     var params = new URLSearchParams();
@@ -320,6 +327,52 @@
 
   document.querySelectorAll('[data-open-delivery-modal]').forEach(function (btn) {
     btn.addEventListener('click', openModal);
+  });
+
+  document.querySelectorAll('[data-open-delivery-hub-preview]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      closeMobileDrawerIfOpen();
+      if (currentHubUrl) {
+        window.open(currentHubUrl, '_blank', 'noopener,noreferrer');
+        return;
+      }
+      var previewWin = window.open('', '_blank');
+      if (previewWin) {
+        try {
+          previewWin.opener = null;
+        } catch (_err) {
+          // Ignora restrição de opener
+        }
+      }
+      fetch('/api/mapas/' + chartId + '/entrega', {
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json' },
+      })
+        .then(function (resp) {
+          return resp.ok ? resp.json() : null;
+        })
+        .then(function (data) {
+          if (data && data.hub && data.hub.hub_url) {
+            setHubUrl(data.hub.hub_url);
+            if (previewWin && !previewWin.closed) {
+              previewWin.location.href = data.hub.hub_url;
+            } else {
+              window.open(data.hub.hub_url, '_blank', 'noopener,noreferrer');
+            }
+          } else {
+            if (previewWin && !previewWin.closed) {
+              previewWin.close();
+            }
+            openModal();
+          }
+        })
+        .catch(function () {
+          if (previewWin && !previewWin.closed) {
+            previewWin.close();
+          }
+          openModal();
+        });
+    });
   });
 
   if (closeBtn) {
