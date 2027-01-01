@@ -172,6 +172,18 @@ class Storage:
                 );
                 CREATE INDEX IF NOT EXISTS idx_email_deliveries_appointment
                     ON email_deliveries(appointment_id, id DESC);
+                CREATE TABLE IF NOT EXISTS client_delivery_hubs (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    appointment_id INTEGER NOT NULL UNIQUE REFERENCES appointments(id) ON DELETE CASCADE,
+                    token TEXT NOT NULL UNIQUE,
+                    include_natal_pdf INTEGER NOT NULL DEFAULT 0,
+                    include_astro_map INTEGER NOT NULL DEFAULT 0,
+                    include_astro_pdf INTEGER NOT NULL DEFAULT 0,
+                    include_transits INTEGER NOT NULL DEFAULT 0,
+                    personal_note TEXT NOT NULL DEFAULT '',
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
             """)
             appointment_columns = {
                 row[1]
@@ -1536,3 +1548,183 @@ class Storage:
                 (appointment_id, int(limit)),
             ).fetchall()
         return [self._email_delivery_from_row(row) for row in rows]
+
+    @staticmethod
+    def _client_delivery_hub_from_row(row):
+        if row is None:
+            return None
+        return {
+            'id': row[0],
+            'appointment_id': row[1],
+            'token': row[2],
+            'include_natal_pdf': bool(row[3]),
+            'include_astro_map': bool(row[4]),
+            'include_astro_pdf': bool(row[5]),
+            'include_transits': bool(row[6]),
+            'personal_note': row[7] or '',
+            'created_at': row[8],
+            'updated_at': row[9],
+        }
+
+    def upsert_client_delivery_hub(
+        self,
+        appointment_id,
+        *,
+        include_natal_pdf=False,
+        include_astro_map=False,
+        include_astro_pdf=False,
+        include_transits=False,
+        personal_note='',
+    ):
+        """Cria ou atualiza a Central de Entrega preservando sempre o mesmo token por atendimento."""
+        now = datetime.now(timezone.utc).isoformat()
+        clean_note = (personal_note or '').strip()[:1200]
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            existing = db.execute(
+                "SELECT id, token, created_at FROM client_delivery_hubs WHERE appointment_id = ?",
+                (appointment_id,),
+            ).fetchone()
+            if existing:
+                db.execute(
+                    """UPDATE client_delivery_hubs
+                       SET include_natal_pdf = ?,
+                           include_astro_map = ?,
+                           include_astro_pdf = ?,
+                           include_transits = ?,
+                           personal_note = ?,
+                           updated_at = ?
+                       WHERE id = ?""",
+                    (
+                        1 if include_natal_pdf else 0,
+                        1 if include_astro_map else 0,
+                        1 if include_astro_pdf else 0,
+                        1 if include_transits else 0,
+                        clean_note,
+                        now,
+                        existing[0],
+                    ),
+                )
+                row = db.execute(
+                    """SELECT id, appointment_id, token, include_natal_pdf,
+                              include_astro_map, include_astro_pdf, include_transits,
+                              personal_note, created_at, updated_at
+                       FROM client_delivery_hubs WHERE id = ?""",
+                    (existing[0],),
+                ).fetchone()
+                return self._client_delivery_hub_from_row(row)
+
+            token = secrets.token_urlsafe(24)
+            hub_id = db.execute(
+                """INSERT INTO client_delivery_hubs(
+                       appointment_id, token, include_natal_pdf, include_astro_map,
+                       include_astro_pdf, include_transits, personal_note,
+                       created_at, updated_at
+                   )
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (
+                    appointment_id,
+                    token,
+                    1 if include_natal_pdf else 0,
+                    1 if include_astro_map else 0,
+                    1 if include_astro_pdf else 0,
+                    1 if include_transits else 0,
+                    clean_note,
+                    now,
+                    now,
+                ),
+            ).lastrowid
+            row = db.execute(
+                """SELECT id, appointment_id, token, include_natal_pdf,
+                          include_astro_map, include_astro_pdf, include_transits,
+                          personal_note, created_at, updated_at
+                   FROM client_delivery_hubs WHERE id = ?""",
+                (hub_id,),
+            ).fetchone()
+        return self._client_delivery_hub_from_row(row)
+
+    def get_client_delivery_hub_for_appointment(self, appointment_id):
+        with self._connect() as db:
+            row = db.execute(
+                """SELECT id, appointment_id, token, include_natal_pdf,
+                          include_astro_map, include_astro_pdf, include_transits,
+                          personal_note, created_at, updated_at
+                   FROM client_delivery_hubs WHERE appointment_id = ?""",
+                (appointment_id,),
+            ).fetchone()
+        return self._client_delivery_hub_from_row(row)
+
+    def get_client_delivery_hub_by_token(self, token):
+        with self._connect() as db:
+            row = db.execute(
+                """SELECT id, appointment_id, token, include_natal_pdf,
+                          include_astro_map, include_astro_pdf, include_transits,
+                          personal_note, created_at, updated_at
+                   FROM client_delivery_hubs WHERE token = ?""",
+                (token,),
+            ).fetchone()
+        if row is None:
+            raise KeyError(token)
+        return self._client_delivery_hub_from_row(row)
+
+    def latest_chart_for_appointment(self, appointment_id):
+        with self._connect() as db:
+            row = db.execute(
+                "SELECT id FROM charts WHERE appointment_id = ? ORDER BY id DESC LIMIT 1",
+                (appointment_id,),
+            ).fetchone()
+        return self.get_chart(row[0]) if row else None
+
+    def get_latest_astrocartography_share_for_appointment(self, appointment_id):
+        with self._connect() as db:
+            row = db.execute(
+                """SELECT astrocartography_shares.id,
+                          astrocartography_shares.chart_id,
+                          astrocartography_shares.draft_id,
+                          astrocartography_shares.token,
+                          astrocartography_shares.created_at,
+                          astrocartography_shares.updated_at
+                   FROM astrocartography_shares
+                   JOIN charts ON charts.id = astrocartography_shares.chart_id
+                   WHERE charts.appointment_id = ?
+                   ORDER BY charts.id DESC, astrocartography_shares.id DESC
+                   LIMIT 1""",
+                (appointment_id,),
+            ).fetchone()
+        if row is None:
+            return None
+        return {
+            'id': row[0],
+            'chart_id': row[1],
+            'draft_id': row[2],
+            'token': row[3],
+            'created_at': row[4],
+            'updated_at': row[5],
+        }
+
+    def get_latest_transit_share_for_appointment(self, appointment_id):
+        with self._connect() as db:
+            row = db.execute(
+                """SELECT transit_shares.id,
+                          transit_shares.chart_id,
+                          transit_shares.draft_id,
+                          transit_shares.token,
+                          transit_shares.created_at,
+                          transit_shares.updated_at
+                   FROM transit_shares
+                   JOIN charts ON charts.id = transit_shares.chart_id
+                   WHERE charts.appointment_id = ?
+                   ORDER BY charts.id DESC, transit_shares.id DESC
+                   LIMIT 1""",
+                (appointment_id,),
+            ).fetchone()
+        if row is None:
+            return None
+        return {
+            'id': row[0],
+            'chart_id': row[1],
+            'draft_id': row[2],
+            'token': row[3],
+            'created_at': row[4],
+            'updated_at': row[5],
+        }

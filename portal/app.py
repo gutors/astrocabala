@@ -22,6 +22,11 @@ from portal.auth import (
     create_auth_blueprint,
 )
 from portal.crm_sync import sync_admin_order_to_crm
+from portal.delivery_hub import (
+    build_hub_public_items,
+    extract_first_name,
+    is_share_allowed_by_hub,
+)
 from portal.email_service import (
     EMAIL_RE,
     ORDER_STATUS_LABELS,
@@ -967,6 +972,7 @@ def _is_client_saved_places_write(path, method):
 
 
 PUBLIC_GET_PREFIXES = (
+    '/cliente/entrega/',
     '/cliente/astrocartografia/',
     '/api/cliente/astrocartografia/',
     '/cliente/transitos/',
@@ -3601,6 +3607,9 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None, email_provider
         chart = saved['data']
         if chart.get('uncertainty'):
             abort(404)
+        hub = store.get_client_delivery_hub_for_appointment(saved['appointment_id'])
+        if not is_share_allowed_by_hub(hub, 'astro_map'):
+            abort(404)
         return share, draft, chart, appointment
 
     def _saved_place_to_location(row):
@@ -4596,6 +4605,9 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None, email_provider
             draft = store.get_transit_draft(share['draft_id'])
         except KeyError:
             abort(404)
+        hub = store.get_client_delivery_hub_for_appointment(saved['appointment_id'])
+        if not is_share_allowed_by_hub(hub, 'transits'):
+            abort(404)
         return share, saved, appointment, draft
 
     @app.get('/cliente/transitos/<token>')
@@ -4949,6 +4961,89 @@ def create_app(data_dir=None, auth_config=None, cf_verifier=None, email_provider
         if audio['field_key'] not in visible_keys:
             abort(404)
         return _serve_audio_row(audio)
+
+    def _load_delivery_hub(token):
+        try:
+            hub = store.get_client_delivery_hub_by_token(token)
+            appointment = store.get_appointment(hub['appointment_id'])
+        except KeyError:
+            abort(404)
+        latest_chart = store.latest_chart_for_appointment(hub['appointment_id'])
+        if latest_chart is None:
+            abort(404)
+        return hub, appointment, latest_chart
+
+    @app.get('/cliente/entrega/<token>')
+    def client_delivery_hub(token):
+        hub, appointment, latest_chart = _load_delivery_hub(token)
+        client_brand = _resolve_appointment_branding(hub['appointment_id'])
+        natal_exports = store.list_exports(hub['appointment_id'])
+        astro_exports = store.list_astrocartography_exports(hub['appointment_id'])
+        astro_share = store.get_latest_astrocartography_share_for_appointment(
+            hub['appointment_id']
+        )
+        transit_share = store.get_latest_transit_share_for_appointment(
+            hub['appointment_id']
+        )
+        cards = build_hub_public_items(
+            hub,
+            token=token,
+            chart=latest_chart['data'],
+            natal_export=natal_exports[0] if natal_exports else None,
+            astro_share=astro_share,
+            astro_export=astro_exports[0] if astro_exports else None,
+            transit_share=transit_share,
+        )
+        return render_template(
+            'client_delivery_hub.html',
+            brand=client_brand,
+            appointment=appointment,
+            hub=hub,
+            cards=cards,
+            first_name=extract_first_name(appointment.get('name')),
+        )
+
+    @app.get('/cliente/entrega/<token>/pdf/natal')
+    def client_delivery_hub_natal_pdf(token):
+        hub, appointment, _ = _load_delivery_hub(token)
+        if not hub['include_natal_pdf']:
+            abort(404)
+        exports = store.list_exports(hub['appointment_id'])
+        if not exports:
+            abort(404)
+        exported = store.get_export(exports[0]['id'])
+        filename = _pdf_filename(
+            appointment.get('name'),
+            'mapaastral',
+            exported['id'],
+        )
+        return send_file(
+            BytesIO(exported['pdf']),
+            mimetype='application/pdf',
+            as_attachment=True,
+            download_name=filename,
+        )
+
+    @app.get('/cliente/entrega/<token>/pdf/astrocartografia')
+    def client_delivery_hub_astro_pdf(token):
+        hub, appointment, latest_chart = _load_delivery_hub(token)
+        if not hub['include_astro_pdf'] or latest_chart['data'].get('uncertainty'):
+            abort(404)
+        exports = store.list_astrocartography_exports(hub['appointment_id'])
+        if not exports:
+            abort(404)
+        exported = store.get_astrocartography_export(exports[0]['id'])
+        filename = _pdf_filename(
+            appointment.get('name'),
+            'astrocartografia',
+            exported['id'],
+        )
+        return send_file(
+            BytesIO(exported['pdf']),
+            mimetype='application/pdf',
+            as_attachment=True,
+            download_name=filename,
+        )
 
     return app
 

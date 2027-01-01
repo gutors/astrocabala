@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="apple-mobile-web-app-title" content="{{ brand.brand_name }}">
+  <link rel="icon" type="{{ brand.favicon_mime }}" href="{{ brand.favicon_url }}">
+  <link rel="apple-touch-icon" sizes="180x180" href="{{ brand.apple_touch_icon_url }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='tokens.css') }}">
+  {% include '_brand_theme_vars.html' %}
+  <title>Central de Entrega · {{ appointment.name }} · {{ brand.brand_name }}</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--ink);
+      font: 16px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+    }
+
+    a:focus-visible,
+    button:focus-visible {
+      outline: 3px solid var(--gold);
+      outline-offset: 2px;
+    }
+
+    .hub-header {
+      background: var(--deep);
+      color: var(--on-dark);
+      border-bottom: 2px solid var(--seal-gold);
+      padding: 28px 20px 26px;
+      text-align: center;
+    }
+
+    .hub-header-inner {
+      max-width: 740px;
+      margin: 0 auto;
+    }
+
+    .hub-brand-bar {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .hub-brand-logo {
+      display: block;
+      width: 30px;
+      height: 30px;
+      object-fit: contain;
+      border-radius: 5px;
+      flex: 0 0 auto;
+    }
+
+    .hub-brand-kicker {
+      font: 600 12px/1.2 system-ui, sans-serif;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: var(--seal-gold-light);
+    }
+
+    .hub-header h1 {
+      margin: 0 0 8px;
+      font: 400 2rem/1.16 Georgia, serif;
+      color: #ffffff;
+    }
+
+    .hub-header-lead {
+      margin: 0 auto;
+      max-width: 54ch;
+      font-size: 14.5px;
+      color: rgba(244, 247, 245, 0.88);
+    }
+
+    .hub-main {
+      flex: 1 0 auto;
+      width: 100%;
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 24px 16px 48px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .hub-note-card {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-left: 4px solid var(--seal-gold);
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+      font-size: 15px;
+      color: var(--ink);
+    }
+
+    .hub-note-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--deep);
+      margin-bottom: 6px;
+    }
+
+    .hub-note-body {
+      white-space: pre-line;
+      word-break: break-word;
+    }
+
+    .hub-cards {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .hub-card {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .hub-card-copy {
+      flex: 1 1 280px;
+      min-width: 0;
+    }
+
+    .hub-card h2 {
+      margin: 0 0 6px;
+      font: 400 1.25rem/1.2 Georgia, serif;
+      color: var(--deep);
+    }
+
+    .hub-card p {
+      margin: 0;
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .hub-card-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .hub-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-height: 44px;
+      padding: 10px 16px;
+      border-radius: var(--radius-sm);
+      font: 600 14px/1.2 system-ui, sans-serif;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+      text-align: center;
+    }
+
+    .hub-btn-primary {
+      background: var(--accent);
+      border: 1px solid var(--accent);
+      color: #ffffff;
+    }
+
+    .hub-btn-primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .hub-btn-secondary {
+      background: var(--surface-wash);
+      border: 1px solid var(--field-stroke);
+      color: var(--ink);
+    }
+
+    .hub-btn-secondary:hover {
+      background: var(--accent-wash);
+      border-color: var(--accent);
+    }
+
+    .hub-empty {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      padding: 24px 20px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 14.5px;
+    }
+
+    .hub-keep-note {
+      margin: 6px 0 0;
+      text-align: center;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .client-footer {
+      border-top: 1px solid var(--line);
+      background: var(--surface-tinted);
+      padding: 24px max(16px, calc((100vw - 760px) / 2));
+    }
+
+    .client-footer-inner {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .client-footer-inner img {
+      display: block;
+      width: 38px;
+      height: 38px;
+      object-fit: contain;
+      border-radius: 6px;
+      flex: 0 0 auto;
+    }
+
+    .client-footer-brand {
+      margin: 0 0 2px;
+      font: 700 13px/1.2 Georgia, serif;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--deep);
+    }
+
+    .client-footer-author {
+      margin: 0;
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .client-footer-author strong {
+      color: var(--ink);
+    }
+
+    .client-footer-author a {
+      color: var(--accent);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    .client-footer-contacts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .client-footer-contact-link {
+      display: inline-flex;
+      align-items: center;
+      padding: 5px 11px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--line);
+      background: var(--paper);
+      color: var(--deep);
+      font: 600 13px/1.2 system-ui, sans-serif;
+      text-decoration: none;
+    }
+
+    .client-footer-contact-link:hover {
+      background: var(--accent-wash);
+      border-color: var(--accent);
+    }
+
+    @media (max-width: 700px) {
+      .hub-header {
+        padding: 22px 16px 20px;
+      }
+
+      .hub-header h1 {
+        font-size: 1.7rem;
+      }
+
+      .hub-main {
+        padding: 18px 14px 40px;
+      }
+
+      .hub-card {
+        padding: 16px;
+      }
+
+      .hub-card-actions {
+        width: 100%;
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .hub-btn {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="hub-header">
+    <div class="hub-header-inner">
+      <div class="hub-brand-bar">
+        {% if not brand.is_custom or brand.has_custom_logo %}
+        <img
+          src="{{ brand.logo_light_url }}"
+          width="30"
+          height="30"
+          alt="{{ brand.brand_name }}"
+          class="hub-brand-logo"
+        >
+        {% endif %}
+        <span class="hub-brand-kicker">{{ brand.brand_name }}</span>
+      </div>
+      <h1>Olá, {{ first_name }}</h1>
+      <p class="hub-header-lead">
+        Seu espaço pessoal com os mapas, leituras e arquivos preparados por {{ brand.astrologer_name }}.
+      </p>
+    </div>
+  </header>
+
+  <main class="hub-main">
+    {% if hub.personal_note %}
+    <section class="hub-note-card" aria-label="Mensagem do astrólogo">
+      <span class="hub-note-label">Mensagem de {{ brand.astrologer_name }}</span>
+      <div class="hub-note-body">{{ hub.personal_note }}</div>
+    </section>
+    {% endif %}
+
+    {% if cards %}
+    <section class="hub-cards" aria-label="Materiais disponíveis">
+      {% for card in cards %}
+      <article class="hub-card" data-hub-card="{{ card.key }}">
+        <div class="hub-card-copy">
+          <h2>{{ card.title }}</h2>
+          <p>{{ card.description }}</p>
+        </div>
+        <div class="hub-card-actions">
+          {% for action in card.actions %}
+          <a
+            href="{{ action.url }}"
+            class="hub-btn hub-btn-{{ action.variant }}"
+            {% if action.download %}download{% endif %}
+          >
+            {{ action.label }}
+          </a>
+          {% endfor %}
+        </div>
+      </article>
+      {% endfor %}
+    </section>
+    {% else %}
+    <div class="hub-empty">
+      Nenhum material está liberado neste momento. Caso precise de ajuda, entre em contato com {{ brand.astrologer_name }}.
+    </div>
+    {% endif %}
+
+    <p class="hub-keep-note">
+      Guarde este link para consultar seus materiais sempre que quiser.
+    </p>
+  </main>
+
+  <footer class="client-footer">
+    <div class="client-footer-inner">
+      {% if not brand.is_custom or brand.has_custom_logo %}
+      <img
+        src="{{ brand.logo_url }}"
+        width="38"
+        height="38"
+        alt="{{ brand.brand_name }}"
+        class="client-footer-logo{% if brand.has_custom_logo %} is-custom{% endif %}"
+      >
+      {% endif %}
+      <div class="client-footer-body">
+        <p class="client-footer-brand">{{ brand.brand_name }}</p>
+        <p class="client-footer-author">
+          <strong>{{ brand.astrologer_name }}</strong> · {{ brand.astrologer_role }} ·
+          <a href="mailto:{{ brand.contact_email }}">{{ brand.contact_email }}</a>
+        </p>
+        {% if brand.has_extra_contacts %}
+        <nav class="client-footer-contacts" aria-label="Canais de contato">
+          {% if brand.whatsapp_url %}
+          <a
+            class="client-footer-contact-link"
+            href="{{ brand.whatsapp_url }}"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            WhatsApp: {{ brand.whatsapp_display }}
+          </a>
+          {% endif %}
+          {% if brand.instagram_url %}
+          <a
+            class="client-footer-contact-link"
+            href="{{ brand.instagram_url }}"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            @{{ brand.instagram_handle }}
+          </a>
+          {% endif %}
+          {% if brand.website_url %}
+          <a
+            class="client-footer-contact-link"
+            href="{{ brand.website_url }}"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {{ brand.website_display }}
+          </a>
+          {% endif %}
+        </nav>
+        {% endif %}
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
