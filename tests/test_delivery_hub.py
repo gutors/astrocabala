@@ -792,17 +792,28 @@ class TestDeliveryHubApiS2(unittest.TestCase):
         _, chart_id = self._seed_chart(owner_id=admin['id'], with_exports=True)
         self._login(admin['id'])
 
-        for path in (
+        paths = [
             f'/mapas/{chart_id}',
-            f'/mapas/{chart_id}/astrocartografia',
             f'/mapas/{chart_id}/transitos',
-        ):
+        ]
+        if _HAS_EPHE:
+            paths.append(f'/mapas/{chart_id}/astrocartografia')
+
+        for path in paths:
             resp = self.client.get(path)
             self.assertEqual(resp.status_code, 200, msg=f'Falhou em {path}')
             html = resp.get_data(as_text=True)
             self.assertIn('header-delivery-btn', html, msg=f'Botão desktop ausente em {path}')
             self.assertIn('mobile-drawer-delivery-btn', html, msg=f'Botão mobile drawer ausente em {path}')
             self.assertIn('delivery-modal-backdrop', html, msg=f'Modal ausente em {path}')
+
+        astro_tpl = (
+            Path(__file__).resolve().parent.parent
+            / 'portal'
+            / 'templates'
+            / 'astrocartography.html'
+        ).read_text(encoding='utf-8')
+        self.assertIn("{% extends 'base.html' %}", astro_tpl)
 
     def test_ac14_optional_contact_fields_on_index_and_birth_edit_drawer(self):
         admin = self.store.get_user_by_email('admin@example.com')
