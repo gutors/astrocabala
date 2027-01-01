@@ -519,7 +519,10 @@ class TestDeliveryHubApiS2(unittest.TestCase):
     def test_ac9_whatsapp_normalization_and_url_builder(self):
         self.assertEqual(normalize_whatsapp_digits('(11) 98765-4321'), '5511987654321')
         self.assertEqual(normalize_whatsapp_digits('+55 11 98765-4321'), '5511987654321')
+        self.assertEqual(normalize_whatsapp_digits('+32 470 12 34 56'), '32470123456')
         self.assertEqual(normalize_whatsapp_digits('+1 415 555 0199'), '14155550199')
+        self.assertEqual(normalize_whatsapp_digits('+45 12 34 56 78'), '4512345678')
+        self.assertEqual(normalize_whatsapp_digits('+351 912 345 678'), '351912345678')
         with self.assertRaises(ValueError):
             normalize_whatsapp_digits('abc')
         with self.assertRaises(ValueError):
@@ -937,6 +940,13 @@ class TestDeliveryHubApiS2(unittest.TestCase):
         css_text = css_path.read_text(encoding='utf-8')
         mobile_block = css_text.split('@media (max-width: 560px)', 1)[1]
         self.assertNotIn('.delivery-action-stack', mobile_block)
+
+        # 4) Seletor pesquisável de DDI internacional está ativo nas telas de atendimento e cadastro inicial.
+        self.assertIn('phone_ddi.js', page_html)
+        self.assertIn('phone_ddi.css', page_html)
+        self.assertIn('data-phone-ddi', page_html)
+        home_html = self.client.get('/').get_data(as_text=True)
+        self.assertIn('data-phone-ddi', home_html)
 
 
 if __name__ == '__main__':

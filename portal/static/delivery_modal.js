@@ -159,6 +159,9 @@
       .then(function (data) {
         emailInput.value = (data.contact && data.contact.client_email) || '';
         whatsappInput.value = (data.contact && data.contact.client_whatsapp) || '';
+        if (typeof window.syncPhoneDdiInput === 'function') {
+          window.syncPhoneDdiInput(whatsappInput);
+        }
         noteInput.value = (data.hub && data.hub.personal_note) || '';
         setHubUrl(data.hub && data.hub.hub_url);
 

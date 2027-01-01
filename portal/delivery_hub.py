@@ -36,9 +36,10 @@ def normalize_whatsapp_digits(raw_phone):
     digits = re.sub(r'\D+', '', stripped)
     if stripped.startswith('00'):
         digits = digits[2:]
-    if len(digits) < 10 or len(digits) > 15:
+    min_len = 8 if has_intl_prefix else 10
+    if len(digits) < min_len or len(digits) > 15:
         raise ValueError(
-            'Informe um número de WhatsApp válido (mínimo 10 dígitos, com DDD).'
+            'Informe um número de WhatsApp válido (com DDI/DDD).'
         )
     if not has_intl_prefix and len(digits) in (10, 11):
         digits = '55' + digits

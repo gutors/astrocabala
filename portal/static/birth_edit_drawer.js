@@ -314,6 +314,9 @@
     }
     if (clientWhatsappInput) {
       clientWhatsappInput.value = data.client_whatsapp || '';
+      if (typeof window.syncPhoneDdiInput === 'function') {
+        window.syncPhoneDdiInput(clientWhatsappInput);
+      }
     }
     if (data.gender === 'male') {
       genderMale.checked = true;

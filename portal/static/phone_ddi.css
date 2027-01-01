@@ -1,0 +1,170 @@
+/* Seletor pesquisável de DDI internacional para campos de WhatsApp */
+
+.phone-ddi-wrap {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  border: 1px solid var(--field-stroke, #9bafa6);
+  border-radius: var(--radius-sm, 5px);
+  background: var(--paper, #ffffff);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.phone-ddi-wrap:focus-within {
+  border-color: var(--accent, #245c4a);
+  box-shadow: 0 0 0 2px rgba(183, 123, 24, 0.25);
+}
+
+.phone-ddi-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 9px;
+  min-height: 40px;
+  border: 0;
+  border-right: 1px solid var(--line, #c7d5cf);
+  border-radius: var(--radius-sm, 5px) 0 0 var(--radius-sm, 5px);
+  background: var(--surface-tinted, #f7faf8);
+  color: var(--ink, #172e2b);
+  font: 600 13.5px/1 system-ui, sans-serif;
+  cursor: pointer;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+.phone-ddi-trigger:hover {
+  background: var(--hover-wash, #e6f0ec);
+}
+
+.phone-ddi-flag {
+  font-size: 16px;
+  line-height: 1;
+}
+
+.phone-ddi-code {
+  font-variant-numeric: tabular-nums;
+}
+
+.phone-ddi-caret {
+  font-size: 10px;
+  color: var(--muted, #506a64);
+  margin-left: 1px;
+}
+
+.phone-ddi-local {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+  border: 0 !important;
+  border-radius: 0 var(--radius-sm, 5px) var(--radius-sm, 5px) 0 !important;
+  background: transparent !important;
+  padding: 9px 10px !important;
+  min-height: 40px;
+  font: 14px/1.35 system-ui, sans-serif;
+  color: var(--ink, #172e2b);
+  box-shadow: none !important;
+  outline: none !important;
+}
+
+.phone-ddi-popover {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  min-width: 248px;
+  max-width: min(320px, 86vw);
+  z-index: 1400;
+  background: var(--paper, #ffffff);
+  border: 1px solid var(--line, #c7d5cf);
+  border-radius: var(--radius-md, 8px);
+  box-shadow: 0 12px 28px rgba(16, 42, 34, 0.18);
+  overflow: hidden;
+}
+
+.phone-ddi-popover[hidden] {
+  display: none;
+}
+
+.phone-ddi-search-wrap {
+  padding: 8px;
+  border-bottom: 1px solid var(--line-subtle, #dde7e2);
+  background: var(--surface-tinted, #f7faf8);
+}
+
+.phone-ddi-search {
+  width: 100%;
+  padding: 7px 10px !important;
+  border: 1px solid var(--field-stroke, #9bafa6) !important;
+  border-radius: var(--radius-sm, 5px) !important;
+  background: var(--paper, #ffffff) !important;
+  color: var(--ink, #172e2b);
+  font: 13.5px/1.3 system-ui, sans-serif;
+  min-height: 36px;
+}
+
+.phone-ddi-list {
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.phone-ddi-option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--radius-sm, 5px);
+  background: transparent;
+  color: var(--ink, #172e2b);
+  font: 13.5px/1.25 system-ui, sans-serif;
+  text-align: left;
+  cursor: pointer;
+}
+
+.phone-ddi-option:hover,
+.phone-ddi-option.is-selected {
+  background: var(--hover-wash, #e6f0ec);
+}
+
+.phone-ddi-option-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.phone-ddi-option-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.phone-ddi-option-code {
+  color: var(--muted, #506a64);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  flex: 0 0 auto;
+}
+
+.phone-ddi-empty {
+  padding: 12px 10px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted, #506a64);
+}
+
+@media (max-width: 640px) {
+  .phone-ddi-popover {
+    left: auto;
+    right: 0;
+    min-width: 0;
+    width: min(290px, calc(100vw - 32px));
+    max-width: calc(100vw - 32px);
+  }
+}

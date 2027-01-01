@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='pwa_install.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='chart_switcher.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='birth_edit_drawer.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='phone_ddi.css') }}">
 {% if chart_id is defined and appointment is defined %}
 <link rel="stylesheet" href="{{ url_for('static', filename='delivery_modal.css') }}">
 {% endif %}
@@ -702,6 +703,7 @@ table.data th {
 {% include '_delivery_modal.html' %}
 {% endif %}
 {% endif %}
+<script src="{{ url_for('static', filename='phone_ddi.js') }}" defer></script>
 <script src="{{ url_for('static', filename='chart_switcher.js') }}" defer></script>
 <script src="{{ url_for('static', filename='birth_edit_drawer.js') }}" defer></script>
 {% if current_user and chart_id is defined and appointment is defined %}

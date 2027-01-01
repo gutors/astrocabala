@@ -35,13 +35,14 @@
           >
         </label>
         <label class="delivery-field-label">
-          WhatsApp (DDD + número)
+          WhatsApp
           <input
             type="tel"
             id="delivery-input-whatsapp"
             value="{{ appointment.client_whatsapp or '' }}"
             placeholder="(11) 98765-4321"
             autocomplete="tel"
+            data-phone-ddi
           >
         </label>
       </div>
