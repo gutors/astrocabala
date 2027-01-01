@@ -1,10 +1,13 @@
 """Testes da Central de Entrega do Cliente (S1–S3)."""
 
+from contextlib import nullcontext
+import copy
 from datetime import datetime
 import os
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from portal.app import create_app
 from portal.service import calculate_exact
@@ -22,14 +25,63 @@ from portal.email_service import EmailSendResult
 from portal.storage import Storage
 
 
+_EPHE_PATH = Path(__file__).resolve().parent.parent / 'data' / 'ephe'
+_HAS_EPHE = (_EPHE_PATH / 'sepl_18.se1').exists()
 _REAL_CHART_CACHE = None
 
-
-def _sample_chart(*, uncertainty=False):
-    global _REAL_CHART_CACHE
-    if _REAL_CHART_CACHE is None:
-        ephe_path = Path(__file__).resolve().parent.parent / 'data' / 'ephe'
-        location = {
+# Fixture fiel de mapa calculado para ambientes de CI sem arquivos binários Swiss Ephemeris.
+_STATIC_SAMPLE_CHART = {
+    'schema_version': 1,
+    'utc': '1991-05-14T11:40:00+00:00',
+    'coordinates': {'latitude': -23.5505, 'longitude': -46.6333},
+    'points': {
+        'sun': {'longitude': 53.1872, 'sign': 'taurus', 'retrograde': False, 'speed': 0.9653},
+        'moon': {'longitude': 57.2880, 'sign': 'taurus', 'retrograde': False, 'speed': 14.9084},
+        'mercury': {'longitude': 27.2561, 'sign': 'aries', 'retrograde': False, 'speed': 1.0560},
+        'venus': {'longitude': 96.0400, 'sign': 'cancer', 'retrograde': False, 'speed': 1.1055},
+        'mars': {'longitude': 113.0185, 'sign': 'cancer', 'retrograde': False, 'speed': 0.5760},
+        'jupiter': {'longitude': 126.5157, 'sign': 'leo', 'retrograde': False, 'speed': 0.1241},
+        'saturn': {'longitude': 306.8362, 'sign': 'aquarius', 'retrograde': False, 'speed': 0.0044},
+        'uranus': {'longitude': 283.5379, 'sign': 'capricorn', 'retrograde': True, 'speed': -0.0207},
+        'neptune': {'longitude': 286.5926, 'sign': 'capricorn', 'retrograde': True, 'speed': -0.0131},
+        'pluto': {'longitude': 228.8688, 'sign': 'scorpio', 'retrograde': True, 'speed': -0.0279},
+        'north_node': {'longitude': 290.4684, 'sign': 'capricorn', 'retrograde': True, 'speed': -0.1278},
+        'south_node': {'longitude': 110.4684, 'sign': 'cancer', 'retrograde': True, 'speed': -0.1278},
+        'ascendant': {'longitude': 80.2395, 'sign': 'gemini', 'retrograde': None, 'speed': 321.5841},
+        'midheaven': {'longitude': 0.0932, 'sign': 'aries', 'retrograde': None, 'speed': 393.4584},
+    },
+    'houses': [
+        80.2395, 111.6808, 145.9276, 180.0932, 210.4792, 236.5142,
+        260.2395, 291.6808, 325.9276, 0.0932, 30.4792, 56.5142,
+    ],
+    'aspects': [
+        {'first': 'sun', 'second': 'moon', 'type': 'conjunction', 'orb': 4.1008},
+        {'first': 'sun', 'second': 'mars', 'type': 'sextile', 'orb': 0.1687},
+        {'first': 'jupiter', 'second': 'saturn', 'type': 'opposition', 'orb': 0.3205},
+    ],
+    'warnings': [],
+    'conventions': {
+        'zodiac': 'tropical',
+        'houses': 'Placidus',
+        'node': 'true',
+        'positions': 'geocentric',
+        'aspects_version': 1,
+    },
+    'engine': {
+        'name': 'Swiss Ephemeris',
+        'version': '2.10.03',
+        'binding': 'pysweph',
+        'binding_version': '2.10.3.6',
+        'source': 'Swiss Ephemeris',
+        'files': [],
+    },
+    'birth': {
+        'local': '1991-05-14T08:40:00',
+        'timezone': 'America/Sao_Paulo',
+        'timezone_rules': {'provider': 'IANA tzdata', 'version': '2025.2'},
+        'historical_review_required': False,
+        'historical_review': None,
+        'location': {
             'name': 'São Paulo',
             'region': 'SP',
             'country': 'BR',
@@ -38,13 +90,23 @@ def _sample_chart(*, uncertainty=False):
             'timezone': 'America/Sao_Paulo',
             'source': 'manual',
             'source_version': '1',
-        }
-        _REAL_CHART_CACHE = calculate_exact(
-            datetime(1991, 5, 14, 8, 40),
-            location,
-            ephe_path,
-        )
-    import copy
+        },
+    },
+}
+
+
+def _sample_chart(*, uncertainty=False):
+    global _REAL_CHART_CACHE
+    if _REAL_CHART_CACHE is None:
+        if _HAS_EPHE:
+            location = _STATIC_SAMPLE_CHART['birth']['location']
+            _REAL_CHART_CACHE = calculate_exact(
+                datetime(1991, 5, 14, 8, 40),
+                location,
+                _EPHE_PATH,
+            )
+        else:
+            _REAL_CHART_CACHE = copy.deepcopy(_STATIC_SAMPLE_CHART)
     chart = copy.deepcopy(_REAL_CHART_CACHE)
     if uncertainty:
         chart['uncertainty'] = 'unknown'
@@ -756,82 +818,91 @@ class TestDeliveryHubApiS2(unittest.TestCase):
         self.assertIn('id="bed-client-whatsapp"', home_html)
 
         # 2) Criar atendimento COM e-mail e WhatsApp persiste em appointments.data.
-        calc_with = self.client.post(
-            '/calcular',
-            data={
-                'csrf': csrf,
-                'name': 'Ana Paula',
-                'gender': 'female',
-                'birth_date': '1991-05-14',
-                'birth_time': '08:40',
-                'time_certainty': 'exact',
-                'manual': 'yes',
-                'manual_confirmed': 'yes',
-                'manual_name': 'São Paulo',
-                'manual_region': 'SP',
-                'manual_country': 'BR',
-                'manual_latitude': '-23.5505',
-                'manual_longitude': '-46.6333',
-                'manual_timezone': 'America/Sao_Paulo',
-                'client_email': 'Ana.Paula@Example.com',
-                'client_whatsapp': '(11) 99999-1234',
-            },
+        calc_ctx = (
+            nullcontext()
+            if _HAS_EPHE
+            else patch(
+                'portal.app.calculate_exact',
+                return_value=_sample_chart(uncertainty=False),
+            )
         )
-        self.assertEqual(calc_with.status_code, 302)
-        chart_id = int(calc_with.headers['Location'].rstrip('/').rsplit('/', 1)[-1])
-        saved = self.store.get_chart(chart_id)
-        appt = self.store.get_appointment(saved['appointment_id'])
-        self.assertEqual(appt['client_email'], 'ana.paula@example.com')
-        self.assertEqual(appt['client_whatsapp'], '(11) 99999-1234')
+        with calc_ctx:
+            calc_with = self.client.post(
+                '/calcular',
+                data={
+                    'csrf': csrf,
+                    'name': 'Ana Paula',
+                    'gender': 'female',
+                    'birth_date': '1991-05-14',
+                    'birth_time': '08:40',
+                    'time_certainty': 'exact',
+                    'manual': 'yes',
+                    'manual_confirmed': 'yes',
+                    'manual_name': 'São Paulo',
+                    'manual_region': 'SP',
+                    'manual_country': 'BR',
+                    'manual_latitude': '-23.5505',
+                    'manual_longitude': '-46.6333',
+                    'manual_timezone': 'America/Sao_Paulo',
+                    'client_email': 'Ana.Paula@Example.com',
+                    'client_whatsapp': '(11) 99999-1234',
+                },
+            )
+            self.assertEqual(calc_with.status_code, 302)
+            chart_id = int(calc_with.headers['Location'].rstrip('/').rsplit('/', 1)[-1])
+            saved = self.store.get_chart(chart_id)
+            appt = self.store.get_appointment(saved['appointment_id'])
+            self.assertEqual(appt['client_email'], 'ana.paula@example.com')
+            self.assertEqual(appt['client_whatsapp'], '(11) 99999-1234')
 
-        # 3) GET /api/mapas/<chart_id>/dados retorna os contatos no drawer.
-        dados_resp = self.client.get(f'/api/mapas/{chart_id}/dados')
-        self.assertEqual(dados_resp.status_code, 200)
-        dados = dados_resp.get_json()
-        self.assertEqual(dados['client_email'], 'ana.paula@example.com')
-        self.assertEqual(dados['client_whatsapp'], '(11) 99999-1234')
+            # 3) GET /api/mapas/<chart_id>/dados retorna os contatos no drawer.
+            dados_resp = self.client.get(f'/api/mapas/{chart_id}/dados')
+            self.assertEqual(dados_resp.status_code, 200)
+            dados = dados_resp.get_json()
+            self.assertEqual(dados['client_email'], 'ana.paula@example.com')
+            self.assertEqual(dados['client_whatsapp'], '(11) 99999-1234')
 
-        # 4) Editar dados via drawer atualiza e-mail e WhatsApp.
-        edit_resp = self.client.post(
-            f'/mapas/{chart_id}/editar-dados',
-            data={
-                'csrf': csrf,
-                'name': 'Ana Paula',
-                'gender': 'female',
-                'birth_date': '1991-05-14',
-                'birth_time': '08:40',
-                'time_certainty': 'exact',
-                'keep_existing_location': 'yes',
-                'client_email': 'novo@example.com',
-                'client_whatsapp': '(21) 98888-0000',
-            },
-        )
-        self.assertEqual(edit_resp.status_code, 302)
-        updated_appt = self.store.get_appointment(saved['appointment_id'])
-        self.assertEqual(updated_appt['client_email'], 'novo@example.com')
-        self.assertEqual(updated_appt['client_whatsapp'], '(21) 98888-0000')
+            # 4) Editar dados via drawer atualiza e-mail e WhatsApp.
+            edit_resp = self.client.post(
+                f'/mapas/{chart_id}/editar-dados',
+                data={
+                    'csrf': csrf,
+                    'name': 'Ana Paula',
+                    'gender': 'female',
+                    'birth_date': '1991-05-14',
+                    'birth_time': '08:40',
+                    'time_certainty': 'exact',
+                    'keep_existing_location': 'yes',
+                    'client_email': 'novo@example.com',
+                    'client_whatsapp': '(21) 98888-0000',
+                },
+            )
+            self.assertEqual(edit_resp.status_code, 302)
+            updated_appt = self.store.get_appointment(saved['appointment_id'])
+            self.assertEqual(updated_appt['client_email'], 'novo@example.com')
+            self.assertEqual(updated_appt['client_whatsapp'], '(21) 98888-0000')
 
-        # 5) Criar atendimento SEM e-mail nem WhatsApp continua funcionando (opcional).
-        calc_without = self.client.post(
-            '/calcular',
-            data={
-                'csrf': csrf,
-                'name': 'Carlos Eduardo',
-                'gender': 'male',
-                'birth_date': '1991-05-14',
-                'birth_time': '08:40',
-                'time_certainty': 'exact',
-                'manual': 'yes',
-                'manual_confirmed': 'yes',
-                'manual_name': 'São Paulo',
-                'manual_region': 'SP',
-                'manual_country': 'BR',
-                'manual_latitude': '-23.5505',
-                'manual_longitude': '-46.6333',
-                'manual_timezone': 'America/Sao_Paulo',
-            },
-        )
-        self.assertEqual(calc_without.status_code, 302)
+            # 5) Criar atendimento SEM e-mail nem WhatsApp continua funcionando (opcional).
+            calc_without = self.client.post(
+                '/calcular',
+                data={
+                    'csrf': csrf,
+                    'name': 'Carlos Eduardo',
+                    'gender': 'male',
+                    'birth_date': '1991-05-14',
+                    'birth_time': '08:40',
+                    'time_certainty': 'exact',
+                    'manual': 'yes',
+                    'manual_confirmed': 'yes',
+                    'manual_name': 'São Paulo',
+                    'manual_region': 'SP',
+                    'manual_country': 'BR',
+                    'manual_latitude': '-23.5505',
+                    'manual_longitude': '-46.6333',
+                    'manual_timezone': 'America/Sao_Paulo',
+                },
+            )
+            self.assertEqual(calc_without.status_code, 302)
 
     def test_review_fix_pass_whatsapp_popup_and_option1_parity(self):
         # 1) delivery_modal.js não passa 'noopener' no window.open síncrono (evita retorno null)
